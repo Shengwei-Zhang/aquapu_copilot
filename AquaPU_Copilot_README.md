@@ -1,8 +1,12 @@
-# AquaPU Copilot
+# AquaPU R&D Copilot
 
 **An Intelligent Assistant for Waterborne Polyurethane Adhesive Formulation and Experimental Data**
 
-AquaPU Copilot is a portfolio-grade AI application designed for polymer R&D workflows. It helps chemists and formulation scientists convert experimental records and technical documents into structured data, retrieve evidence from historical experiments and literature, analyze formulation–property relationships, and generate constrained next-experiment recommendations.
+> **Legacy specification archive:** this file preserves the original product
+> requirements and milestone narrative. Use `README.md` for current
+> release-candidate status, commands, limitations, and public data boundaries.
+
+AquaPU R&D Copilot is a portfolio-grade AI application designed for polymer R&D workflows. It helps chemists and formulation scientists convert experimental records and technical documents into structured data, retrieve evidence from historical experiments and literature, analyze formulation–property relationships, and generate constrained next-experiment recommendations.
 
 > This repository is intended as a deployable demonstration project for AI-for-materials and digital R&D roles. The included demo data is synthetic and must not be interpreted as validated industrial formulation knowledge.
 
@@ -28,7 +32,7 @@ This creates several practical problems:
 - limited visibility into formulation–process–property relationships
 - low reuse of historical experimental knowledge
 
-AquaPU Copilot addresses these problems through a structured, traceable and human-in-the-loop workflow.
+AquaPU R&D Copilot addresses these problems through a structured, traceable and human-in-the-loop workflow.
 
 The application focuses on six tasks:
 
@@ -217,7 +221,7 @@ The codebase should demonstrate:
 
 ## 6. Hybrid Retrieval Strategy
 
-AquaPU Copilot must not place all information into a vector database.
+AquaPU R&D Copilot must not place all information into a vector database.
 
 ### 6.1 Structured Query Engine
 
@@ -1461,7 +1465,7 @@ docs/*
 Recommended commit sequence:
 
 ```text
-chore: initialize AquaPU Copilot architecture
+chore: initialize AquaPU R&D Copilot architecture
 feat: add experiment data model and synthetic dataset
 feat: implement validated experiment ingestion
 feat: add experiment explorer and formulation analytics
@@ -1813,4 +1817,4 @@ This project is designed to demonstrate the ability to combine:
 - deployment and maintainability
 - communication across chemistry and AI teams
 
-The key value of AquaPU Copilot is not autonomous formulation generation. Its value is the creation of a reliable and traceable digital workflow that helps R&D scientists reuse experimental knowledge, understand data, and make better-informed decisions.
+The key value of AquaPU R&D Copilot is not autonomous formulation generation. Its value is the creation of a reliable and traceable digital workflow that helps R&D scientists reuse experimental knowledge, understand data, and make better-informed decisions.

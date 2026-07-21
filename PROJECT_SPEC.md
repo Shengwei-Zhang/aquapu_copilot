@@ -1,4 +1,4 @@
-# AquaPU Copilot Implementation Specification
+# AquaPU R&D Copilot Implementation Specification
 
 ## Source of truth
 

@@ -2,6 +2,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.pilot_assets
+
 
 def test_project_cli_review_flow(tmp_path: Path) -> None:
     workbook = tmp_path / "review.xlsx"

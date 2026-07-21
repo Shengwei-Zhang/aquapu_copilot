@@ -15,7 +15,7 @@ def test_health_endpoint() -> None:
     assert response.json() == {
         "status": "ok",
         "service": "aquapu-copilot-backend",
-        "environment": "development",
+        "environment": settings.app_env,
         "llm_provider": settings.llm_provider,
         "generation_ready": True,
         "embedding_provider": settings.embedding_provider,

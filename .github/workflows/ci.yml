@@ -2,7 +2,11 @@ name: CI
 
 on:
   push:
-    branches: ["main", "master"]
+    branches:
+      - main
+      - master
+      - aquapu_copilot_release
+      - aquapu_copilot_dev
   pull_request:
 
 permissions:
@@ -11,6 +15,10 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    env:
+      APP_ENV: test
+      LLM_PROVIDER: mock
+      DEEPSEEK_ENABLE_REAL_API_TESTS: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,9 +30,9 @@ jobs:
       - name: Ruff
         run: ruff check .
       - name: Mypy
-        run: mypy backend
+        run: mypy backend scripts
       - name: Pytest
-        run: pytest
+        run: pytest -m "not deepseek_smoke"
       - name: Validate public data manifest
         run: python scripts/validate_source_manifest.py --public
       - name: Smoke test single-process runtime

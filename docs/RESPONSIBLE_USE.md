@@ -2,7 +2,7 @@
 
 ## System boundary
 
-AquaPU Copilot is a research-support demonstration. It organizes evidence,
+AquaPU R&D Copilot is a research-support demonstration. It organizes evidence,
 performs exploratory analysis, and generates bounded hypotheses. It does not
 approve formulations or replace chemists, safety professionals, laboratory
 procedures, or quality systems.
