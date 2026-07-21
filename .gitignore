@@ -5,6 +5,7 @@
 .streamlit/secrets.toml
 **/secrets.toml
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -21,8 +22,12 @@ data/uploads/*
 data/chroma/*
 data/models/*
 data/reports/*
-data/evaluation/
+data/evaluation/*
+!data/evaluation/github_release_readiness_report.md
+!data/evaluation/artifact_manifest_public.json
+!data/evaluation/pre_commit_release_report.md
 data/real_data/
+data/raw/
 data/interim/
 data/review/
 data/cache/
@@ -46,6 +51,10 @@ data/registry/pilot_manifest.csv
 *.onnx
 *.pt
 *.pth
+models/
+chroma/
+logs/
+*.log
 
 # Local release-smoke workspaces.
 .release-smoke/

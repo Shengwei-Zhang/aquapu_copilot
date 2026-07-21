@@ -28,7 +28,7 @@ test:
 
 lint:
 	ruff check .
-	mypy backend
+	mypy backend scripts
 
 format:
 	ruff format .
@@ -62,7 +62,11 @@ pilot-quality-check:
 	$(PYTHON) -m pytest
 	$(PYTHON) -m ruff check .
 	$(PYTHON) -m mypy backend scripts
-	$(PYTHON) -m backend.cli literature report
-	$(PYTHON) -m backend.cli literature review export
-	$(PYTHON) -m backend.cli literature review validate
 	$(PYTHON) -m backend.cli llm route validate
+	@if $(PYTHON) -c "from backend.core.config import Settings; s=Settings(); raise SystemExit(not all((s.unified_interim_dir / d / 'final_package_v311.json').is_file() for d in s.pilot_document_ids))"; then \
+		$(PYTHON) -m backend.cli literature report && \
+		$(PYTHON) -m backend.cli literature review export && \
+		$(PYTHON) -m backend.cli literature review validate; \
+	else \
+		echo "SKIP: non-public pilot artifacts are not available"; \
+	fi

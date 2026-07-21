@@ -1,298 +1,391 @@
-# AquaPU Copilot
+# AquaPU R&D Copilot
 
-AquaPU Copilot is a research-support application for traceable waterborne
-polyurethane adhesive formulation and experimental-data workflows.
+**Evidence-grounded AI platform for waterborne polyurethane adhesive R&D.**
 
-> The project implements Milestones 1–8 (foundation, structured
-> synthetic experiment data, review-first ingestion, and experiment
-> exploration, evidence-grounded document retrieval, and reproducible baseline
-> property modeling with bounded next-experiment hypotheses and traceable
-> Markdown reports). It uses
-> synthetic demonstration data only and does not provide validated industrial,
-> safety, regulatory, or production recommendations.
+- Release candidate: **ready for human review**
+- Gold validation: **179/179**
+- RC validation snapshot: **223 passed, 1 optional provider smoke test skipped**
+- Routing policy: **ds-routing-v1.2**
+- Pilot machine ready: **true**
+- Pilot human approved: **false**
 
-The complete product requirements and milestone plan are in
-[`AquaPU_Copilot_README.md`](AquaPU_Copilot_README.md). The implementation
-contract is summarized in [`PROJECT_SPEC.md`](PROJECT_SPEC.md).
+AquaPU R&D Copilot is a portfolio-grade research-support application for
+turning formulation records and technical literature into traceable,
+reviewable R&D knowledge. It combines deterministic validation, evidence-bound
+LLM extraction, retrieval-augmented generation, exploratory analytics,
+baseline modeling, and constrained next-experiment recommendations.
 
-## Capabilities
+The release candidate is not production deployed and is not approved for
+industrial, safety, regulatory, or autonomous formulation decisions.
 
-The interview-oriented capability and architecture map is maintained in
-[`INTERVIEW_RELEASE_CHECKLIST.md`](INTERVIEW_RELEASE_CHECKLIST.md). It maps the
-implementation to five end-to-end flows: literature ingestion, grounded Q&A,
-structured analysis, property modeling, and constrained experiment
-recommendation.
+## Overview
 
-- Review-first CSV/XLSX ingestion with mapping, normalization, validation, and
-  provenance.
-- Structured experiment filters, charts, export, and interpretable similarity.
-- Offline document ingestion and citation-backed routed RAG.
-- DeepSeek-backed grounded synthesis with a server-side citation whitelist and
-  local semantic embeddings.
-- Review-first PDF/DOCX laboratory-report field extraction with exact source
-  quotes and human confirmation.
-- Pilot-only real-literature metadata and experiment extraction with bounded
-  DeepSeek contexts, field-level evidence validation, cache/resume, and an
-  approved-only review queue. This does not mean the full corpus is processed.
-- Missingness, descriptive statistics, group analysis, and Spearman association.
-- Leakage-aware model comparison, diagnostics, artifacts, and model cards.
-- Constrained candidate generation with uncertainty, OOD, and nearest evidence.
-- Four deterministic Markdown report types with source references and download.
+The application demonstrates five connected workflows:
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for system boundaries.
+1. Import and validate formulation and experiment records.
+2. Extract structured experiments from PDF/DOCX literature.
+3. Ask evidence-grounded questions across records and documents.
+4. Explore formulation-process-property relationships.
+5. Generate bounded experiment candidates with uncertainty and OOD warnings.
 
-## Local setup
+The public repository is source-only. It includes synthetic demo data, compact
+Gold assertions, schemas, prompts, and tests. Original papers, local review
+workbooks, model files, databases, caches, and API responses are excluded.
+
+## Problem
+
+Polymer R&D knowledge is commonly fragmented across spreadsheets, reports,
+papers, instrument exports, and handwritten summaries. This makes it difficult
+to:
+
+- normalize material names, units, and test conditions;
+- link formulations, process steps, samples, and measurements;
+- distinguish source evidence from model interpretation;
+- reuse historical experiments safely;
+- compare candidates without leaking post-characterization information; and
+- preserve a human approval boundary before data enters formal analysis.
+
+AquaPU R&D Copilot addresses these problems with explicit schemas, provenance,
+deterministic checks, bounded model contexts, and review gates.
+
+## Key Features
+
+- CSV/XLSX formulation ingestion with mapping, unit normalization, mass-balance
+  warnings, duplicate checks, and explicit confirmation.
+- Text-based PDF/DOCX parsing and experimental-section detection.
+- Table, formulation, sample, procedure, test-method, figure, and measurement
+  extraction.
+- Unified hierarchy:
+  `Document → ExperimentSeries → Sample → Measurement`.
+- Cell/page-level evidence, source quotes, record lineage, and foreign keys.
+- Python validation for numeric tables, units, completeness, and evidence
+  consistency.
+- Scenario-based DeepSeek routing across deterministic processing, Flash,
+  Pro high, and Pro max.
+- Modular machine audit with separate provider, schema, evidence, Gold, and
+  audit statuses.
+- Human Review Gate with review workbooks, append-only logs, approval rules,
+  and non-overwriting apply.
+- FastAPI backend and Streamlit frontend.
+- SQLite and ChromaDB for local structured and vector persistence.
+- Routed RAG with citation whitelisting and insufficient-evidence handling.
+- EDA, similarity search, baseline property modeling, model cards, constrained
+  recommendation, uncertainty, and OOD signals.
+
+## System Architecture
+
+```text
+Browser
+  |
+  v
+Streamlit frontend
+  |
+  | REST /api/v1
+  v
+FastAPI backend
+  |-- ingestion and experiment services
+  |-- literature extraction and review services
+  |-- routed RAG and citation validation
+  |-- EDA, modeling, recommendation, reporting
+  |
+  |-- SQLite / SQLModel        structured records
+  |-- ChromaDB                 document vectors
+  |-- local artifact storage   uploads, models, reports
+  `-- DeepSeek API             explicitly enabled routed tasks
+```
+
+Pydantic models define transport and domain contracts. Repositories isolate
+persistence, services own business rules, and API routers remain thin.
+`Settings` and `PathResolver` resolve project paths and environment overrides.
+
+See [Architecture](docs/ARCHITECTURE.md). Product screenshots are intentionally
+not fabricated; planned image slots are documented in
+[docs/images/README.md](docs/images/README.md).
+
+## Literature Extraction Workflow
+
+```text
+Legal local PDF/DOCX
+  → local parsing and section detection
+  → table/figure/text preprocessing
+  → bounded semantic extraction
+  → Pydantic normalization
+  → deterministic validation
+  → modular machine audit
+  → human review workbook
+  → approved copy only
+```
+
+The unified literature schema captures:
+
+- documents and sections;
+- experiment series and samples;
+- materials and formulation components;
+- procedures, branches, and steps;
+- test methods and standards;
+- numeric and categorical measurements;
+- figures, observations, table cells, and provenance.
+
+The pipeline does not send whole PDFs to DeepSeek and does not treat model
+output as approved experimental data.
+
+## DeepSeek Routing
+
+All routed tasks use the policy-backed `DeepSeekRouter` and
+`config/deepseek_routing.yaml`:
+
+- **Deterministic Python**: IDs, joins, unit conversion, table completeness,
+  schema checks, and other unambiguous operations.
+- **DeepSeek Flash / non-thinking**: bounded classification and simple
+  structured extraction.
+- **DeepSeek Flash / thinking**: bounded tasks that need limited reasoning.
+- **DeepSeek Pro / high**: cross-table experiment definition and default
+  procedure-branch reconstruction.
+- **DeepSeek Pro / max**: critical audits or complexity escalation.
+
+Fallback is disabled by default. A Pro failure is not silently replaced by a
+Flash or mock result. Real API tests require an explicit environment opt-in and
+command flag; CI never calls the provider.
+
+See [DeepSeek Routing](docs/DEEPSEEK_ROUTING.md).
+
+## Evidence and Human Review
+
+Evidence-backed fields retain source quotes, PDF page indices, printed page
+labels, table-cell links, and lineage identifiers. Validation separates:
+
+- API/provider success;
+- response parsing;
+- Pydantic/schema contract;
+- evidence sufficiency and support;
+- Gold assertion status;
+- machine audit verdict; and
+- human review state.
+
+The current release state is:
+
+```text
+ready_for_human_review
+data_release_status = excluded_pending_human_review
+pilot_human_approved = false
+```
+
+No claim is made that the pilot corpus has completed human approval or reached
+`modeling_ready`. See
+[Human Review Workflow](docs/HUMAN_REVIEW_WORKFLOW.md).
+
+## Quick Start
+
+Requirements:
+
+- Python 3.11 or newer;
+- Git;
+- optional Docker Compose.
 
 ```bash
+git clone git@github.com:Shengwei-Zhang/aquapu_copilot.git
+cd aquapu_copilot
+
 python3.11 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 cp .env.example .env
+```
+
+Prepare the synthetic demonstration environment:
+
+```bash
 python scripts/generate_demo_data.py
 python scripts/seed_database.py
 python scripts/ingest_demo_documents.py
 ```
 
-Run the backend:
+Run the backend and frontend in separate terminals:
 
 ```bash
 uvicorn backend.main:app --reload --port 8000
 ```
 
-Run the frontend in another terminal:
-
 ```bash
 streamlit run frontend/app.py --server.port 8501
 ```
 
-The API health endpoint is available at
-`http://localhost:8000/api/v1/health`, and interactive API documentation is at
-`http://localhost:8000/docs`.
+Open:
 
-Milestone 2 experiment endpoints:
+- Streamlit: <http://localhost:8501>
+- FastAPI docs: <http://localhost:8000/docs>
+- Health check: <http://localhost:8000/api/v1/health>
 
-- `GET /api/v1/experiments`
-- `GET /api/v1/experiments/{experiment_id}`
-
-Milestone 3 ingestion endpoints:
-
-- `POST /api/v1/experiments/import/preview`
-- `POST /api/v1/experiments/import`
-
-Use `data/demo/import_example.csv` to exercise mapping, unit normalization,
-validation, and explicit confirmation from the Streamlit Data Ingestion tab.
-
-Milestone 4 exploration endpoints:
-
-- `GET /api/v1/experiments/options`
-- `GET /api/v1/experiments/{experiment_id}/similar`
-
-The Streamlit Experiment Explorer provides categorical and numeric filters,
-experiment detail charts, structured records, nearest experiments, and CSV
-export.
-
-Milestone 5 knowledge and assistant endpoints:
-
-- `POST /api/v1/documents/preview`
-- `POST /api/v1/documents/ingest`
-- `GET /api/v1/documents`
-- `POST /api/v1/assistant/query`
-
-The default mock provider performs deterministic lexical embedding with no
-network access. Answers distinguish experiment observations from document
-claims, include source quotes, reject insufficient evidence, and treat uploaded
-content as untrusted data.
-
-Milestone 6 analytics and model endpoints:
-
-- `GET /api/v1/analytics/properties/{target}`
-- `POST /api/v1/models/train`
-- `GET /api/v1/models`
-- `GET /api/v1/models/{model_id}`
-- `GET /api/v1/models/{model_id}/metrics`
-
-The Property Analytics tab reports missingness, descriptive statistics,
-group comparisons, and pairwise-complete Spearman associations. Training
-compares a median baseline, ElasticNet, random forest, and extremely randomized
-trees using a held-out set and deterministic five-fold cross-validation.
-Pre-experiment and post-characterization feature scopes are separated to avoid
-target leakage. Persisted model cards include diagnostics, feature importance,
-training ranges, data version, and explicit synthetic-data limitations.
-
-Milestone 7 recommendation endpoint:
-
-- `POST /api/v1/recommendations/generate`
-
-The Next Experiment Designer samples 1,000 candidates around approved
-historical experiments, enforces raw-material and process bounds, ranks
-predicted dry peel, wet peel, and viscosity, penalizes uncertainty and OOD
-distance, removes near duplicates, and returns three diverse candidates. Every
-candidate includes nearest experiments, model IDs, assumptions, risk flags,
-recommended validation tests, and an explicit unvalidated-hypothesis warning.
-
-Milestone 8 report endpoints:
-
-- `POST /api/v1/reports/generate`
-- `GET /api/v1/reports`
-- `GET /api/v1/reports/{report_id}`
-
-The Report Center creates experiment comparison, formulation optimization,
-failure analysis, and project progress reports. Reports distinguish observations,
-model evidence, and hypotheses, and can be downloaded as Markdown.
-
-## Evaluation
-
-With the backend running and demo documents indexed:
+Run the source-only quality checks:
 
 ```bash
-make evaluate
-```
-
-This evaluates 25 routing/RAG cases and three recommendation-constraint cases,
-then writes `data/evaluation/evaluation_report.md`. It checks software behavior
-and traceability, not scientific validity.
-
-## Quality checks
-
-```bash
-pytest
+pytest -m "not deepseek_smoke"
 ruff check .
-mypy backend
+mypy backend scripts
 ```
 
-Docker users can start both services with:
+Tests marked `pilot_assets` are skipped when local, non-public pilot artifacts
+are unavailable.
+
+## Docker Deployment
+
+Docker Compose provides a local demonstration deployment; it is not evidence of
+a production deployment.
 
 ```bash
+docker compose config
 docker compose up --build
 ```
 
-For a single-URL public deployment, follow
-[the Streamlit Community Cloud guide](docs/STREAMLIT_DEPLOYMENT.md). The public
-mode is intentionally read-only and rebuilds its approved data and models after
-cold starts.
+Default ports:
 
-## Documentation
+- backend: `8000`
+- frontend: `8501`
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Synthetic data card](docs/DATA_CARD.md)
-- [Exploratory model card](docs/MODEL_CARD.md)
-- [Responsible use](docs/RESPONSIBLE_USE.md)
-- [3–5 minute demo walkthrough](docs/DEMO_WALKTHROUGH.md)
-- [Screenshot guide](docs/screenshots/README.md)
-- [MVP release checklist](docs/RELEASE_CHECKLIST.md)
-- [Streamlit deployment](docs/STREAMLIT_DEPLOYMENT.md)
-- [Real literature corpus pipeline](docs/REAL_LITERATURE_PIPELINE.md)
-- [DeepSeek literature extraction and review](docs/DEEPSEEK_LITERATURE_EXTRACTION.md)
-- [DeepSeek scenario-based model routing](docs/DEEPSEEK_MODEL_ROUTING.md)
+The Compose stack uses the mock LLM provider and a local `./data` volume. A
+production design would replace local SQLite, ChromaDB, and artifact directories
+with managed PostgreSQL, a vector service, object storage, authentication, and
+operational monitoring.
 
-## DeepSeek model routing
+## CLI Commands
 
-Literature extraction uses a versioned scenario router rather than one model
-for every task. Configure `DEEPSEEK_FLASH_MODEL=deepseek-v4-flash`,
-`DEEPSEEK_PRO_MODEL=deepseek-v4-pro`, and
-`DEEPSEEK_ROUTING_CONFIG=config/deepseek_routing.yaml`. Deterministic and visual
-preprocessing routes do not call DeepSeek. Flash handles bounded simple tasks;
-Pro is reserved for complex or critical reasoning. Legacy model names are
-rejected, fallback is disabled by default, and real smoke tests are explicitly
-opt-in.
+Inspect the CLI:
 
-Use `python scripts/show_deepseek_routes.py` to inspect decisions and
-`python scripts/deepseek_routing_smoke_test.py --dry-run` to verify the two
-pilot scenarios without an API call.
+```bash
+python -m backend.cli --help
+```
 
-## Pilot Literature Extraction Status
-
-The operational pilot contains exactly two Gold cases. Its current machine
-state is:
-
-- Gold assertions: `179/179`
-- `pilot_machine_ready = true`
-- `pilot_human_approved = false`
-- `data_release_status = excluded_pending_human_review`
-
-When local pilot assets are present, current artifacts are resolved from
-`data/evaluation/artifact_manifest.json`; filenames containing `improved` or
-`final` are not treated as authoritative.
-
-The public Git release is intentionally source-only. Real PDFs, extracted
-intermediate packages, review workbooks, caches, generated models, databases,
-and evaluation outputs remain local and are excluded by `.gitignore`. The
-repository retains synthetic demo data and compact Gold fixtures so the product
-architecture can be reviewed without redistributing source literature.
-
-## DeepSeek Routing
-
-All production and dry-run decisions use the policy-backed
-`backend.llm.routing.router.DeepSeekRouter`. Flash handles bounded
-classification and normalization. Pro high is the default for Procedure Branch
-reconstruction and other complex evidence tasks. Procedure Branch escalates to
-Pro max only when its complexity score reaches 5, risk is critical, evidence
-conflicts, validation fails, output remains ambiguous, or max is explicitly
-requested. Deterministic validation does not call DeepSeek.
-
-Run a safe dry-run through the production router:
+Safe route-policy dry run:
 
 ```bash
 python -m backend.cli llm route validate
 ```
 
-This command never calls the provider. Real API validation remains a separate,
-explicitly enabled operation and is not part of CI or `pilot-quality-check`.
+Artifact operations:
 
-## Human Review Workflow
+```bash
+python -m backend.cli artifacts list
+python -m backend.cli artifacts resolve extraction_review
+python -m backend.cli artifacts validate
+```
+
+The following pilot commands require legally supplied local source documents
+and locally generated pilot artifacts, which are intentionally not distributed:
 
 ```bash
 python -m backend.cli literature report
 python -m backend.cli literature review export
 python -m backend.cli literature review validate
-```
-
-The reviewer then reviews the 42 P0 table, Procedure Branch, and Test Method
-units, closes blocking exceptions, and approves both documents with reviewer
-and timestamp fields. Measurements remain traceable but normally inherit their
-Table decision; exception Measurements require direct review.
-
-After copying the template to
-`data/review/pilot_human_review_in_progress.xlsx`, synchronize and validate
-before applying:
-
-```bash
 python -m backend.cli literature review sync
-python -m backend.cli literature review validate \
-  --workbook data/review/pilot_human_review_in_progress.xlsx
-python -m backend.cli literature review apply
+python -m backend.cli literature review apply --validate-only
 ```
 
-Apply refuses an Excel/Python approval-gate mismatch and writes a new approved
-workbook instead of overwriting the extraction source.
+## API Endpoints
 
-Read-only backend status endpoints:
+Core endpoints:
+
+- `GET /api/v1/health`
+- `GET /api/v1/experiments`
+- `POST /api/v1/experiments/import/preview`
+- `POST /api/v1/experiments/import`
+- `POST /api/v1/documents/preview`
+- `POST /api/v1/documents/ingest`
+- `POST /api/v1/assistant/query`
+- `GET /api/v1/analytics/properties/{target}`
+- `POST /api/v1/models/train`
+- `POST /api/v1/recommendations/generate`
+- `POST /api/v1/reports/generate`
+
+Read-only pilot operations:
 
 - `GET /api/v1/literature/pilot/status`
 - `GET /api/v1/literature/documents/{document_id}/review-summary`
 - `GET /api/v1/literature/review/queue`
 - `GET /api/v1/llm/routing/policy`
+- `GET /api/v1/artifacts/current`
 
-## Safety Boundaries
+Pilot endpoints require local pilot artifacts and do not trigger provider calls,
+database writes, or PDF re-extraction.
 
-- Model output cannot directly write the formal database.
-- Numeric values are checked by deterministic Python validation.
-- Insufficient evidence returns `unable_to_verify`.
-- Data cannot become `eda_ready` before explicit human approval.
-- `modeling_ready` requires a separate formulation, comparability, unit,
-  replication, independence, bias, and leakage assessment.
-- Pilot commands do not process non-pilot documents.
+## Evaluation Results
 
-Equivalent Make targets are `pilot-report`, `pilot-review-export`,
-`pilot-review-validate`, `pilot-review-sync`, `pilot-review-apply`,
-`route-validate`, and `pilot-quality-check`.
+The local RC validation snapshot recorded:
 
-## Limitations
+- Gold assertions: `179/179`;
+- tests: `223 passed`;
+- optional real-provider smoke test: `1 skipped`;
+- routing policy: `ds-routing-v1.2`;
+- pilot machine ready: `true`;
+- pilot human approved: `false`; and
+- release candidate status: `ready_for_human_review`.
 
-The formal experiment data and indexed demo knowledge are synthetic. Real PDF
-literature may be processed only into an isolated, unapproved review queue.
-Models are small-sample
-exploratory baselines; uncertainty and OOD scores are not calibrated
-probabilities. The application has no ELN/LIMS integration, scanned-document
-OCR, enterprise authentication, safety approval, or industrial validation.
-Every recommendation requires qualified review and controlled laboratory tests.
+The source-only public checkout passes its deterministic suite while skipping
+tests that explicitly require non-public pilot artifacts. Evaluation is
+software and traceability validation, not scientific or industrial validation.
+
+See [Evaluation](docs/EVALUATION.md).
+
+## Project Structure
+
+```text
+backend/
+  api/             FastAPI routers
+  core/            settings, logging, database
+  domain/          Pydantic and SQLModel contracts
+  llm/             providers and scenario routing
+  repositories/    persistence boundaries
+  services/        business and literature workflows
+  prompts/         versioned extraction prompts
+frontend/          Streamlit application
+config/            routing policy
+scripts/           setup, evaluation, and compatibility entry points
+tests/             unit, integration, and API tests
+evaluation/        compact Gold and evaluation inputs
+data/demo/         synthetic demonstration data
+docs/              architecture, policy, evaluation, and workflow docs
+```
+
+## Data and Copyright Notice
+
+The repository does not distribute original research papers, user uploads,
+private corpora, review workbooks, provider responses, databases, vector
+indexes, or trained model artifacts.
+
+Users must supply documents they are legally entitled to process. Synthetic
+demo records are for software demonstration only. Gold files contain compact
+assertions and minimal test evidence, not full papers. Extraction results remain
+unapproved until human review.
+
+See [Data Policy](docs/DATA_POLICY.md) and
+[Responsible Use](docs/RESPONSIBLE_USE.md).
+
+## Current Limitations
+
+- No enterprise authentication, authorization, or multi-tenant isolation.
+- No ELN/LIMS or instrument integration.
+- No OCR guarantee for scanned or handwritten documents.
+- No large-scale corpus approval.
+- No production deployment or operational SLOs.
+- No large-scale model training.
+- Small-sample baseline models are exploratory.
+- Uncertainty and OOD signals are not calibrated safety guarantees.
+- Human approval is incomplete; data remains
+  `excluded_pending_human_review`.
+
+## Roadmap
+
+- Add authenticated PostgreSQL and object-storage deployment.
+- Integrate a managed vector database and observability.
+- Add licensed corpus onboarding and OCR quality gates.
+- Complete human approval for the pilot and publish only aggregate evidence.
+- Add experiment/version lineage for ELN integration.
+- Expand leakage-safe modeling after data reaches a separately reviewed
+  `modeling_ready` state.
+- Add genuine product screenshots after a public demo is available.
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+Contributions are welcome under [CONTRIBUTING.md](CONTRIBUTING.md). Please report
+security issues according to [SECURITY.md](SECURITY.md).

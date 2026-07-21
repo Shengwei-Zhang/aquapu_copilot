@@ -1,6 +1,10 @@
 import subprocess
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.pilot_assets
+
 
 def test_make_review_export() -> None:
     result = subprocess.run(

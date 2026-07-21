@@ -1,5 +1,9 @@
 import subprocess
 
+import pytest
+
+pytestmark = pytest.mark.pilot_assets
+
 
 def test_make_pilot_report() -> None:
     result = subprocess.run(

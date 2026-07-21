@@ -1,4 +1,7 @@
-# Architecture
+# AquaPU R&D Copilot Architecture
+
+This document describes the release-candidate architecture. It is a local
+demonstration design, not a claim of production deployment.
 
 ## Runtime
 

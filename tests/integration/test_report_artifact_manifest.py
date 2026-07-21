@@ -3,6 +3,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.pilot_assets
+
 
 def test_report_artifact_manifest() -> None:
     result = subprocess.run(
