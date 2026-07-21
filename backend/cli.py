@@ -88,6 +88,27 @@ def build_parser(settings: Settings) -> argparse.ArgumentParser:
         default=settings.review_path(settings.pilot_review_approved_name),
     )
     apply.add_argument("--validate-only", action="store_true")
+    apply_ai = review_commands.add_parser("apply-ai")
+    apply_ai.add_argument(
+        "--review-workbook",
+        type=Path,
+        default=settings.review_path(
+            "ai_review/pilot_human_review_gpt56_reviewed.xlsx"
+        ),
+    )
+    apply_ai.add_argument(
+        "--source-workbook",
+        type=Path,
+        default=extraction_review,
+    )
+    apply_ai.add_argument(
+        "--output",
+        type=Path,
+        default=settings.review_path(
+            "ai_review/"
+            "unified_extraction_review_v3_1_1_ai_reviewed.xlsx"
+        ),
+    )
     llm = root.add_parser("llm")
     llm_commands = llm.add_subparsers(dest="llm_command", required=True)
     route = llm_commands.add_parser("route")
@@ -178,6 +199,26 @@ def _review_command(args: argparse.Namespace, settings: Settings) -> int:
         ArtifactManifestService(settings).write()
         print(f"reviewed_workbook={args.output}")
         print(f"backup={backup}")
+        return 0
+    if args.review_command == "apply-ai":
+        result = review_service.apply_ai(
+            review_workbook=args.review_workbook,
+            source_workbook=args.source_workbook,
+            output=args.output,
+        )
+        ArtifactManifestService(settings).write()
+        print(f"ai_reviewed_workbook={result['output']}")
+        print(f"ai_review_metadata={result['metadata']}")
+        print(f"ai_review_report={result['report']}")
+        print(f"ai_review_followup_report={result['followup_report']}")
+        print(
+            "heterogeneous_manifest="
+            f"{result['heterogeneous_manifest']}"
+        )
+        print(
+            "heterogeneous_batch="
+            f"{result['heterogeneous_batch']}"
+        )
         return 0
     return 2
 

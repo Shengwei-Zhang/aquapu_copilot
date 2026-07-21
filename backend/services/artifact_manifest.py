@@ -407,6 +407,17 @@ class ArtifactManifestService:
         review_template_path = self.settings.review_path(
             self.settings.pilot_review_template_name
         )
+        ai_review_id = "local.ai_review_workbook"
+        ai_candidate_id = "local.ai_reviewed_extraction_candidate"
+        ai_metadata_id = "local.ai_review_metadata"
+        ai_report_id = "local.ai_review_validation_report"
+        ai_followup_report_id = "local.ai_review_followup_report"
+        ai_review_path = self.settings.review_path(
+            self.settings.ai_review_workbook_name
+        )
+        ai_candidate_path = self.settings.review_path(
+            self.settings.ai_review_candidate_name
+        )
         specs = (
             *final_specs,
             *gold_specs,
@@ -426,6 +437,87 @@ class ArtifactManifestService:
                 supersedes=(
                     self.settings.review_path(
                         "pilot_human_review_improved.xlsx"
+                    ),
+                ),
+                document_ids=document_ids,
+            ),
+            ArtifactSpec(
+                artifact_id=ai_review_id,
+                artifact_family="ai_review_workbook",
+                artifact_type="ai_review_workbook",
+                path=ai_review_path,
+                status="local_private",
+                depends_on=(extraction_id,),
+                source_files=(
+                    extraction_review.path,
+                    review_template_path,
+                ),
+                document_ids=document_ids,
+            ),
+            ArtifactSpec(
+                artifact_id=ai_candidate_id,
+                artifact_family="ai_reviewed_extraction_candidate",
+                artifact_type="ai_reviewed_extraction_candidate",
+                path=ai_candidate_path,
+                status="local_private",
+                depends_on=(extraction_id, ai_review_id),
+                source_files=(
+                    extraction_review.path,
+                    ai_review_path,
+                ),
+                document_ids=document_ids,
+            ),
+            ArtifactSpec(
+                artifact_id=ai_metadata_id,
+                artifact_family="ai_review_metadata",
+                artifact_type="ai_review_metadata",
+                path=self.settings.review_path(
+                    self.settings.ai_review_metadata_name
+                ),
+                status="local_private",
+                depends_on=(ai_review_id, ai_candidate_id),
+                source_files=(ai_review_path, ai_candidate_path),
+                document_ids=document_ids,
+            ),
+            ArtifactSpec(
+                artifact_id=ai_report_id,
+                artifact_family="ai_review_validation_report",
+                artifact_type="ai_review_validation_report",
+                path=self.settings.evaluation_path(
+                    self.settings.ai_review_validation_report_name
+                ),
+                status="local_private",
+                depends_on=(ai_candidate_id, ai_metadata_id),
+                source_files=(ai_candidate_path,),
+                document_ids=document_ids,
+            ),
+            ArtifactSpec(
+                artifact_id=ai_followup_report_id,
+                artifact_family="ai_review_followup_report",
+                artifact_type="ai_review_followup_report",
+                path=self.settings.evaluation_path(
+                    self.settings.ai_review_followup_report_name
+                ),
+                status="local_private",
+                depends_on=(ai_report_id,),
+                source_files=(ai_review_path, ai_candidate_path),
+                document_ids=document_ids,
+            ),
+            ArtifactSpec(
+                artifact_id="local.ai_review_attestation",
+                artifact_family="ai_review_attestation",
+                artifact_type="ai_review_attestation",
+                path=self.settings.evaluation_path(
+                    self.settings.ai_review_attestation_name
+                ),
+                status="local_private",
+                depends_on=(ai_report_id, ai_followup_report_id),
+                source_files=(
+                    self.settings.evaluation_path(
+                        self.settings.ai_review_validation_report_name
+                    ),
+                    self.settings.evaluation_path(
+                        self.settings.ai_review_followup_report_name
                     ),
                 ),
                 document_ids=document_ids,

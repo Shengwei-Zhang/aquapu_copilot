@@ -26,6 +26,10 @@ data/evaluation/*
 !data/evaluation/github_release_readiness_report.md
 !data/evaluation/artifact_manifest_public.json
 !data/evaluation/pre_commit_release_report.md
+!data/evaluation/ai_review_followup_report.md
+!data/evaluation/ai_review_validation_report.md
+!data/evaluation/ai_review_attestation.json
+!data/evaluation/heterogeneous_pilot_batch_1.csv
 data/real_data/
 data/raw/
 data/interim/

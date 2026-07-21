@@ -1,5 +1,6 @@
 """Shared isolated database fixtures."""
 
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -178,3 +179,42 @@ def routing_settings(tmp_path: Path) -> Settings:
 @pytest.fixture
 def routing_policy(routing_settings: Settings) -> RoutingPolicy:
     return load_routing_policy(routing_settings)
+
+
+@pytest.fixture
+def ai_review_workspace(
+    tmp_path: Path,
+) -> tuple[Settings, Path, Path, Path]:
+    """Copy private AI-review inputs into an isolated workspace."""
+
+    source_review_dir = Path("data/review")
+    review_dir = tmp_path / "review"
+    ai_dir = review_dir / "ai_review"
+    evaluation_dir = tmp_path / "evaluation"
+    ai_dir.mkdir(parents=True)
+    evaluation_dir.mkdir()
+    source = review_dir / "unified_extraction_review_v3_1_1.xlsx"
+    template = review_dir / "pilot_human_review_template.xlsx"
+    ai_review = ai_dir / "pilot_human_review_gpt56_reviewed.xlsx"
+    shutil.copy2(
+        source_review_dir / source.name,
+        source,
+    )
+    shutil.copy2(
+        source_review_dir / template.name,
+        template,
+    )
+    shutil.copy2(
+        source_review_dir / "ai_review" / ai_review.name,
+        ai_review,
+    )
+    settings = Settings(
+        _env_file=None,
+        review_output_dir=review_dir,
+        evaluation_output_dir=evaluation_dir,
+        gold_dir=Path("evaluation/gold"),
+    )
+    output = ai_dir / (
+        "unified_extraction_review_v3_1_1_ai_reviewed.xlsx"
+    )
+    return settings, ai_review, source, output

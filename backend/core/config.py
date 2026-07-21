@@ -57,6 +57,19 @@ class Settings(BaseSettings):
     diff_baseline_validation_name: str = "diff_baseline_validation.csv"
     review_workbook_validation_name: str = "review_workbook_validation.csv"
     artifact_manifest_name: str = "artifact_manifest.json"
+    ai_review_workbook_name: str = (
+        "ai_review/pilot_human_review_gpt56_reviewed.xlsx"
+    )
+    ai_review_candidate_name: str = (
+        "ai_review/"
+        "unified_extraction_review_v3_1_1_ai_reviewed.xlsx"
+    )
+    ai_review_metadata_name: str = "ai_review/ai_review_metadata.json"
+    ai_review_validation_report_name: str = (
+        "ai_review_validation_report.md"
+    )
+    ai_review_followup_report_name: str = "ai_review_followup_report.md"
+    ai_review_attestation_name: str = "ai_review_attestation.json"
 
     app_env: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
