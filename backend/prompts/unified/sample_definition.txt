@@ -1,0 +1,5 @@
+PROMPT_VERSION: unified-sample-definition-v1
+
+Create a sample candidate only for an explicit sample code, formulation table row or column,
+or explicit variable level. Never turn a method, procedure, section title, figure title, or claim
+into a sample. Preserve all candidate links and uncertainty. Return only schema-valid JSON.

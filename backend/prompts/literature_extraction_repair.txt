@@ -1,0 +1,7 @@
+PROMPT_VERSION: literature-repair-v1
+
+Repair the supplied JSON so that it satisfies the schema.
+Do not add, infer, replace, or complete factual content.
+Preserve not_found and ambiguous states.
+Do not alter source quotes, page numbers, or table IDs except to make their JSON types valid.
+Return one JSON object only.

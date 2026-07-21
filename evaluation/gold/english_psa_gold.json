@@ -1,0 +1,61 @@
+{
+  "schema_version": "gold-v1",
+  "document_id": "LIT-BCAE462C8926",
+  "sample_codes": ["PSA1", "PSA2", "PSA3", "PSA4"],
+  "formulations": {
+    "PSA1": {"PPG": 0.9, "HHTPB": 0.1, "HDI": 3, "DMPA": 1, "BDO": 1, "EDA": 0, "AEEA": 0, "ODA": 0},
+    "PSA2": {"PPG": 0.9, "HHTPB": 0.1, "HDI": 3, "DMPA": 1, "BDO": 0.8, "EDA": 0.2, "AEEA": 0, "ODA": 0},
+    "PSA3": {"PPG": 0.9, "HHTPB": 0.1, "HDI": 3, "DMPA": 1, "BDO": 0.8, "EDA": 0, "AEEA": 0.2, "ODA": 0},
+    "PSA4": {"PPG": 0.9, "HHTPB": 0.1, "HDI": 3, "DMPA": 1, "BDO": 0.8, "EDA": 0, "AEEA": 0, "ODA": 0.2}
+  },
+  "measurements": {
+    "PSA1": {"gel_content": 0, "swelling_rate": 0, "Mn": 41097, "Mw": 54869, "PDI": 1.33},
+    "PSA2": {"gel_content": 70, "swelling_rate": 1344, "Mn": 42494, "Mw": 58666, "PDI": 1.38},
+    "PSA3": {"gel_content": 38, "swelling_rate": 879, "Mn": 42697, "Mw": 59406, "PDI": 1.39},
+    "PSA4": {"gel_content": 0, "swelling_rate": 0, "Mn": 43544, "Mw": 61162, "PDI": 1.38}
+  },
+  "temperature_measurements": [
+    {"sample": "PSA1", "property": "loop_tack", "temperature_c": 25, "value": 11.0},
+    {"sample": "PSA1", "property": "loop_tack", "temperature_c": 60, "value": 5.0},
+    {"sample": "PSA1", "property": "holding_time", "temperature_c": 25, "value": 0.4},
+    {"sample": "PSA1", "property": "holding_time", "temperature_c": 60, "value": 0.1},
+    {"sample": "PSA1", "property": "peel_force_180", "temperature_c": 25, "value": 7.2},
+    {"sample": "PSA1", "property": "peel_force_180", "temperature_c": 60, "value": 6.4},
+    {"sample": "PSA2", "property": "loop_tack", "temperature_c": 25, "value": 5.8},
+    {"sample": "PSA2", "property": "loop_tack", "temperature_c": 60, "value": 14.7},
+    {"sample": "PSA2", "property": "holding_time", "temperature_c": 25, "value": 100.0},
+    {"sample": "PSA2", "property": "holding_time", "temperature_c": 60, "value": 100.0},
+    {"sample": "PSA2", "property": "peel_force_180", "temperature_c": 25, "value": 10.7},
+    {"sample": "PSA2", "property": "peel_force_180", "temperature_c": 60, "value": 11.4},
+    {"sample": "PSA3", "property": "loop_tack", "temperature_c": 25, "value": 8.7},
+    {"sample": "PSA3", "property": "loop_tack", "temperature_c": 60, "value": 10.5},
+    {"sample": "PSA3", "property": "holding_time", "temperature_c": 25, "value": 6.2},
+    {"sample": "PSA3", "property": "holding_time", "temperature_c": 60, "value": 1.0},
+    {"sample": "PSA3", "property": "peel_force_180", "temperature_c": 25, "value": 36.9},
+    {"sample": "PSA3", "property": "peel_force_180", "temperature_c": 60, "value": 15.3},
+    {"sample": "PSA4", "property": "loop_tack", "temperature_c": 25, "value": 6.1},
+    {"sample": "PSA4", "property": "loop_tack", "temperature_c": 60, "value": 14.6},
+    {"sample": "PSA4", "property": "holding_time", "temperature_c": 25, "value": 9.1},
+    {"sample": "PSA4", "property": "holding_time", "temperature_c": 60, "value": 1.1},
+    {"sample": "PSA4", "property": "peel_force_180", "temperature_c": 25, "value": 20.3},
+    {"sample": "PSA4", "property": "peel_force_180", "temperature_c": 60, "value": 12.7}
+  ],
+  "procedure_materials": {
+    "PSA1": ["BDO"],
+    "PSA2": ["BDO", "EDA"],
+    "PSA3": ["BDO", "AEEA"],
+    "PSA4": ["BDO", "ODA"]
+  },
+  "table3_measurement_count": 24,
+  "figure4_duplicate_measurement_count": 0,
+  "v31_assertions": [
+    {"type": "material_exists", "material": "DBTDL"},
+    {"type": "material_exists", "material": "MEK"},
+    {"type": "material_exists", "material": "TEA"},
+    {"type": "material_exists", "material": "water"},
+    {"type": "procedure_materials", "action": "Add HDI and DBTDL", "materials": ["HDI", "DBTDL"]},
+    {"type": "procedure_materials", "action": "Add MEK and neutralize with TEA", "materials": ["MEK", "TEA"]},
+    {"type": "procedure_materials", "action": "Water dispersion", "materials": ["water"]},
+    {"type": "composition_completeness", "expected": "full_reported_core"}
+  ]
+}

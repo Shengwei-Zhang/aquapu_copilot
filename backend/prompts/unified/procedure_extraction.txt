@@ -1,0 +1,6 @@
+PROMPT_VERSION: unified-procedure-extraction-v1
+
+Convert explicit synthesis prose or flowchart OCR nodes into an ordered procedure.
+Procedure steps are not experiments or samples. Keep generic reaction time unscoped unless the
+source explicitly names the synthesis stage. Do not infer chemical structures or calculations.
+Return only schema-valid JSON with page and figure evidence.

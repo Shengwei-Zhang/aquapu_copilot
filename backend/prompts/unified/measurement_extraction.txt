@@ -1,0 +1,6 @@
+PROMPT_VERSION: unified-measurement-extraction-v1
+
+Extract measurements from one table or one bounded result passage.
+Keep sample code, property, raw value, unit, temperature and test-method scope distinct.
+Tables take priority over charts. Chart-only values are estimated and require review.
+Return only schema-valid JSON with exact page/table/figure evidence.

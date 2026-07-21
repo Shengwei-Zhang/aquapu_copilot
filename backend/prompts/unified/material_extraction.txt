@@ -1,0 +1,6 @@
+PROMPT_VERSION: unified-material-extraction-v1
+
+Extract explicitly named materials from eligible author-experiment sections.
+Do not infer CAS, SMILES, molecular weight, grade, or identity from a structure image.
+Keep raw names, exact quotes, pages, table IDs, and figure IDs.
+Return only schema-valid JSON.

@@ -1,0 +1,6 @@
+PROMPT_VERSION: unified-table-semantic-classification-v1
+
+Classify the supplied reconstructed table and its role without changing cells.
+Identify formulation, structure, process, test method, measurement, or unrelated tables.
+Do not repair malformed columns by guessing. Preserve table ID, page, caption, and warnings.
+Return only schema-valid JSON.

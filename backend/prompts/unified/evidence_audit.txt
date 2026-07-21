@@ -1,0 +1,6 @@
+PROMPT_VERSION: unified-evidence-audit-v1
+
+Audit supplied entities against their text, table, and figure evidence.
+Do not add or repair scientific values. Flag missing quotes, invalid pages, orphan IDs, duplicate
+table/figure values, unsupported links, and estimated chart values.
+Return only schema-valid JSON.

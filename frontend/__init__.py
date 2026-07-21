@@ -1,0 +1,1 @@
+"""AquaPU Copilot Streamlit frontend."""

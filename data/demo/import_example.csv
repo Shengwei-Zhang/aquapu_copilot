@@ -1,0 +1,2 @@
+experiment_id,experiment_date,formulation_family,substrate_a,substrate_b,operator,polyol_name,polyol_mass_g,diisocyanate_name,diisocyanate_mass_g,dmpa_mass_g,chain_extender_mass_g,neutralizer_mass_g,water_mass_g,nco_oh_ratio,solid_content_pct,viscosity_value,viscosity_unit,dry_peel_value,dry_peel_unit,wet_peel_value,wet_peel_unit,notes
+NEW-EXP-001,2026-07-19,polyester_wpu,PET,Al,Demo Reviewer,Polyester-2000,25,IPDI,12,2,1,1,59,1.5,41,1.2,Pa·s,3.2,N/cm,1.8,N/cm,Synthetic import demonstration only

@@ -1,0 +1,71 @@
+{
+  "schema_version": "gold-v1",
+  "document_id": "LIT-BF8CB545F1A3",
+  "sample_variables": {
+    "WPU1": {"R_value": 1.1},
+    "WPU2": {"R_value": 1.3},
+    "WPU3": {"R_value": 1.5},
+    "WPU4": {"R_value": 1.7},
+    "WPU5": {"R_value": 1.9},
+    "WPU6": {"DMPA_content": 3},
+    "WPU7": {"DMPA_content": 4},
+    "WPU8": {"DMPA_content": 5},
+    "WPU9": {"DMPA_content": 6},
+    "WPU10": {"DMPA_content": 7},
+    "WPU11": {"BDO_content": 0},
+    "WPU12": {"BDO_content": 2},
+    "WPU13": {"BDO_content": 4},
+    "WPU14": {"BDO_content": 6},
+    "WPU15": {"BDO_content": 8},
+    "WPU21": {"KH550_content": 0.5},
+    "WPU22": {"KH550_content": 1},
+    "WPU23": {"KH550_content": 1.5},
+    "WPU24": {"KH550_content": 2},
+    "WPU25": {"KH550_content": 2.5},
+    "WPU26": {"MMA_BA_ratio": "2.5:7.5"},
+    "WPU27": {"MMA_BA_ratio": "4:6"},
+    "WPU28": {"MMA_BA_ratio": "5:5"},
+    "WPU29": {"MMA_BA_ratio": "6:4"},
+    "WPU30": {"MMA_BA_ratio": "7.5:2.5"},
+    "WPU31": {"acrylate_content": 30},
+    "WPU32": {"acrylate_content": 40},
+    "WPU33": {"acrylate_content": 50},
+    "WPU34": {"acrylate_content": 60},
+    "WPU35": {"acrylate_content": 70},
+    "WPU36": {"KH550_content": 0.5},
+    "WPU37": {"KH550_content": 1},
+    "WPU38": {"KH550_content": 1.5},
+    "WPU39": {"KH550_content": 2},
+    "WPU40": {"KH550_content": 2.5}
+  },
+  "measurements": {
+    "WPU6": {"viscosity": 40.1, "water_absorption": 12.65, "dry_shear_strength": 2.39, "wet_shear_strength": 1.0, "tensile_strength": 8.5, "elongation_at_break": 530.2},
+    "WPU7": {"viscosity": 62.4, "water_absorption": 15.73, "dry_shear_strength": 3.16, "wet_shear_strength": 1.36, "tensile_strength": 12.2, "elongation_at_break": 518.8},
+    "WPU8": {"viscosity": 69.1, "water_absorption": 16.87, "dry_shear_strength": 3.63, "wet_shear_strength": 1.57, "tensile_strength": 17.9, "elongation_at_break": 463.9},
+    "WPU9": {"viscosity": 83.5, "water_absorption": 20.23, "dry_shear_strength": 3.82, "wet_shear_strength": 1.69, "tensile_strength": 19.5, "elongation_at_break": 377.5},
+    "WPU10": {"viscosity": 99.3, "water_absorption": 25.97, "dry_shear_strength": 3.64, "wet_shear_strength": 1.38, "tensile_strength": 22.9, "elongation_at_break": 311.0},
+    "WPU11": {"elongation_at_break": 653.8},
+    "WPU12": {"elongation_at_break": 528.2},
+    "WPU13": {"elongation_at_break": 463.9},
+    "WPU14": {"elongation_at_break": 421.0},
+    "WPU15": {"elongation_at_break": 399.1}
+  },
+  "cross_table_links": {
+    "WPU1": ["3.5", "3.6"],
+    "WPU6": ["3.7", "3.8"],
+    "WPU11": ["3.9", "3.10"]
+  },
+  "categorical": {
+    "LIT-BF8CB545F1A3-NEUTRALIZATION-120": {"emulsification_status": "failed"},
+    "WPU24": {"gel_presence": "slight_gel"}
+  },
+  "v31_assertions": [
+    {"type": "no_false_negative_from_missing_gel_text"},
+    {"type": "multilabel_categorical", "raw_contains": "少量凝胶"},
+    {"type": "ftir_peaks", "values": [1240, 840, 1130, 1184]},
+    {"type": "standard_raw_and_normalized_separate"},
+    {"type": "suspected_standard_typo_review"},
+    {"type": "captioned_figures_not_unknown"},
+    {"type": "no_title_fragment_observation"}
+  ]
+}

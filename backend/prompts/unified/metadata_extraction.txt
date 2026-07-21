@@ -1,0 +1,6 @@
+PROMPT_VERSION: unified-metadata-extraction-v1
+
+Extract metadata only from the supplied title, abstract, headers, and deterministic candidates.
+Every value needs an exact quote and zero-based pdf_page_index. Missing values remain null.
+Do not create URLs, licenses, affiliations, or identifiers absent from the source.
+Return only JSON matching the supplied schema.

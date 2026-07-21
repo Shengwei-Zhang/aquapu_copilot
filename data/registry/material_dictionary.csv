@@ -1,0 +1,15 @@
+canonical_name,display_name_cn,display_name_en,abbreviation,synonyms,role,cas_number,smiles,molecular_weight,equivalent_weight,functional_group,review_status,notes
+poly(tetramethylene ether) glycol,聚四氢呋喃醚二醇,Poly(tetramethylene ether) glycol,PTMEG,PTMG|聚四氢呋喃二醇,polyol,25190-06-1,,,,hydroxyl,needs_review,Polymer grade and molecular weight must be reviewed per source.
+polycaprolactone diol,聚己内酯二醇,Polycaprolactone diol,PCL,聚己内酯多元醇,polyol,36890-68-3,,,,hydroxyl,needs_review,Polymer distribution has no single trusted SMILES.
+polycarbonate diol,聚碳酸酯二醇,Polycarbonate diol,PCDL,聚碳酸酯多元醇,polyol,,,,,hydroxyl,needs_review,Commercial grades may differ.
+polypropylene glycol,聚丙二醇,Polypropylene glycol,PPG,聚醚多元醇,polyol,25322-69-4,,,,hydroxyl,needs_review,Molecular weight depends on grade.
+isophorone diisocyanate,异佛尔酮二异氰酸酯,Isophorone diisocyanate,IPDI,异佛尔酮二异氰酸酯IPDI,diisocyanate,4098-71-9,CC1(CN=C=O)CCC(C)(C)C1N=C=O,222.29,111.15,isocyanate,needs_review,Structure and equivalent weight require curator approval.
+4 4 methylene diphenyl diisocyanate,二苯基甲烷二异氰酸酯,4 4 Methylene diphenyl diisocyanate,MDI,二苯基甲烷-4 4-二异氰酸酯,diisocyanate,101-68-8,O=C=Nc1ccc(Cc2ccc(N=C=O)cc2)cc1,250.25,125.13,isocyanate,needs_review,Isomer and grade must be confirmed.
+hexamethylene diisocyanate,六亚甲基二异氰酸酯,Hexamethylene diisocyanate,HDI,1 6-六亚甲基二异氰酸酯,diisocyanate,822-06-0,O=C=NCCCCCCN=C=O,168.2,84.1,isocyanate,needs_review,Registry candidate only.
+dimethylolpropionic acid,二羟甲基丙酸,Dimethylolpropionic acid,DMPA,2 2-二羟甲基丙酸,internal_emulsifier,4767-03-7,CC(CO)(CO)C(=O)O,134.13,67.07,hydroxyl,needs_review,Registry candidate only.
+2 2 bis hydroxymethyl butyric acid,二羟甲基丁酸,2 2 Bis hydroxymethyl butyric acid,DMBA,2 2-二羟甲基丁酸,internal_emulsifier,10097-02-6,CCC(CO)(CO)C(=O)O,148.16,74.08,hydroxyl,needs_review,Registry candidate only.
+1 4 butanediol,1 4-丁二醇,1 4 Butanediol,BDO,"丁二醇|1,4-BDO",chain_extender,110-63-4,OCCCCO,90.12,45.06,hydroxyl,needs_review,Registry candidate only.
+ethylenediamine,乙二胺,Ethylenediamine,EDA,1 2-乙二胺,chain_extender,107-15-3,NCCN,60.1,30.05,amine,needs_review,Registry candidate only.
+triethylamine,三乙胺,Triethylamine,TEA,Et3N|三乙胺TEA,neutralizer,121-44-8,CCN(CC)CC,101.19,,amine,needs_review,Registry candidate only.
+dibutyltin dilaurate,二月桂酸二丁基锡,Dibutyltin dilaurate,DBTDL,二丁基锡二月桂酸酯,catalyst,77-58-7,,,,,needs_review,Structure omitted pending curator review.
+water,水,Water,H2O,去离子水|deionized water|distilled water,water,7732-18-5,O,18.015,,none,needs_review,Water source may matter experimentally.

@@ -1,0 +1,19 @@
+{
+  "manifest_version": 1,
+  "sources": [
+    {
+      "source_id": "aquapu-synthetic-v1",
+      "kind": "experiment_dataset",
+      "title": "AquaPU deterministic synthetic demonstration dataset",
+      "source_url": null,
+      "doi": null,
+      "license_name": "Project-generated demonstration data",
+      "redistributable": true,
+      "sha256": "6977385ce8861cac2b4f8b920f1cf5e58678f82ea76f783a2a1149329adcdb0c",
+      "downloaded_at": null,
+      "local_path": "demo/demo_experiments.csv",
+      "field_mapping": {},
+      "notes": "Synthetic fallback only. Replace or supplement this entry after a licensed real dataset is provided."
+    }
+  ]
+}

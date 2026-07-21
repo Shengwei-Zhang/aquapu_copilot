@@ -1,0 +1,277 @@
+"""Persistence operations for structured experiments."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from sqlalchemy import exists, func, or_
+from sqlalchemy.sql.elements import ColumnElement
+from sqlmodel import Session, col, select
+
+from backend.domain.models import (
+    CharacterizationResult,
+    Experiment,
+    FormulationComponent,
+    ProcessConditions,
+    ProvenanceRecord,
+)
+from backend.domain.schemas import (
+    CharacterizationResultRead,
+    ComponentRead,
+    ExperimentDetail,
+    ExperimentFilterOptions,
+    ExperimentSummary,
+    NumericRange,
+    ProcessConditionsRead,
+)
+
+
+@dataclass(frozen=True)
+class ExperimentBundle:
+    """All normalized records persisted for one experiment."""
+
+    experiment: Experiment
+    components: list[FormulationComponent]
+    process_conditions: ProcessConditions
+    characterization_results: CharacterizationResult
+    provenance: ProvenanceRecord | list[ProvenanceRecord] | None = None
+
+
+class ExperimentRepository:
+    """Repository boundary for experiment persistence and read models."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, bundle: ExperimentBundle) -> None:
+        """Persist a complete experiment atomically."""
+
+        self._session.add(bundle.experiment)
+        self._session.add_all(bundle.components)
+        self._session.add(bundle.process_conditions)
+        self._session.add(bundle.characterization_results)
+        if isinstance(bundle.provenance, list):
+            self._session.add_all(bundle.provenance)
+        elif bundle.provenance is not None:
+            self._session.add(bundle.provenance)
+        self._session.commit()
+
+    def exists(self, experiment_id: str) -> bool:
+        """Return whether an experiment identifier is already present."""
+
+        return self._session.get(Experiment, experiment_id) is not None
+
+    def search(
+        self,
+        *,
+        offset: int,
+        limit: int,
+        formulation_family: str | None = None,
+        substrate: str | None = None,
+        data_quality_status: str | None = None,
+        polyol: str | None = None,
+        diisocyanate: str | None = None,
+        nco_oh_min: float | None = None,
+        nco_oh_max: float | None = None,
+        solid_content_min: float | None = None,
+        viscosity_max: float | None = None,
+    ) -> tuple[int, list[ExperimentSummary]]:
+        """Return filtered, paginated experiment summaries."""
+
+        filters: list[ColumnElement[bool]] = []
+        if formulation_family:
+            filters.append(col(Experiment.formulation_family) == formulation_family)
+        if substrate:
+            filters.append(
+                or_(
+                    col(Experiment.substrate_a) == substrate,
+                    col(Experiment.substrate_b) == substrate,
+                )
+            )
+        if data_quality_status:
+            filters.append(col(Experiment.data_quality_status) == data_quality_status)
+        if polyol:
+            filters.append(
+                exists()
+                .where(col(FormulationComponent.experiment_id) == col(Experiment.experiment_id))
+                .where(col(FormulationComponent.component_role) == "polyol")
+                .where(col(FormulationComponent.component_name) == polyol)
+            )
+        if diisocyanate:
+            filters.append(
+                exists()
+                .where(col(FormulationComponent.experiment_id) == col(Experiment.experiment_id))
+                .where(col(FormulationComponent.component_role) == "diisocyanate")
+                .where(col(FormulationComponent.component_name) == diisocyanate)
+            )
+        if nco_oh_min is not None:
+            filters.append(col(ProcessConditions.nco_oh_ratio) >= nco_oh_min)
+        if nco_oh_max is not None:
+            filters.append(col(ProcessConditions.nco_oh_ratio) <= nco_oh_max)
+        if solid_content_min is not None:
+            filters.append(col(CharacterizationResult.solid_content_pct) >= solid_content_min)
+        if viscosity_max is not None:
+            filters.append(col(CharacterizationResult.viscosity_mpas) <= viscosity_max)
+
+        count_statement = (
+            select(func.count())
+            .select_from(Experiment)
+            .join(ProcessConditions, isouter=True)
+            .join(CharacterizationResult, isouter=True)
+        )
+        statement = (
+            select(Experiment)
+            .join(ProcessConditions, isouter=True)
+            .join(CharacterizationResult, isouter=True)
+            .order_by(col(Experiment.experiment_id))
+        )
+        for expression in filters:
+            count_statement = count_statement.where(expression)
+            statement = statement.where(expression)
+
+        total = int(self._session.exec(count_statement).one())
+        experiments = self._session.exec(statement.offset(offset).limit(limit)).all()
+        return total, [self._to_summary(experiment) for experiment in experiments]
+
+    def filter_options(self) -> ExperimentFilterOptions:
+        """Return distinct categorical values and numeric dataset ranges."""
+
+        formulation_families = _sorted_strings(
+            self._session.exec(select(Experiment.formulation_family).distinct()).all()
+        )
+        substrates = _sorted_strings(
+            [
+                *self._session.exec(select(Experiment.substrate_a).distinct()).all(),
+                *self._session.exec(select(Experiment.substrate_b).distinct()).all(),
+            ]
+        )
+        polyols = _sorted_strings(
+            self._session.exec(
+                select(FormulationComponent.component_name)
+                .where(col(FormulationComponent.component_role) == "polyol")
+                .distinct()
+            ).all()
+        )
+        diisocyanates = _sorted_strings(
+            self._session.exec(
+                select(FormulationComponent.component_name)
+                .where(col(FormulationComponent.component_role) == "diisocyanate")
+                .distinct()
+            ).all()
+        )
+        statuses = _sorted_strings(
+            self._session.exec(select(Experiment.data_quality_status).distinct()).all()
+        )
+        nco_range = self._session.exec(
+            select(
+                func.min(ProcessConditions.nco_oh_ratio),
+                func.max(ProcessConditions.nco_oh_ratio),
+            )
+        ).one()
+        solid_range = self._session.exec(
+            select(
+                func.min(CharacterizationResult.solid_content_pct),
+                func.max(CharacterizationResult.solid_content_pct),
+            )
+        ).one()
+        viscosity_range = self._session.exec(
+            select(
+                func.min(CharacterizationResult.viscosity_mpas),
+                func.max(CharacterizationResult.viscosity_mpas),
+            )
+        ).one()
+        return ExperimentFilterOptions(
+            formulation_families=formulation_families,
+            substrates=substrates,
+            polyols=polyols,
+            diisocyanates=diisocyanates,
+            data_quality_statuses=statuses,
+            nco_oh_ratio=NumericRange(minimum=nco_range[0], maximum=nco_range[1]),
+            solid_content_pct=NumericRange(
+                minimum=solid_range[0],
+                maximum=solid_range[1],
+            ),
+            viscosity_mpas=NumericRange(
+                minimum=viscosity_range[0],
+                maximum=viscosity_range[1],
+            ),
+        )
+
+    def all_details(self) -> list[ExperimentDetail]:
+        """Return all complete records for bounded in-memory analytics."""
+
+        experiment_ids = self._session.exec(
+            select(Experiment.experiment_id).order_by(col(Experiment.experiment_id))
+        ).all()
+        return [
+            detail
+            for experiment_id in experiment_ids
+            if (detail := self.get(experiment_id)) is not None
+        ]
+
+    def summary(self, experiment_id: str) -> ExperimentSummary | None:
+        """Return one compact experiment representation."""
+
+        experiment = self._session.get(Experiment, experiment_id)
+        return self._to_summary(experiment) if experiment else None
+
+    def get(self, experiment_id: str) -> ExperimentDetail | None:
+        """Return one complete experiment, or ``None`` when absent."""
+
+        experiment = self._session.get(Experiment, experiment_id)
+        if experiment is None:
+            return None
+
+        components = self._session.exec(
+            select(FormulationComponent)
+            .where(FormulationComponent.experiment_id == experiment_id)
+            .order_by(col(FormulationComponent.id))
+        ).all()
+        process = self._session.get(ProcessConditions, experiment_id)
+        results = self._session.get(CharacterizationResult, experiment_id)
+        return ExperimentDetail(
+            experiment_id=experiment.experiment_id,
+            experiment_date=experiment.experiment_date,
+            formulation_family=experiment.formulation_family,
+            substrate_a=experiment.substrate_a,
+            substrate_b=experiment.substrate_b,
+            operator=experiment.operator,
+            source_type=experiment.source_type,
+            source_id=experiment.source_id,
+            notes=experiment.notes,
+            data_quality_status=experiment.data_quality_status,
+            components=[ComponentRead.model_validate(item) for item in components],
+            process_conditions=(ProcessConditionsRead.model_validate(process) if process else None),
+            characterization_results=(
+                CharacterizationResultRead.model_validate(results) if results else None
+            ),
+        )
+
+    def _to_summary(self, experiment: Experiment) -> ExperimentSummary:
+        components = self._session.exec(
+            select(FormulationComponent).where(
+                FormulationComponent.experiment_id == experiment.experiment_id
+            )
+        ).all()
+        process = self._session.get(ProcessConditions, experiment.experiment_id)
+        results = self._session.get(CharacterizationResult, experiment.experiment_id)
+
+        component_by_role = {item.component_role: item.component_name for item in components}
+        return ExperimentSummary(
+            experiment_id=experiment.experiment_id,
+            experiment_date=experiment.experiment_date,
+            formulation_family=experiment.formulation_family,
+            substrate_a=experiment.substrate_a,
+            substrate_b=experiment.substrate_b,
+            data_quality_status=experiment.data_quality_status,
+            polyol=component_by_role.get("polyol"),
+            diisocyanate=component_by_role.get("diisocyanate"),
+            nco_oh_ratio=process.nco_oh_ratio if process else None,
+            solid_content_pct=results.solid_content_pct if results else None,
+            viscosity_mpas=results.viscosity_mpas if results else None,
+            dry_peel_n_15mm=results.dry_peel_n_15mm if results else None,
+            wet_peel_n_15mm=results.wet_peel_n_15mm if results else None,
+        )
+
+
+def _sorted_strings(values: Sequence[str | None]) -> list[str]:
+    return sorted({value for value in values if value})

@@ -1,0 +1,6 @@
+PROMPT_VERSION: unified-formulation-extraction-v1
+
+Extract formulation components from one supplied table at a time.
+Link only to explicit sample codes or table positions. Preserve raw values and units.
+Do not perform stoichiometric calculations or infer missing ingredients.
+Return only schema-valid JSON with exact table and page evidence.

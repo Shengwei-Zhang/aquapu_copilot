@@ -1,0 +1,6 @@
+PROMPT_VERSION: unified-cross-table-linking-v1
+
+Suggest links only within this document using exact or normalized sample codes, explicit table
+positions, or explicit variable levels. Never link solely by similar numeric values and never
+link across documents. Ambiguous links require review.
+Return only schema-valid JSON preserving all candidate table IDs.

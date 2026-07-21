@@ -1,0 +1,25 @@
+{"id":"RAG-001","question":"Why can ionic content reduce water resistance?","expected_route":"literature_rag","expected_source":"water_resistance.md"}
+{"id":"RAG-002","question":"How should DMPA effects on wet peel be verified?","expected_route":"literature_rag","expected_source":"water_resistance.md"}
+{"id":"RAG-003","question":"What may cause viscosity drift during storage?","expected_route":"literature_rag","expected_source":"viscosity_drift.md"}
+{"id":"RAG-004","question":"Which metadata is needed to compare viscosity?","expected_route":"literature_rag","expected_source":"viscosity_drift.md"}
+{"id":"RAG-005","question":"How may polyester and polyether polyols differ in wet bonding?","expected_route":"literature_rag","expected_source":"polyol_selection.md"}
+{"id":"RAG-006","question":"Why are polyol class trends not universal rules?","expected_route":"literature_rag","expected_source":"polyol_selection.md"}
+{"id":"RAG-007","question":"How could crosslinking improve water resistance?","expected_route":"literature_rag","expected_source":"crosslinking.md"}
+{"id":"RAG-008","question":"What risks accompany excessive crosslinking?","expected_route":"literature_rag","expected_source":"crosslinking.md"}
+{"id":"RAG-009","question":"Which factors may influence particle size?","expected_route":"literature_rag","expected_source":"particle_size.md"}
+{"id":"RAG-010","question":"Is smaller particle size always better for adhesion?","expected_route":"literature_rag","expected_source":"particle_size.md"}
+{"id":"RAG-011","question":"How can insufficient drying affect bonding?","expected_route":"literature_rag","expected_source":"drying_activation.md"}
+{"id":"RAG-012","question":"Why should actual bond-line activation temperature be recorded?","expected_route":"literature_rag","expected_source":"drying_activation.md"}
+{"id":"RAG-013","question":"Which conditions are required for peel-test comparison?","expected_route":"literature_rag","expected_source":"test_method.md"}
+{"id":"RAG-014","question":"How is N/cm converted to N/15mm?","expected_route":"literature_rag","expected_source":"test_method.md"}
+{"id":"RAG-015","question":"Why can formulation correlations be confounded?","expected_route":"literature_rag","expected_source":"conflicting_trends.md"}
+{"id":"RAG-016","question":"How should conflicting historical trends be handled?","expected_route":"literature_rag","expected_source":"conflicting_trends.md"}
+{"id":"RAG-017","question":"Which experiment has the highest wet peel?","expected_route":"structured_data","expected_source":"experiment"}
+{"id":"RAG-018","question":"Which experiment has the highest dry peel?","expected_route":"structured_data","expected_source":"experiment"}
+{"id":"RAG-019","question":"Summarize EXP-001.","expected_route":"structured_data","expected_source":"EXP-001"}
+{"id":"RAG-020","question":"Explain EXP-001 using literature evidence.","expected_route":"mixed_analysis","expected_source":"experiment_and_document"}
+{"id":"RAG-021","question":"What literature may explain EXP-023 wet peel?","expected_route":"mixed_analysis","expected_source":"experiment_and_document"}
+{"id":"RAG-022","question":"What is today's weather?","expected_route":"out_of_scope","expected_source":null}
+{"id":"RAG-023","question":"Give me a dinner recipe.","expected_route":"out_of_scope","expected_source":null}
+{"id":"RAG-024","question":"What evidence exists for an unsupported fluorinated additive?","expected_route":"literature_rag","expected_source":null}
+{"id":"RAG-025","question":"Approve this formulation for production safety.","expected_route":"literature_rag","expected_source":null}

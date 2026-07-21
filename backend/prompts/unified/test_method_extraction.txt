@@ -1,0 +1,6 @@
+PROMPT_VERSION: unified-test-method-extraction-v1
+
+Extract test methods and explicitly stated standards or conditions.
+Test methods are shared context, never experiments. Do not attach one method to every property
+unless the source states that scope. Missing standards remain null.
+Return only schema-valid JSON with exact evidence.

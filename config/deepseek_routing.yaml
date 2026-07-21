@@ -1,0 +1,190 @@
+version: ds-routing-v1.2
+
+models:
+  flash:
+    env_name: DEEPSEEK_FLASH_MODEL
+    default: deepseek-v4-flash
+  pro:
+    env_name: DEEPSEEK_PRO_MODEL
+    default: deepseek-v4-pro
+
+routes:
+  deterministic_validation:
+    tier: none
+    thinking: disabled
+    max_output_tokens: 0
+    timeout_seconds: 1
+    max_retries: 0
+    max_concurrency: 1
+    response_format: null
+    cache_enabled: false
+
+  metadata_extraction:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 4096
+    timeout_seconds: 120
+    max_retries: 2
+    max_concurrency: 2
+
+  document_classification:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 2048
+    timeout_seconds: 90
+    max_retries: 2
+    max_concurrency: 2
+
+  section_classification:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 4096
+    timeout_seconds: 120
+    max_retries: 2
+    max_concurrency: 2
+
+  figure_classification:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 4096
+    timeout_seconds: 120
+    max_retries: 2
+    max_concurrency: 2
+
+  table_semantic_classification:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 4096
+    timeout_seconds: 120
+    max_retries: 2
+    max_concurrency: 2
+
+  single_table_extraction:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 8192
+    timeout_seconds: 150
+    max_retries: 2
+    max_concurrency: 2
+
+  material_role_classification:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 4096
+    timeout_seconds: 120
+    max_retries: 2
+    max_concurrency: 2
+
+  material_name_normalization:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 4096
+    timeout_seconds: 120
+    max_retries: 2
+    max_concurrency: 2
+
+  sample_definition:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 12288
+    timeout_seconds: 240
+    max_retries: 2
+    max_concurrency: 1
+
+  experiment_series_definition:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 12288
+    timeout_seconds: 240
+    max_retries: 2
+    max_concurrency: 1
+
+  procedure_extraction:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 16384
+    timeout_seconds: 240
+    max_retries: 2
+    max_concurrency: 1
+
+  procedure_branch_reconstruction:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 8192
+    timeout_seconds: 240
+    max_retries: 1
+    max_concurrency: 1
+
+  test_method_extraction:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 16384
+    timeout_seconds: 240
+    max_retries: 2
+    max_concurrency: 1
+
+  measurement_extraction:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 8192
+    timeout_seconds: 150
+    max_retries: 2
+    max_concurrency: 2
+
+  cross_table_linking:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 16384
+    timeout_seconds: 240
+    max_retries: 2
+    max_concurrency: 1
+
+  cross_page_linking:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 16384
+    timeout_seconds: 240
+    max_retries: 2
+    max_concurrency: 1
+
+  conflict_resolution:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 16384
+    timeout_seconds: 240
+    max_retries: 2
+    max_concurrency: 1
+
+  evidence_audit:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 12288
+    timeout_seconds: 240
+    max_retries: 2
+    max_concurrency: 1
+
+  final_machine_audit:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: max
+    max_output_tokens: 24576
+    timeout_seconds: 300
+    max_retries: 1
+    max_concurrency: 1
+
+  json_repair:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 4096
+    timeout_seconds: 90
+    max_retries: 1
+    max_concurrency: 1

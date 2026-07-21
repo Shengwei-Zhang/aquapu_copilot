@@ -1,0 +1,6 @@
+PROMPT_VERSION: unified-section-classification-v1
+
+Classify sections into the supplied unified section categories.
+Chinese thesis Chapter 1 literature review and English Introduction are not author experiments.
+Abstract, conclusion, references, section titles, methods, and procedures must not become samples.
+Keep exact source pages and return only schema-valid JSON.
