@@ -74,6 +74,8 @@ def read_pages(interim_dir: Path, document_id: str) -> list[PageArtifact]:
     """Read a document's page-level JSONL artifact."""
 
     path = interim_dir / document_id / "pages.jsonl"
+    if not path.exists():
+        path = interim_dir / "pages.jsonl"
     pages = [PageArtifact.model_validate(item) for item in _read_jsonl(path)]
     printed_page_count = _printed_page_count(pages)
     return [
@@ -105,6 +107,8 @@ def read_tables(interim_dir: Path, document_id: str) -> list[TableArtifact]:
     """Read a document's table-level JSONL artifact."""
 
     path = interim_dir / document_id / "tables.jsonl"
+    if not path.exists():
+        path = interim_dir / "tables.jsonl"
     if not path.exists():
         return []
     return [TableArtifact.model_validate(item) for item in _read_jsonl(path)]

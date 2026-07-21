@@ -261,6 +261,23 @@ Safe route-policy dry run:
 python -m backend.cli llm route validate
 ```
 
+Process one non-Pilot corpus document (defaults to a no-provider dry run):
+
+```bash
+python -m backend.cli literature process-one --help
+python -m backend.cli literature process-one \
+  --document-id LIT-1424950D5CED \
+  --mode dry-run
+```
+
+Use `--mode mock --resume` to validate local parsing, checkpoints, routing,
+validation, audit packaging, review export, and reporting without a billable
+provider call. Mock artifacts are isolated and are never analysis-, modeling-,
+or release-eligible. Real mode processes only one document and is refused
+unless `--allow-real-api`, `AQUAPU_ALLOW_REAL_API=true`, a DeepSeek API key, and
+all three call/input/output hard limits are present. Non-Gold documents report
+`gold_status=not_available`; the command never invents a Gold pass.
+
 Artifact operations:
 
 ```bash

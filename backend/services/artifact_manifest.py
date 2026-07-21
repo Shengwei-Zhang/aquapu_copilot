@@ -81,6 +81,36 @@ class ArtifactManifestService:
         )
         return self.manifest_path
 
+    def write_scoped(
+        self,
+        specs: tuple[ArtifactSpec, ...],
+        path: Path,
+    ) -> Path:
+        """Write an isolated manifest using the canonical entry builder."""
+
+        registered_at = datetime.now(UTC).isoformat()
+        manifest = ArtifactManifest(
+            generated_at=registered_at,
+            current_schema_version=(
+                self.settings.current_extraction_schema_version
+            ),
+            current_routing_policy_version=(
+                self.settings.current_routing_policy_version
+            ),
+            artifacts=[
+                self._entry(spec, registered_at)
+                for spec in specs
+            ],
+        )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(f"{path.suffix}.tmp")
+        temporary.write_text(
+            manifest.model_dump_json(indent=2),
+            encoding="utf-8",
+        )
+        temporary.replace(path)
+        return path
+
     def load(self) -> ArtifactManifest:
         if not self.manifest_path.exists():
             self.write()

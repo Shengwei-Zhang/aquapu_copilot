@@ -70,6 +70,18 @@ class Settings(BaseSettings):
     )
     ai_review_followup_report_name: str = "ai_review_followup_report.md"
     ai_review_attestation_name: str = "ai_review_attestation.json"
+    heterogeneous_batch_manifest: Path = Path(
+        "data/evaluation/heterogeneous_pilot_batch_1.csv"
+    )
+    heterogeneous_interim_root: Path = Path(
+        "data/interim/heterogeneous_batch_1"
+    )
+    heterogeneous_review_root: Path = Path(
+        "data/review/heterogeneous_batch_1"
+    )
+    heterogeneous_evaluation_root: Path = Path(
+        "data/evaluation/heterogeneous_batch_1"
+    )
 
     app_env: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
@@ -109,6 +121,7 @@ class Settings(BaseSettings):
     deepseek_pro_max_concurrency: int = Field(default=1, ge=1, le=1)
     deepseek_allow_model_fallback: bool = False
     deepseek_enable_real_api_tests: bool = False
+    aquapu_allow_real_api: bool = False
     deepseek_log_token_usage: bool = True
     deepseek_routing_cache_dir: Path = Path("./data/cache/deepseek_routing")
     deepseek_routing_usage_path: Path = Path(
@@ -173,6 +186,10 @@ class Settings(BaseSettings):
             "deepseek_routing_usage_path",
             "deepseek_routing_report_json_path",
             "deepseek_routing_report_markdown_path",
+            "heterogeneous_batch_manifest",
+            "heterogeneous_interim_root",
+            "heterogeneous_review_root",
+            "heterogeneous_evaluation_root",
             "llm_cache_dir",
             "llm_usage_report_path",
             "literature_interim_dir",

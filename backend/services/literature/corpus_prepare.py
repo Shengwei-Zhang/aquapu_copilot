@@ -65,7 +65,7 @@ def prepare_pilot_corpus(
             records.append(existing["manifest_record"])
             continue
         records.append(
-            _parse_document(
+            prepare_corpus_document(
                 path=path,
                 document_id=document_id,
                 literature_dir=literature_dir,
@@ -77,14 +77,16 @@ def prepare_pilot_corpus(
     return records
 
 
-def _parse_document(
+def prepare_corpus_document(
     *,
     path: Path,
     document_id: str,
     literature_dir: Path,
     output_dir: Path,
-    source_title: str,
+    source_title: str = "",
 ) -> dict[str, Any]:
+    """Parse one explicitly selected corpus PDF into Phase 1 artifacts."""
+
     content = path.read_bytes()
     document = pymupdf.open(path)  # type: ignore[no-untyped-call]
     page_records: list[dict[str, Any]] = []
@@ -157,6 +159,8 @@ def _parse_document(
     tables_path = output_dir / "tables.jsonl"
     pages_path.unlink(missing_ok=True)
     tables_path.unlink(missing_ok=True)
+    pages_path.touch()
+    tables_path.touch()
     for record in page_records:
         append_jsonl(pages_path, record)
     for record in table_records:

@@ -7,7 +7,7 @@ does not establish scientific validity or production readiness.
 ## Release-candidate snapshot
 
 - Gold assertions: `179/179`
-- Local RC tests: `223 passed`
+- Local RC tests: `249 passed`
 - Optional real-provider smoke test: `1 skipped`
 - Routing policy: `ds-routing-v1.2`
 - Pilot machine ready: `true`
@@ -24,6 +24,9 @@ when non-public local pilot artifacts are unavailable.
   approval gates, provenance, and deterministic business logic.
 - **Integration tests**: APIs, mock-provider execution, review roundtrip,
   artifact reporting, and dry-run routing.
+- **Single-document tests**: stage order, no-provider dry run, real-API gate,
+  run locks, checkpoint invalidation, resume idempotency, single-row manifest
+  updates, quality gates, Pilot checksum protection, and mock ineligibility.
 - **Optional provider smoke test**: real DeepSeek connectivity; disabled by
   default and excluded from CI.
 
@@ -35,6 +38,24 @@ ruff check .
 mypy backend scripts
 python scripts/validate_source_manifest.py --public
 ```
+
+Single non-Pilot document planning and orchestration:
+
+```bash
+python -m backend.cli literature process-one \
+  --document-id LIT-1424950D5CED \
+  --mode dry-run \
+  --json-output
+python -m backend.cli literature process-one \
+  --document-id LIT-1424950D5CED \
+  --mode mock \
+  --resume
+```
+
+Both modes must report zero real API calls. Mock quality-gate results validate
+the pipeline wiring only and cannot establish scientific validity or data
+release eligibility. A non-Gold document always uses
+`gold_status=not_available`.
 
 With local pilot assets:
 
