@@ -1,5 +1,7 @@
 """Schemas for evidence-grounded R&D assistant answers."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from backend.domain.enums import QueryRoute
@@ -11,6 +13,7 @@ class AssistantQueryRequest(BaseModel):
     question: str = Field(min_length=3, max_length=2000)
     route: QueryRoute | None = None
     top_k: int = Field(default=6, ge=1, le=12)
+    corpus_source: Literal["synthetic", "real", "all"] = "all"
 
 
 class AnswerCitation(BaseModel):
@@ -37,3 +40,7 @@ class AssistantQueryResponse(BaseModel):
     sources: list[AnswerCitation]
     insufficient_evidence: bool
     rendered_markdown: str
+    generation_status: str = "extractive"
+    generation_model: str | None = None
+    provider_request_id: str | None = None
+    generation_error: str | None = None

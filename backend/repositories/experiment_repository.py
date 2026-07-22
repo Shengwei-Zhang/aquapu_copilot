@@ -67,6 +67,7 @@ class ExperimentRepository:
         limit: int,
         formulation_family: str | None = None,
         substrate: str | None = None,
+        source_type: str | None = None,
         data_quality_status: str | None = None,
         polyol: str | None = None,
         diisocyanate: str | None = None,
@@ -87,6 +88,8 @@ class ExperimentRepository:
                     col(Experiment.substrate_b) == substrate,
                 )
             )
+        if source_type:
+            filters.append(col(Experiment.source_type) == source_type)
         if data_quality_status:
             filters.append(col(Experiment.data_quality_status) == data_quality_status)
         if polyol:
@@ -161,6 +164,9 @@ class ExperimentRepository:
         statuses = _sorted_strings(
             self._session.exec(select(Experiment.data_quality_status).distinct()).all()
         )
+        source_types = _sorted_strings(
+            self._session.exec(select(Experiment.source_type).distinct()).all()
+        )
         nco_range = self._session.exec(
             select(
                 func.min(ProcessConditions.nco_oh_ratio),
@@ -184,6 +190,7 @@ class ExperimentRepository:
             substrates=substrates,
             polyols=polyols,
             diisocyanates=diisocyanates,
+            source_types=source_types,
             data_quality_statuses=statuses,
             nco_oh_ratio=NumericRange(minimum=nco_range[0], maximum=nco_range[1]),
             solid_content_pct=NumericRange(
@@ -262,6 +269,7 @@ class ExperimentRepository:
             formulation_family=experiment.formulation_family,
             substrate_a=experiment.substrate_a,
             substrate_b=experiment.substrate_b,
+            source_type=experiment.source_type,
             data_quality_status=experiment.data_quality_status,
             polyol=component_by_role.get("polyol"),
             diisocyanate=component_by_role.get("diisocyanate"),

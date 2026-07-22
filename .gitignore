@@ -20,6 +20,7 @@ dist/
 data/*.db
 data/uploads/*
 data/chroma/*
+data/chroma_local_384/*
 data/models/*
 data/reports/*
 data/evaluation/*

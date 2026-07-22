@@ -159,7 +159,8 @@ class RoutedExecutor:
             )
             self._record(context, result, success=True)
             return result
-        payload = build_provider_request(decision, messages)
+        structured_messages = _with_response_schema(messages, response_model)
+        payload = build_provider_request(decision, structured_messages)
         started = time.perf_counter()
         try:
             content = self._provider.generate_routed(
@@ -233,9 +234,10 @@ class RoutedExecutor:
         try:
             repaired = local_json_repair(content)
             return response_model.model_validate_json(repaired), repaired
-        except ValueError:
+        except ValueError as exc:
             if context.task_type == TaskType.JSON_REPAIR:
                 raise
+            validation_error = str(exc)
         repair_context = TaskContext(
             task_type=TaskType.JSON_REPAIR,
             document_id=context.document_id,
@@ -243,15 +245,33 @@ class RoutedExecutor:
             input_token_estimate=max(1, len(content) // 4),
         )
         repair_decision = self._router.route(repair_context)
+        repair_decision = repair_decision.model_copy(
+            update={
+                "max_output_tokens": max(
+                    repair_decision.max_output_tokens,
+                    min(16384, max(8192, len(content) // 2)),
+                )
+            }
+        )
         repair_messages = [
             {
                 "role": "system",
                 "content": (
-                    "Repair JSON syntax only. Do not add facts or evidence. "
-                    "Return one JSON object."
+                    "Repair the supplied JSON so it satisfies the given schema. "
+                    "Preserve existing facts and evidence; do not invent new values. "
+                    "Use explicit not_found fields when required evidence is absent. "
+                    "Return one JSON object only."
                 ),
             },
-            {"role": "user", "content": content},
+            {
+                "role": "user",
+                "content": (
+                    "JSON schema:\n"
+                    f"{json.dumps(response_model.model_json_schema(), ensure_ascii=False)}"
+                    f"\n\nValidation error:\n{validation_error[:4000]}"
+                    f"\n\nInvalid JSON:\n{content}"
+                ),
+            },
         ]
         repaired = self._provider.generate_routed(
             build_provider_request(repair_decision, repair_messages),
@@ -261,7 +281,6 @@ class RoutedExecutor:
         )
         normalized = local_json_repair(repaired)
         return response_model.model_validate_json(normalized), normalized
-
     def _write_cache(self, path: Path, content: str, parsed: BaseModel) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".tmp")
@@ -327,6 +346,27 @@ class RoutedExecutor:
                 if not exists:
                     writer.writeheader()
                 writer.writerow(row)
+
+
+def _with_response_schema(
+    messages: list[dict[str, str]],
+    response_model: type[BaseModel],
+) -> list[dict[str, str]]:
+    """Attach the concrete schema without mutating caller-owned messages."""
+
+    schema = json.dumps(response_model.model_json_schema(), ensure_ascii=False)
+    structured = [dict(message) for message in messages]
+    instruction = (
+        "\n\nReturn one JSON object only. It must satisfy this JSON schema:\n"
+        f"{schema}"
+    )
+    for index in range(len(structured) - 1, -1, -1):
+        if structured[index].get("role") == "user":
+            structured[index]["content"] = structured[index].get("content", "") + instruction
+            break
+    else:
+        structured.append({"role": "user", "content": instruction.strip()})
+    return structured
 
 
 def build_provider_request(

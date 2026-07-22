@@ -86,6 +86,7 @@ class ExperimentSummary(BaseModel):
     formulation_family: str | None
     substrate_a: str | None
     substrate_b: str | None
+    source_type: str = "synthetic"
     data_quality_status: str
     polyol: str | None
     diisocyanate: str | None
@@ -137,6 +138,7 @@ class ExperimentFilterOptions(BaseModel):
     substrates: list[str]
     polyols: list[str]
     diisocyanates: list[str]
+    source_types: list[str] = Field(default_factory=list)
     data_quality_statuses: list[str]
     nco_oh_ratio: NumericRange
     solid_content_pct: NumericRange

@@ -10,6 +10,7 @@ from backend.llm.base import EmbeddingClient
 
 COLLECTION_NAMES = (
     "literature_chunks",
+    "literature_chunks_real",
     "experiment_note_chunks",
     "safety_and_method_chunks",
 )
@@ -184,6 +185,7 @@ def _chunk_metadata(
         "filename": filename,
         "document_type": metadata.document_type,
         "collection_name": metadata.collection_name,
+        "corpus_source": metadata.corpus_source,
         "chunk_index": chunk.chunk_index,
         "property_tags": ",".join(metadata.property_tags),
     }

@@ -176,7 +176,11 @@ def _render_experiment_explorer(base_url: str, backend_available: bool) -> None:
         return
 
     with st.form("experiment_filters"):
-        filter_columns = st.columns(3)
+        filter_columns = st.columns(4)
+        source_label = filter_columns[0].selectbox(
+            "Data source",
+            ["All", "Synthetic demo", "GPT-5.6 literature"],
+        )
         family = filter_columns[0].selectbox(
             "Formulation family",
             ["All", *options["formulation_families"]],
@@ -244,6 +248,10 @@ def _render_experiment_explorer(base_url: str, backend_available: bool) -> None:
     if submitted or "experiment_search_result" not in st.session_state:
         parameters: dict[str, str | int | float | None] = {
             "limit": 500,
+            "source_type": {
+                "Synthetic demo": "synthetic",
+                "GPT-5.6 literature": "gpt56_reviewed_literature",
+            }.get(source_label),
             "formulation_family": None if family == "All" else family,
             "substrate": None if substrate == "All" else substrate,
             "data_quality_status": None if quality == "All" else quality,
@@ -538,12 +546,22 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
         "Literature question": "literature_rag",
         "Mixed analysis": "mixed_analysis",
     }
+    source_label = st.selectbox(
+        "Knowledge source",
+        ["Both", "Real literature (GPT-5.6 reviewed)", "Synthetic demo"],
+    )
+    source_mapping = {
+        "Both": "all",
+        "Real literature (GPT-5.6 reviewed)": "real",
+        "Synthetic demo": "synthetic",
+    }
     if st.button("Ask R&D Assistant", type="primary"):
         try:
             st.session_state["assistant_answer"] = query_assistant(
                 base_url,
                 question=question,
                 route=route_mapping.get(route_label),
+                corpus_source=source_mapping[source_label],
             )
         except httpx.HTTPError as exc:
             st.error(_http_error_message(exc))
@@ -552,7 +570,20 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
     if answer:
         if answer["insufficient_evidence"]:
             st.warning("Insufficient evidence")
-        st.caption(f"Route: {answer['route']}")
+        generation_status = answer.get("generation_status", "extractive")
+        model = answer.get("generation_model") or "none"
+        if generation_status == "deepseek_generated":
+            st.success(f"DeepSeek generated · model: {model}")
+        elif generation_status == "deepseek_called_fallback":
+            st.warning(
+                "DeepSeek was called, but validation failed; showing the "
+                f"evidence-only fallback. Error: {answer.get('generation_error')}"
+            )
+        else:
+            st.info("Evidence-only response; no generation call was required.")
+        st.caption(
+            f"Route: {answer['route']} · Generation: {generation_status} · Model: {model}"
+        )
         st.markdown(answer["rendered_markdown"])
         if answer["sources"]:
             with st.expander("Source quotes"):
@@ -1157,13 +1188,14 @@ st.caption(
 )
 
 st.warning(
-    "The bundled fallback dataset is synthetic until a licensed real dataset is supplied. "
-    "Outputs are research hypotheses—not industrial, safety, or production recommendations."
+    "This Demo contains both synthetic records and locally supplied, GPT-5.6-reviewed "
+    "real literature. Select the data source explicitly. Outputs remain research "
+    "hypotheses—not industrial, safety, or production recommendations."
 )
 with st.sidebar:
     st.subheader("System")
-    st.write(f"LLM: `{os.getenv('LLM_PROVIDER', 'mock')}`")
-    st.write(f"Embeddings: `{os.getenv('EMBEDDING_PROVIDER', 'mock')}`")
+    llm_status = st.empty()
+    embedding_status = st.empty()
     st.write(
         "Mode: `public read-only`"
         if _is_enabled(os.getenv("PUBLIC_DEMO"))
@@ -1188,6 +1220,14 @@ except httpx.HTTPError as exc:
 else:
     st.success("Backend connected")
     backend_available = True
+active_llm = health["llm_provider"] if backend_available else os.getenv("LLM_PROVIDER", "mock")
+active_embedding = (
+    health["embedding_provider"]
+    if backend_available
+    else os.getenv("EMBEDDING_PROVIDER", "mock")
+)
+llm_status.write(f"LLM: `{active_llm}`")
+embedding_status.write(f"Embeddings: `{active_embedding}`")
 
 (
     overview_tab,

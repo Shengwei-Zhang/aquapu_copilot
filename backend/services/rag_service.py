@@ -56,6 +56,7 @@ def answer_query(
         evidence, structured_citations = _structured_evidence(
             request.question,
             experiment_repository,
+            request.corpus_source,
         )
         experiment_evidence.extend(evidence)
         citations.extend(structured_citations)
@@ -63,9 +64,18 @@ def answer_query(
     literature_evidence: list[str] = []
     retrieved: list[RetrievedChunk] = []
     if route in {QueryRoute.LITERATURE_RAG, QueryRoute.MIXED_ANALYSIS}:
+        collections = {
+            "synthetic": ("literature_chunks",),
+            "real": ("literature_chunks_real",),
+            "all": ("literature_chunks", "literature_chunks_real"),
+        }[request.corpus_source]
         retrieved = [
             item
-            for item in vector_store.query(request.question, top_k=request.top_k)
+            for item in vector_store.query(
+                request.question,
+                top_k=request.top_k,
+                collections=collections,
+            )
             if item.relevance_score >= MIN_RELEVANCE_SCORE
         ]
         for item in retrieved[:6]:
@@ -137,8 +147,18 @@ def answer_query(
             citations,
             generation_client,
         )
-    except (AquaPUError, ValueError, TypeError):
-        return extractive_response
+    except (AquaPUError, ValueError, TypeError) as exc:
+        metrics = getattr(generation_client, "last_call_metrics", None)
+        return extractive_response.model_copy(
+            update={
+                "generation_status": "deepseek_called_fallback",
+                "generation_model": metrics.model if metrics else None,
+                "provider_request_id": (
+                    metrics.provider_request_id if metrics else None
+                ),
+                "generation_error": type(exc).__name__,
+            }
+        )
 
 
 def _generate_grounded_response(
@@ -160,12 +180,17 @@ def _generate_grounded_response(
         (
             "You are a materials R&D assistant. Use only the supplied evidence. "
             "Never invent values, mechanisms, experiments, or citations. Clearly distinguish "
-            "observations from hypotheses and recommend controlled verification."
+            "observations from hypotheses and recommend controlled verification. "
+            "cited_source_ids must contain one or more exact IDs from allowed_source_ids; "
+            "do not include chunk suffixes."
         ),
         json.dumps(evidence, ensure_ascii=False),
         GroundedSynthesis,
     )
-    cited_ids = set(synthesis.cited_source_ids)
+    cited_ids = {
+        source_id.split("#", 1)[0]
+        for source_id in synthesis.cited_source_ids
+    }
     if not cited_ids or not cited_ids.issubset(allowed_ids):
         raise ValueError("Generated citations are empty or outside the retrieval whitelist.")
     selected_sources = [item for item in citations if item.source_id in cited_ids]
@@ -177,6 +202,7 @@ def _generate_grounded_response(
         synthesis.suggested_verification,
         selected_sources,
     )
+    metrics = getattr(generation_client, "last_call_metrics", None)
     return AssistantQueryResponse(
         route=route,
         conclusion=synthesis.conclusion,
@@ -187,13 +213,24 @@ def _generate_grounded_response(
         sources=selected_sources,
         insufficient_evidence=False,
         rendered_markdown=rendered,
+        generation_status="deepseek_generated",
+        generation_model=metrics.model if metrics else None,
+        provider_request_id=(
+            metrics.provider_request_id if metrics else None
+        ),
     )
 
 
 def _structured_evidence(
     question: str,
     repository: ExperimentRepository,
+    corpus_source: str,
 ) -> tuple[list[str], list[AnswerCitation]]:
+    source_type = {
+        "synthetic": "synthetic",
+        "real": "gpt56_reviewed_literature",
+        "all": None,
+    }[corpus_source]
     experiment_match = re.search(
         r"\b(?:EXP-\d+|[A-Z]+-EXP-\d+)\b",
         question,
@@ -202,7 +239,7 @@ def _structured_evidence(
     if experiment_match:
         experiment_id = experiment_match.group(0).upper()
         detail = repository.get(experiment_id)
-        if detail:
+        if detail and (source_type is None or detail.source_type == source_type):
             return _detail_evidence(detail)
 
     normalized = question.lower()
@@ -216,7 +253,11 @@ def _structured_evidence(
     ):
         target = "dry_peel_n_15mm"
     if target:
-        _, experiments = repository.search(offset=0, limit=500)
+        _, experiments = repository.search(
+            offset=0,
+            limit=500,
+            source_type=source_type,
+        )
         candidates = [
             experiment for experiment in experiments if getattr(experiment, target) is not None
         ]

@@ -138,10 +138,14 @@ def query_assistant(
     *,
     question: str,
     route: str | None = None,
+    corpus_source: str = "all",
 ) -> dict[str, Any]:
     """Ask the evidence-grounded R&D assistant."""
 
-    payload: dict[str, Any] = {"question": question}
+    payload: dict[str, Any] = {
+        "question": question,
+        "corpus_source": corpus_source,
+    }
     if route:
         payload["route"] = route
     response = httpx.post(
