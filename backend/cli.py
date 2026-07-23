@@ -54,6 +54,10 @@ from backend.services.literature.stage3c_pipeline import (
     Stage3CBlockedError,
     Stage3CPipelineService,
 )
+from backend.services.literature.stage4a_pipeline import (
+    Stage4ABlockedError,
+    Stage4APipelineService,
+)
 
 
 def build_parser(settings: Settings) -> argparse.ArgumentParser:
@@ -324,16 +328,59 @@ def build_parser(settings: Settings) -> argparse.ArgumentParser:
     )
     export = review_commands.add_parser("export")
     export.add_argument(
+        "--scope",
+        choices=("pilot", "corpus-v2"),
+        default="pilot",
+    )
+    export.add_argument(
+        "--document-id",
+        help="Required when --scope corpus-v2",
+    )
+    export.add_argument(
+        "--mode",
+        choices=("mock-local", "real"),
+        default="real",
+    )
+    export.add_argument(
         "--output",
         type=Path,
-        default=settings.review_path(settings.pilot_review_template_name),
+        default=None,
+        help="Optional workbook path; corpus-v2 defaults under stage4a output dir",
     )
     validate = review_commands.add_parser("validate")
     validate.add_argument(
+        "--scope",
+        choices=("pilot", "corpus-v2"),
+        default="pilot",
+    )
+    validate.add_argument(
+        "--document-id",
+        help="Required when --scope corpus-v2",
+    )
+    validate.add_argument(
+        "--mode",
+        choices=("mock-local", "real"),
+        default="real",
+    )
+    validate.add_argument(
         "--workbook",
         type=Path,
-        default=current_review,
+        default=None,
     )
+    import_review = review_commands.add_parser("import")
+    import_review.add_argument(
+        "--scope",
+        choices=("corpus-v2",),
+        required=True,
+    )
+    import_review.add_argument("--document-id", required=True)
+    import_review.add_argument(
+        "--mode",
+        choices=("mock-local", "real"),
+        default="real",
+    )
+    import_review.add_argument("--workbook", type=Path, required=True)
+    import_review.add_argument("--json-output", action="store_true")
     sync = review_commands.add_parser("sync")
     sync.add_argument(
         "--workbook",
@@ -733,15 +780,19 @@ def _process_one_command(
 
 
 def _review_command(args: argparse.Namespace, settings: Settings) -> int:
+    if getattr(args, "scope", "pilot") == "corpus-v2":
+        return _review_corpus_v2_command(args, settings)
     review_service = HumanReviewService(settings)
     if args.review_command == "export":
+        output = args.output or settings.review_path(settings.pilot_review_template_name)
         packages = PilotReportingService(settings).load_packages()
-        review_service.export(packages, args.output)
+        review_service.export(packages, output)
         ArtifactManifestService(settings).write()
-        print(f"review_workbook={args.output}")
+        print(f"review_workbook={output}")
         return 0
     if args.review_command == "validate":
-        rows = review_service.validate(args.workbook)
+        workbook = args.workbook or settings.review_path(settings.pilot_review_template_name)
+        rows = review_service.validate(workbook)
         output = settings.evaluation_path(settings.review_workbook_validation_name)
         with output.open("w", encoding="utf-8", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
@@ -780,6 +831,68 @@ def _review_command(args: argparse.Namespace, settings: Settings) -> int:
         print(f"heterogeneous_manifest={result['heterogeneous_manifest']}")
         print(f"heterogeneous_batch={result['heterogeneous_batch']}")
         return 0
+    return 2
+
+
+def _review_corpus_v2_command(args: argparse.Namespace, settings: Settings) -> int:
+    service = Stage4APipelineService(settings)
+    if not args.document_id:
+        print("error=--document-id is required for --scope corpus-v2")
+        return 2
+    try:
+        if args.review_command == "export":
+            report = service.export(
+                document_id=args.document_id,
+                mode=args.mode,
+                output=args.output,
+            )
+            ArtifactManifestService(settings).write()
+            print(f"document_id={report.document_id}")
+            print(f"status={report.status}")
+            print(f"review_workbook={report.workbook_path}")
+            print(f"provider_calls={report.provider_calls}")
+            print(f"summary_counts={report.summary_counts}")
+            print(f"workbook_content_fingerprint={report.workbook_content_fingerprint}")
+            print(f"patent_inheritance_status={report.patent_inheritance_status}")
+            return 0
+        if args.review_command == "validate":
+            workbook = args.workbook
+            if workbook is None:
+                workbook = (
+                    settings.literature_v2_stage4a_root
+                    / args.mode
+                    / args.document_id
+                    / "review_workbook.xlsx"
+                )
+            result = service.validate(
+                document_id=args.document_id,
+                workbook=workbook,
+                mode=args.mode,
+            )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0 if result["valid"] else 1
+        if args.review_command == "import":
+            report = service.import_decisions(
+                document_id=args.document_id,
+                workbook=args.workbook,
+                mode=args.mode,
+            )
+            ArtifactManifestService(settings).write()
+            payload = report.model_dump(mode="json")
+            if args.json_output:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+            else:
+                print(f"document_id={report.document_id}")
+                print(f"status={report.status}")
+                print(f"decision_counts={report.decision_counts}")
+                print(f"reviewed_package_counts={report.reviewed_package_counts}")
+                print(f"stale_derived_feature_ids={report.stale_derived_feature_ids}")
+                print(f"provider_calls={report.provider_calls}")
+                print(f"patent_inheritance_status={report.patent_inheritance_status}")
+            return 0
+    except Stage4ABlockedError as exc:
+        print(f"error={exc}")
+        return 1
     return 2
 
 

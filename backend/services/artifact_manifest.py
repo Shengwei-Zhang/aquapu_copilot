@@ -23,6 +23,7 @@ from backend.services.literature.stage2_pipeline import validate_stage2_artifact
 from backend.services.literature.stage3a_pipeline import validate_stage3a_artifact_set
 from backend.services.literature.stage3b_pipeline import validate_stage3b_artifact_set
 from backend.services.literature.stage3c_pipeline import validate_stage3c_artifact_set
+from backend.services.literature.stage4a_pipeline import validate_stage4a_artifact_set
 
 
 @dataclass(frozen=True)
@@ -367,6 +368,24 @@ class ArtifactManifestService:
                 f"children={len(stage3c_reports)}",
             )
         )
+        stage4a_reports = self._validate_stage4a_children()
+        rows.extend(
+            self._validation_row(
+                "v2_stage4a_artifact_status",
+                path.as_posix(),
+                bool(report["valid"]),
+                "issues=" + " | ".join(str(item) for item in report["issues"]),
+            )
+            for path, report in stage4a_reports
+        )
+        rows.append(
+            self._validation_row(
+                "v2_stage4a_children_all_acceptable",
+                None,
+                all(bool(report["valid"]) for _, report in stage4a_reports),
+                f"children={len(stage4a_reports)}",
+            )
+        )
         rows.append(self._attestation_validation_row())
         return rows
 
@@ -448,6 +467,20 @@ class ArtifactManifestService:
             if document_dir.is_dir()
             and document_dir.name != "cache"
             and (document_dir / "stage3c_report.json").is_file()
+        ]
+
+    def _validate_stage4a_children(self) -> list[tuple[Path, dict[str, Any]]]:
+        root = self.settings.literature_v2_stage4a_root
+        if not root.is_dir():
+            return []
+        return [
+            (document_dir, validate_stage4a_artifact_set(document_dir))
+            for provider_dir in sorted(root.iterdir())
+            if provider_dir.is_dir()
+            for document_dir in sorted(provider_dir.iterdir())
+            if document_dir.is_dir()
+            and document_dir.name != "cache"
+            and (document_dir / "stage4a_report.json").is_file()
         ]
 
     def _specs(self) -> tuple[ArtifactSpec, ...]:

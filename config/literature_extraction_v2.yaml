@@ -82,3 +82,8 @@ stage3c:
     hard_segment: hard-segment-mass-fraction-v1
     theoretical_solids: theoretical-solids-v1
     process_tr: process-tr-view-v1
+
+stage4a:
+  review_export_version: literature-review-workbook-v1
+  review_decisions_version: literature-review-decisions-v1
+  provider_calls: 0

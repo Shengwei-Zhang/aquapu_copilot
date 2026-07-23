@@ -139,6 +139,7 @@ class InheritanceStatus(StrEnum):
 class CalculationStatus(StrEnum):
     COMPUTED = "computed"
     NOT_COMPUTABLE = "not_computable"
+    STALE = "stale"
 
 
 class EvidenceLocatorType(StrEnum):
@@ -1217,6 +1218,11 @@ class DerivedFeature(BaseModel):
                     raise ValueError("Tr1/Tr2/Tr3 require ordered ProcedureStep inputs")
             elif not self.input_fact_ids:
                 raise ValueError("Calculated chemistry features require input_fact_ids")
+        elif self.calculation_status == CalculationStatus.STALE:
+            if self.normalized_value is not None:
+                raise ValueError("stale derived features cannot retain a value")
+            if self.missing_reason is None:
+                raise ValueError("stale derived features require missing_reason")
         else:
             if self.normalized_value is not None:
                 raise ValueError("not_computable features cannot contain a value")
