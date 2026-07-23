@@ -31,7 +31,15 @@ data/evaluation/*
 !data/evaluation/ai_review_validation_report.md
 !data/evaluation/ai_review_attestation.json
 !data/evaluation/heterogeneous_pilot_batch_1.csv
+!data/evaluation/deepseek_route_validation_v1_3.csv
+!data/evaluation/deepseek_route_validation_v1_3.md
+!data/evaluation/routing_policy_v1_3.md
 data/real_data/
+# Literature V2 local corpus, proposals, parsed/OCR artifacts, and reports.
+# Synthetic test fixtures remain under tests/fixtures/literature_v2/.
+data/real_data/literature/01_manifest/
+data/real_data/literature/02_parsed/
+data/real_data/literature/06_reports/
 data/raw/
 data/interim/
 data/review/

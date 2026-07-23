@@ -80,6 +80,39 @@ configuration source, one DeepSeek router, one evaluation snapshot, one human
 review service, one workbook formatting layer, and an artifact manifest.
 Operational CLI and read-only API adapters do not reimplement these rules.
 
+## Milestone 9 status: Literature V2 parse foundation
+
+Phase 0 and Phase 1A are implemented as an artifact-only foundation:
+
+- validated `literature-v2.0` configuration and corpus-manifest contracts;
+- stable content-hash IDs with duplicate and frozen-Gold exclusion checks;
+- provider-neutral PDF, DOCX, TXT, Markdown, and unavailable-OCR adapters;
+- page/block/table/cell artifacts with unambiguous page indexing and locators;
+- deterministic text correction logs and page-level OCR requirement decisions;
+- read-only manifest validation, dry-run inventory, and one-document parsing;
+- isolated `corpus-v2` JSON/JSONL/report namespaces.
+
+This status does not claim document profiling, section mapping, chunk
+classification, sample/formulation/process/measurement extraction, provider
+execution, review-workbook V2, database persistence, six-document Gold
+evaluation, or full-corpus processing. The existing two-document Gold
+compatibility implementation remains frozen.
+
+## Milestone 10 status: Literature V2 Stage 2
+
+Stage 1B evidence/versioning hardening and Stage 2 one-document semantic
+profiling are implemented. Stage 2 integrates read-only structural preflight,
+DeepSeek-routed document profiling and section mapping, deterministic
+structure-aware chunking with physical table-cell provenance, routed table
+semantics, mixed-section span splitting, recall-oriented chunk classification,
+primary/secondary context-pack separation, dynamic routed-model context limits,
+sanitized provider provenance, versioned artifacts, cache/checkpoint resume,
+and explicit real-API budgets.
+
+Stage 2 does not extract or persist formulations, procedures, measurements, or
+experiment entities. It does not resolve sample relations, calculate chemistry,
+write review workbooks or databases, or process the full corpus.
+
 ## Acceptance criteria
 
 - The default `LLM_PROVIDER=mock` configuration starts without credentials.

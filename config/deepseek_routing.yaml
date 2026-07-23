@@ -1,12 +1,20 @@
-version: ds-routing-v1.2
+version: ds-routing-v1.3
 
 models:
   flash:
+    alias: deepseek-flash
     env_name: DEEPSEEK_FLASH_MODEL
     default: deepseek-v4-flash
+    context_window: 65536
   pro:
+    alias: deepseek-pro
     env_name: DEEPSEEK_PRO_MODEL
     default: deepseek-v4-pro
+    context_window: 65536
+
+limits:
+  safety_margin_tokens: 1024
+  safety_margin_fraction: 0.05
 
 routes:
   deterministic_validation:
@@ -43,6 +51,169 @@ routes:
     max_retries: 2
     max_concurrency: 2
 
+  literature_document_profile:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 4096
+    timeout_seconds: 120
+    max_retries: 2
+    max_concurrency: 2
+    soft_input_target_tokens: 12000
+
+  literature_section_map:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 8192
+    timeout_seconds: 150
+    max_retries: 2
+    max_concurrency: 2
+    soft_input_target_tokens: 12000
+
+  literature_chunk_classification:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 8192
+    timeout_seconds: 150
+    max_retries: 2
+    max_concurrency: 2
+    soft_input_target_tokens: 8000
+
+  literature_chunk_classification_ambiguous:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 12288
+    timeout_seconds: 240
+    max_retries: 1
+    max_concurrency: 1
+    soft_input_target_tokens: 8000
+
+  literature_pu_sample_formulation_extraction:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 12288
+    timeout_seconds: 180
+    max_retries: 2
+    max_concurrency: 2
+    soft_input_target_tokens: 10000
+
+  literature_pu_sample_formulation_extraction_complex:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 16384
+    timeout_seconds: 240
+    max_retries: 1
+    max_concurrency: 1
+    soft_input_target_tokens: 10000
+
+  literature_pu_procedure_extraction:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 16384
+    timeout_seconds: 240
+    max_retries: 2
+    max_concurrency: 1
+    soft_input_target_tokens: 10000
+
+  literature_pu_test_measurement_extraction:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 12288
+    timeout_seconds: 180
+    max_retries: 2
+    max_concurrency: 2
+    soft_input_target_tokens: 10000
+
+  literature_pu_test_measurement_extraction_complex:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 16384
+    timeout_seconds: 240
+    max_retries: 1
+    max_concurrency: 1
+    soft_input_target_tokens: 10000
+
+  literature_pu_extraction_completeness_audit:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 12288
+    timeout_seconds: 240
+    max_retries: 1
+    max_concurrency: 1
+    soft_input_target_tokens: 12000
+
+  literature_sample_relation_resolution:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 8192
+    timeout_seconds: 180
+    max_retries: 2
+    max_concurrency: 2
+    soft_input_target_tokens: 10000
+
+  literature_cross_pack_fact_resolution:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 12288
+    timeout_seconds: 240
+    max_retries: 1
+    max_concurrency: 1
+    soft_input_target_tokens: 10000
+
+  literature_method_measurement_linkage:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 12288
+    timeout_seconds: 240
+    max_retries: 1
+    max_concurrency: 1
+    soft_input_target_tokens: 10000
+
+  literature_relation_completeness_audit:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 8192
+    timeout_seconds: 240
+    max_retries: 1
+    max_concurrency: 1
+    soft_input_target_tokens: 12000
+
+  literature_unit_basis_normalization:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 8192
+    timeout_seconds: 180
+    max_retries: 2
+    max_concurrency: 2
+    soft_input_target_tokens: 10000
+
+  literature_slash_expression_classification:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 8192
+    timeout_seconds: 240
+    max_retries: 1
+    max_concurrency: 1
+    soft_input_target_tokens: 10000
+
+  literature_chemistry_derivation_audit:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: high
+    max_output_tokens: 8192
+    timeout_seconds: 240
+    max_retries: 1
+    max_concurrency: 1
+    soft_input_target_tokens: 10000
+
   figure_classification:
     tier: flash
     thinking: disabled
@@ -58,6 +229,7 @@ routes:
     timeout_seconds: 120
     max_retries: 2
     max_concurrency: 2
+    soft_input_target_tokens: 10000
 
   single_table_extraction:
     tier: flash

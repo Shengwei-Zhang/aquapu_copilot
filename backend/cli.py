@@ -4,9 +4,10 @@ import argparse
 import csv
 import json
 from collections.abc import Sequence
+from contextlib import suppress
 from pathlib import Path
 
-from backend.core.config import Settings
+from backend.core.config import PathResolver, Settings
 from backend.domain.single_document_pipeline import (
     PIPELINE_STAGES,
     PipelineMode,
@@ -14,6 +15,16 @@ from backend.domain.single_document_pipeline import (
     RealAPIBudget,
 )
 from backend.services.artifact_manifest import ArtifactManifestService
+from backend.services.literature.corpus_inventory import (
+    inventory_corpus,
+)
+from backend.services.literature.corpus_inventory import (
+    parse_one as parse_v2_one,
+)
+from backend.services.literature.corpus_manifest import (
+    load_literature_v2_config,
+    validate_manifest,
+)
 from backend.services.literature.human_review import (
     HumanReviewService,
 )
@@ -27,18 +38,33 @@ from backend.services.literature.single_document_pipeline import (
     SingleDocumentPipelineError,
     SingleDocumentPipelineService,
 )
+from backend.services.literature.stage2_pipeline import (
+    Stage2BlockedError,
+    Stage2PipelineService,
+)
+from backend.services.literature.stage3a_pipeline import (
+    Stage3ABlockedError,
+    Stage3APipelineService,
+)
+from backend.services.literature.stage3b_pipeline import (
+    Stage3BBlockedError,
+    Stage3BPipelineService,
+)
+from backend.services.literature.stage3c_pipeline import (
+    Stage3CBlockedError,
+    Stage3CPipelineService,
+)
 
 
 def build_parser(settings: Settings) -> argparse.ArgumentParser:
     artifacts = ArtifactManifestService(settings)
-    try:
-        current_review = artifacts.resolve_path("human_review_template")
-    except LookupError:
-        current_review = settings.review_path(settings.pilot_review_template_name)
-    try:
-        extraction_review = artifacts.resolve_path("extraction_review")
-    except LookupError:
-        extraction_review = settings.review_path(settings.pilot_extraction_workbook_name)
+    current_review = settings.review_path(settings.pilot_review_template_name)
+    extraction_review = settings.review_path(settings.pilot_extraction_workbook_name)
+    if artifacts.manifest_path.is_file():
+        with suppress(LookupError):
+            current_review = artifacts.resolve_path("human_review_template")
+        with suppress(LookupError):
+            extraction_review = artifacts.resolve_path("extraction_review")
     parser = argparse.ArgumentParser(prog="aquapu")
     root = parser.add_subparsers(dest="area", required=True)
     literature = root.add_parser("literature")
@@ -95,6 +121,202 @@ def build_parser(settings: Settings) -> argparse.ArgumentParser:
     process_one.add_argument("--fail-on-warning", action="store_true")
     process_one.add_argument("--json-output", action="store_true")
     process_one.add_argument("--verbose", action="store_true")
+    corpus = literature_commands.add_parser("corpus")
+    corpus_commands = corpus.add_subparsers(
+        dest="corpus_command",
+        required=True,
+    )
+    validate_manifest_command = corpus_commands.add_parser("validate-manifest")
+    validate_manifest_command.add_argument(
+        "--manifest",
+        type=Path,
+        default=settings.literature_v2_manifest_path,
+    )
+    validate_manifest_command.add_argument("--json-output", action="store_true")
+    inventory = corpus_commands.add_parser("inventory")
+    inventory.add_argument(
+        "--manifest",
+        type=Path,
+        default=settings.literature_v2_manifest_path,
+    )
+    inventory.add_argument(
+        "--dry-run",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+    )
+    inventory.add_argument("--json-output", action="store_true")
+    parse_one_v2 = corpus_commands.add_parser("parse-one")
+    parse_one_v2.add_argument(
+        "--manifest",
+        type=Path,
+        default=settings.literature_v2_manifest_path,
+    )
+    parse_one_v2.add_argument("--document-id", required=True)
+    parse_one_v2.add_argument(
+        "--mode",
+        choices=("dry-run", "mock-local", "real"),
+        default="dry-run",
+    )
+    parse_one_v2.add_argument("--json-output", action="store_true")
+    for command_name in ("profile-one", "classify-one"):
+        stage2 = corpus_commands.add_parser(command_name)
+        stage2.add_argument(
+            "--manifest",
+            type=Path,
+            default=settings.literature_v2_manifest_path,
+        )
+        stage2.add_argument("--document-id", required=True)
+        stage2.add_argument(
+            "--mode",
+            choices=("dry-run", "mock-local", "real"),
+            default="dry-run",
+        )
+        stage2.add_argument(
+            "--resume",
+            action=argparse.BooleanOptionalAction,
+            default=True,
+        )
+        stage2.add_argument("--allow-real-api", action="store_true")
+        stage2.add_argument("--max-billable-calls", type=int)
+        stage2.add_argument("--max-input-tokens", type=int)
+        stage2.add_argument("--max-output-tokens", type=int)
+        stage2.add_argument("--json-output", action="store_true")
+    stage2_report = corpus_commands.add_parser("stage2-report")
+    stage2_report.add_argument("--document-id", required=True)
+    stage2_report.add_argument(
+        "--mode",
+        choices=("mock-local", "real"),
+        default="mock-local",
+    )
+    stage2_report.add_argument("--json-output", action="store_true")
+    stage2_pilot = corpus_commands.add_parser("stage2-pilot-one")
+    stage2_pilot.add_argument(
+        "--manifest",
+        type=Path,
+        default=settings.literature_v2_manifest_path,
+    )
+    stage2_pilot.add_argument("--document-id", required=True)
+    stage2_pilot.add_argument(
+        "--resume",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+    )
+    stage2_pilot.add_argument("--allow-real-api", action="store_true")
+    stage2_pilot.add_argument("--max-billable-calls", type=int, required=True)
+    stage2_pilot.add_argument("--max-input-tokens", type=int, required=True)
+    stage2_pilot.add_argument("--max-output-tokens", type=int, required=True)
+    stage2_pilot.add_argument("--json-output", action="store_true")
+    stage3a = corpus_commands.add_parser("stage3a-one")
+    stage3a.add_argument("--document-id", required=True)
+    stage3a.add_argument(
+        "--mode",
+        choices=("dry-run", "mock-local", "real"),
+        default="dry-run",
+    )
+    stage3a.add_argument(
+        "--resume",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+    )
+    stage3a.add_argument("--allow-real-api", action="store_true")
+    stage3a.add_argument("--max-billable-calls", type=int)
+    stage3a.add_argument("--max-input-tokens", type=int)
+    stage3a.add_argument("--max-output-tokens", type=int)
+    stage3a.add_argument("--json-output", action="store_true")
+    stage3a_pilot = corpus_commands.add_parser("stage3a-pilot-one")
+    stage3a_pilot.add_argument("--document-id", required=True)
+    stage3a_pilot.add_argument(
+        "--resume",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+    )
+    stage3a_pilot.add_argument("--allow-real-api", action="store_true")
+    stage3a_pilot.add_argument("--max-billable-calls", type=int, required=True)
+    stage3a_pilot.add_argument("--max-input-tokens", type=int, required=True)
+    stage3a_pilot.add_argument("--max-output-tokens", type=int, required=True)
+    stage3a_pilot.add_argument("--json-output", action="store_true")
+    stage3a_report = corpus_commands.add_parser("stage3a-report")
+    stage3a_report.add_argument("--document-id", required=True)
+    stage3a_report.add_argument(
+        "--mode",
+        choices=("mock-local", "real"),
+        default="mock-local",
+    )
+    stage3a_report.add_argument("--json-output", action="store_true")
+    stage3b = corpus_commands.add_parser("stage3b-one")
+    stage3b.add_argument("--document-id", required=True)
+    stage3b.add_argument(
+        "--mode",
+        choices=("dry-run", "mock-local", "real"),
+        default="dry-run",
+    )
+    stage3b.add_argument(
+        "--resume",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+    )
+    stage3b.add_argument("--allow-real-api", action="store_true")
+    stage3b.add_argument("--max-billable-calls", type=int)
+    stage3b.add_argument("--max-input-tokens", type=int)
+    stage3b.add_argument("--max-output-tokens", type=int)
+    stage3b.add_argument("--json-output", action="store_true")
+    stage3b_pilot = corpus_commands.add_parser("stage3b-pilot-one")
+    stage3b_pilot.add_argument("--document-id", required=True)
+    stage3b_pilot.add_argument(
+        "--resume",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+    )
+    stage3b_pilot.add_argument("--allow-real-api", action="store_true")
+    stage3b_pilot.add_argument("--max-billable-calls", type=int, required=True)
+    stage3b_pilot.add_argument("--max-input-tokens", type=int, required=True)
+    stage3b_pilot.add_argument("--max-output-tokens", type=int, required=True)
+    stage3b_pilot.add_argument("--json-output", action="store_true")
+    stage3b_report = corpus_commands.add_parser("stage3b-report")
+    stage3b_report.add_argument("--document-id", required=True)
+    stage3b_report.add_argument(
+        "--mode",
+        choices=("mock-local", "real"),
+        default="mock-local",
+    )
+    stage3b_report.add_argument("--json-output", action="store_true")
+    stage3c = corpus_commands.add_parser("stage3c-one")
+    stage3c.add_argument("--document-id", required=True)
+    stage3c.add_argument(
+        "--mode",
+        choices=("dry-run", "mock-local", "real"),
+        default="dry-run",
+    )
+    stage3c.add_argument(
+        "--resume",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+    )
+    stage3c.add_argument("--allow-real-api", action="store_true")
+    stage3c.add_argument("--max-billable-calls", type=int)
+    stage3c.add_argument("--max-input-tokens", type=int)
+    stage3c.add_argument("--max-output-tokens", type=int)
+    stage3c.add_argument("--json-output", action="store_true")
+    stage3c_pilot = corpus_commands.add_parser("stage3c-pilot-one")
+    stage3c_pilot.add_argument("--document-id", required=True)
+    stage3c_pilot.add_argument(
+        "--resume",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+    )
+    stage3c_pilot.add_argument("--allow-real-api", action="store_true")
+    stage3c_pilot.add_argument("--max-billable-calls", type=int, required=True)
+    stage3c_pilot.add_argument("--max-input-tokens", type=int, required=True)
+    stage3c_pilot.add_argument("--max-output-tokens", type=int, required=True)
+    stage3c_pilot.add_argument("--json-output", action="store_true")
+    stage3c_report = corpus_commands.add_parser("stage3c-report")
+    stage3c_report.add_argument("--document-id", required=True)
+    stage3c_report.add_argument(
+        "--mode",
+        choices=("mock-local", "real"),
+        default="mock-local",
+    )
+    stage3c_report.add_argument("--json-output", action="store_true")
     review = literature_commands.add_parser("review")
     review_commands = review.add_subparsers(
         dest="review_command",
@@ -185,11 +407,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.area == "literature" and args.literature_command == "process-one":
         return _process_one_command(args, settings)
+    if args.area == "literature" and args.literature_command == "corpus":
+        return _corpus_command(args, settings)
     if args.area == "literature" and args.literature_command == "review":
         return _review_command(args, settings)
     if args.area == "llm" and args.llm_command == "route":
         csv_path, markdown_path = RouteValidationService(settings).export()
-        ArtifactManifestService(settings).write()
         print(f"route_validation_csv={csv_path}")
         print(f"route_validation_markdown={markdown_path}")
         return 0
@@ -199,6 +422,240 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"artifact_manifest={ArtifactManifestService(settings).write()}")
         return 0
     return 2
+
+
+def _corpus_command(args: argparse.Namespace, settings: Settings) -> int:
+    resolver = PathResolver(settings.project_root)
+    manifest_path = resolver.resolve(
+        getattr(args, "manifest", settings.literature_v2_manifest_path)
+    )
+    try:
+        if args.corpus_command == "validate-manifest":
+            config = load_literature_v2_config(settings.literature_v2_config)
+            report, _ = validate_manifest(
+                manifest_path=manifest_path,
+                corpus_root=settings.literature_v2_corpus_root,
+                config=config,
+                project_root=settings.project_root,
+            )
+            if args.json_output:
+                print(report.model_dump_json(indent=2))
+            else:
+                print(f"manifest={report.manifest_path}")
+                print(f"valid={str(report.valid).lower()}")
+                print(f"entries={report.entry_count}")
+                print(f"issues={len(report.issues)}")
+                for issue in report.issues:
+                    print(f"{issue.code}: {issue.message}")
+            return 0 if report.valid else 1
+        if args.corpus_command == "inventory":
+            inventory_result = inventory_corpus(
+                settings=settings,
+                manifest_path=manifest_path,
+                dry_run=args.dry_run,
+            )
+            if args.json_output:
+                print(
+                    json.dumps(
+                        inventory_result.json_payload(settings.project_root),
+                        ensure_ascii=False,
+                        indent=2,
+                    )
+                )
+            else:
+                print(f"corpus={inventory_result.summary.corpus_name}")
+                print(f"entries={inventory_result.summary.total_entries}")
+                print(f"proposed_entries={inventory_result.summary.proposed_entries}")
+                print(f"duplicates={inventory_result.summary.duplicate_entries}")
+                print(f"proposed_manifest={inventory_result.proposed_manifest_path}")
+                print(f"diff_report={inventory_result.diff_report_path}")
+            return 0
+        if args.corpus_command == "parse-one":
+            parse_result = parse_v2_one(
+                settings=settings,
+                manifest_path=manifest_path,
+                document_id=args.document_id,
+                mode=args.mode,
+            )
+            if args.json_output:
+                print(
+                    json.dumps(
+                        parse_result.json_payload(settings.project_root),
+                        ensure_ascii=False,
+                        indent=2,
+                    )
+                )
+            else:
+                payload = parse_result.json_payload(settings.project_root)
+                for key, value in payload.items():
+                    print(f"{key}={value}")
+            return 0 if parse_result.artifact.summary.status.value != "failed" else 1
+        if args.corpus_command in {
+            "profile-one",
+            "classify-one",
+            "stage2-pilot-one",
+        }:
+            budget = _stage2_budget(args)
+            is_pilot = args.corpus_command == "stage2-pilot-one"
+            result = Stage2PipelineService(settings).run(
+                manifest_path=manifest_path,
+                document_id=args.document_id,
+                mode="real" if is_pilot else args.mode,
+                stop_after=(
+                    "profile" if args.corpus_command == "profile-one" else "classification"
+                ),
+                resume=args.resume,
+                allow_real_api=args.allow_real_api,
+                budget=budget,
+            )
+            payload = result.json_payload(settings.project_root)
+            if args.json_output:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+            else:
+                for key, value in payload.items():
+                    print(f"{key}={value}")
+            return 0 if result.report.status not in {"blocked", "failed"} else 1
+        if args.corpus_command == "stage2-report":
+            result = Stage2PipelineService(settings).load_report(
+                args.document_id,
+                args.mode,
+            )
+            payload = result.json_payload(settings.project_root)
+            if args.json_output:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+            else:
+                for key, value in payload.items():
+                    print(f"{key}={value}")
+            return 0
+        if args.corpus_command in {"stage3a-one", "stage3a-pilot-one"}:
+            budget = _stage2_budget(args)
+            is_pilot = args.corpus_command == "stage3a-pilot-one"
+            stage3a_result = Stage3APipelineService(settings).run(
+                document_id=args.document_id,
+                mode="real" if is_pilot else args.mode,
+                resume=args.resume,
+                allow_real_api=args.allow_real_api,
+                budget=budget,
+            )
+            payload = stage3a_result.json_payload(settings.project_root)
+            if args.json_output:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+            else:
+                for key, value in payload.items():
+                    print(f"{key}={value}")
+            return 0 if stage3a_result.report.status not in {"blocked", "failed"} else 1
+        if args.corpus_command == "stage3a-report":
+            stage3a_result = Stage3APipelineService(settings).load_report(
+                args.document_id,
+                args.mode,
+            )
+            payload = stage3a_result.json_payload(settings.project_root)
+            if args.json_output:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+            else:
+                for key, value in payload.items():
+                    print(f"{key}={value}")
+            return 0
+        if args.corpus_command in {"stage3b-one", "stage3b-pilot-one"}:
+            budget = _stage2_budget(args)
+            is_pilot = args.corpus_command == "stage3b-pilot-one"
+            stage3b_result = Stage3BPipelineService(settings).run(
+                document_id=args.document_id,
+                mode="real" if is_pilot else args.mode,
+                resume=args.resume,
+                allow_real_api=args.allow_real_api,
+                budget=budget,
+            )
+            payload = stage3b_result.json_payload(settings.project_root)
+            if args.json_output:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+            else:
+                for key, value in payload.items():
+                    print(f"{key}={value}")
+            return 0 if stage3b_result.report.status not in {"blocked", "failed"} else 1
+        if args.corpus_command == "stage3b-report":
+            stage3b_result = Stage3BPipelineService(settings).load_report(
+                args.document_id,
+                args.mode,
+            )
+            payload = stage3b_result.json_payload(settings.project_root)
+            if args.json_output:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+            else:
+                for key, value in payload.items():
+                    print(f"{key}={value}")
+            return 0
+        if args.corpus_command in {"stage3c-one", "stage3c-pilot-one"}:
+            budget = _stage2_budget(args)
+            is_pilot = args.corpus_command == "stage3c-pilot-one"
+            stage3c_result = Stage3CPipelineService(settings).run(
+                document_id=args.document_id,
+                mode="real" if is_pilot else args.mode,
+                resume=args.resume,
+                allow_real_api=args.allow_real_api,
+                budget=budget,
+            )
+            payload = stage3c_result.json_payload(settings.project_root)
+            if args.json_output:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+            else:
+                for key, value in payload.items():
+                    print(f"{key}={value}")
+            return 0 if stage3c_result.report.status not in {"blocked", "failed"} else 1
+        if args.corpus_command == "stage3c-report":
+            stage3c_result = Stage3CPipelineService(settings).load_report(
+                args.document_id,
+                args.mode,
+            )
+            payload = stage3c_result.json_payload(settings.project_root)
+            if args.json_output:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+            else:
+                for key, value in payload.items():
+                    print(f"{key}={value}")
+            return 0
+    except (
+        FileNotFoundError,
+        OSError,
+        ValueError,
+        Stage2BlockedError,
+        Stage3ABlockedError,
+        Stage3BBlockedError,
+        Stage3CBlockedError,
+    ) as exc:
+        payload = {
+            "status": "refused",
+            "error_type": type(exc).__name__,
+            "error": str(exc),
+            "provider_calls": 0,
+            "database_writes": 0,
+        }
+        if getattr(args, "json_output", False):
+            print(json.dumps(payload, ensure_ascii=False))
+        else:
+            print(f"{type(exc).__name__}: {exc}")
+        return 2
+    return 2
+
+
+def _stage2_budget(args: argparse.Namespace) -> RealAPIBudget | None:
+    values = (
+        args.max_billable_calls,
+        args.max_input_tokens,
+        args.max_output_tokens,
+    )
+    if all(value is None for value in values):
+        return None
+    if any(value is None for value in values):
+        raise ValueError(
+            "Stage 2 real mode requires max-billable-calls, "
+            "max-input-tokens, and max-output-tokens together."
+        )
+    return RealAPIBudget(
+        max_billable_calls=args.max_billable_calls,
+        max_input_tokens=args.max_input_tokens,
+        max_output_tokens=args.max_output_tokens,
+    )
 
 
 def _process_one_command(

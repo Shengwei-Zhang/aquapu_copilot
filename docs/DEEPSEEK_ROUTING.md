@@ -2,8 +2,7 @@
 
 AquaPU R&D Copilot uses one policy-backed routing entry point:
 `backend.llm.routing.router.DeepSeekRouter`. The policy is versioned in
-`config/deepseek_routing.yaml`; the release candidate uses
-`ds-routing-v1.2`.
+`config/deepseek_routing.yaml`; the current policy is `ds-routing-v1.3`.
 
 ## Route classes
 
@@ -28,6 +27,9 @@ every task to the most expensive model.
 - Provider failures do not become mock successes.
 - Cache keys include policy, model, task, prompt, and normalized context.
 - Thinking and non-thinking requests use different validated payloads.
+- Every configured model declares its context window. The executor checks the
+  complete serialized request against context window minus reserved output and
+  a safety margin; missing context-window configuration fails closed.
 
 ## Procedure branch policy
 

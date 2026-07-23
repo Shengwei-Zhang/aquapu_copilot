@@ -245,6 +245,28 @@ _ROUTED_TASK_TYPES = {
     "metadata_extraction": TaskType.METADATA_EXTRACTION,
     "document_classification": TaskType.DOCUMENT_CLASSIFICATION,
     "section_classification": TaskType.SECTION_CLASSIFICATION,
+    "literature_document_profile": TaskType.LITERATURE_DOCUMENT_PROFILE,
+    "literature_section_map": TaskType.LITERATURE_SECTION_MAP,
+    "literature_chunk_classification": TaskType.LITERATURE_CHUNK_CLASSIFICATION,
+    "literature_chunk_classification_ambiguous": (
+        TaskType.LITERATURE_CHUNK_CLASSIFICATION_AMBIGUOUS
+    ),
+    "literature_pu_sample_formulation_extraction": (
+        TaskType.LITERATURE_PU_SAMPLE_FORMULATION_EXTRACTION
+    ),
+    "literature_pu_sample_formulation_extraction_complex": (
+        TaskType.LITERATURE_PU_SAMPLE_FORMULATION_EXTRACTION_COMPLEX
+    ),
+    "literature_pu_procedure_extraction": TaskType.LITERATURE_PU_PROCEDURE_EXTRACTION,
+    "literature_pu_test_measurement_extraction": (
+        TaskType.LITERATURE_PU_TEST_MEASUREMENT_EXTRACTION
+    ),
+    "literature_pu_test_measurement_extraction_complex": (
+        TaskType.LITERATURE_PU_TEST_MEASUREMENT_EXTRACTION_COMPLEX
+    ),
+    "literature_pu_extraction_completeness_audit": (
+        TaskType.LITERATURE_PU_EXTRACTION_COMPLETENESS_AUDIT
+    ),
     "figure_classification": TaskType.FIGURE_CLASSIFICATION,
     "table_semantic_classification": TaskType.TABLE_SEMANTIC_CLASSIFICATION,
     "formulation_extraction": TaskType.SINGLE_TABLE_EXTRACTION,
@@ -280,6 +302,9 @@ def _task_context(
         TaskType.METADATA_EXTRACTION,
         TaskType.DOCUMENT_CLASSIFICATION,
         TaskType.SECTION_CLASSIFICATION,
+        TaskType.LITERATURE_DOCUMENT_PROFILE,
+        TaskType.LITERATURE_SECTION_MAP,
+        TaskType.LITERATURE_CHUNK_CLASSIFICATION,
     }
     return TaskContext(
         task_type=routed_type,

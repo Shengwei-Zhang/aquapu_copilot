@@ -17,6 +17,12 @@ from backend.domain.audit_schemas import (
     ArtifactManifest,
     ArtifactManifestEntry,
 )
+from backend.domain.literature_v2 import V2ArtifactValidationReport
+from backend.services.literature.artifacts import validate_v2_artifact_directory
+from backend.services.literature.stage2_pipeline import validate_stage2_artifact_set
+from backend.services.literature.stage3a_pipeline import validate_stage3a_artifact_set
+from backend.services.literature.stage3b_pipeline import validate_stage3b_artifact_set
+from backend.services.literature.stage3c_pipeline import validate_stage3c_artifact_set
 
 
 @dataclass(frozen=True)
@@ -51,24 +57,15 @@ class ArtifactManifestService:
 
     @property
     def manifest_path(self) -> Path:
-        return self.settings.evaluation_path(
-            self.settings.artifact_manifest_name
-        )
+        return self.settings.evaluation_path(self.settings.artifact_manifest_name)
 
     def build(self) -> ArtifactManifest:
         registered_at = datetime.now(UTC).isoformat()
-        entries = [
-            self._entry(spec, registered_at)
-            for spec in self._specs()
-        ]
+        entries = [self._entry(spec, registered_at) for spec in self._specs()]
         return ArtifactManifest(
             generated_at=registered_at,
-            current_schema_version=(
-                self.settings.current_extraction_schema_version
-            ),
-            current_routing_policy_version=(
-                self.settings.current_routing_policy_version
-            ),
+            current_schema_version=(self.settings.current_extraction_schema_version),
+            current_routing_policy_version=(self.settings.current_routing_policy_version),
             artifacts=entries,
         )
 
@@ -91,16 +88,9 @@ class ArtifactManifestService:
         registered_at = datetime.now(UTC).isoformat()
         manifest = ArtifactManifest(
             generated_at=registered_at,
-            current_schema_version=(
-                self.settings.current_extraction_schema_version
-            ),
-            current_routing_policy_version=(
-                self.settings.current_routing_policy_version
-            ),
-            artifacts=[
-                self._entry(spec, registered_at)
-                for spec in specs
-            ],
+            current_schema_version=(self.settings.current_extraction_schema_version),
+            current_routing_policy_version=(self.settings.current_routing_policy_version),
+            artifacts=[self._entry(spec, registered_at) for spec in specs],
         )
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(f"{path.suffix}.tmp")
@@ -131,24 +121,18 @@ class ArtifactManifestService:
         matches = [
             item
             for item in self.load().artifacts
-            if item.artifact_type == artifact_type
-            and item.status == "current"
+            if item.artifact_type == artifact_type and item.status == "current"
         ]
         if len(matches) != 1:
             raise LookupError(
-                f"Expected one current {artifact_type!r} artifact; "
-                f"found {len(matches)}."
+                f"Expected one current {artifact_type!r} artifact; found {len(matches)}."
             )
         return matches[0]
 
     def resolve_path(self, artifact_type: str) -> Path:
         entry = self.resolve(artifact_type)
         path = Path(entry.path)
-        return (
-            path
-            if path.is_absolute()
-            else self.settings.project_root / path
-        )
+        return path if path.is_absolute() else self.settings.project_root / path
 
     def validate(
         self,
@@ -160,16 +144,13 @@ class ArtifactManifestService:
         for item in manifest.artifacts:
             path = self._absolute(item.path)
             exists = path.is_file()
-            checksum_valid = bool(
-                exists and self._checksum(path) == item.checksum
-            )
+            checksum_valid = bool(exists and self._checksum(path) == item.checksum)
             detected = self._read_native_metadata(
                 path,
                 item.artifact_type,
             )
-            scope_matches = (
-                not detected.document_ids
-                or set(item.document_ids) == set(detected.document_ids)
+            scope_matches = not detected.document_ids or set(item.document_ids) == set(
+                detected.document_ids
             )
             rows.extend(
                 (
@@ -188,27 +169,20 @@ class ArtifactManifestService:
                     self._validation_row(
                         "source_files_exist",
                         item.artifact_id,
-                        all(
-                            self._absolute(source).is_file()
-                            for source in item.source_files
-                        ),
+                        all(self._absolute(source).is_file() for source in item.source_files),
                         ",".join(item.source_files),
                     ),
                     self._validation_row(
                         "dependencies_exist",
                         item.artifact_id,
-                        all(
-                            dependency in by_id
-                            for dependency in item.depends_on_artifact_ids
-                        ),
+                        all(dependency in by_id for dependency in item.depends_on_artifact_ids),
                         ",".join(item.depends_on_artifact_ids),
                     ),
                     self._validation_row(
                         "schema_compatible",
                         item.artifact_id,
                         item.native_schema_version == "unknown"
-                        or manifest.current_schema_version
-                        in item.compatible_schema_versions,
+                        or manifest.current_schema_version in item.compatible_schema_versions,
                         ",".join(item.compatible_schema_versions),
                     ),
                     self._validation_row(
@@ -217,15 +191,12 @@ class ArtifactManifestService:
                         item.native_routing_policy_version == "unknown"
                         or manifest.current_routing_policy_version
                         in item.compatible_routing_policy_versions,
-                        ",".join(
-                            item.compatible_routing_policy_versions
-                        ),
+                        ",".join(item.compatible_routing_policy_versions),
                     ),
                     self._validation_row(
                         "native_schema_matches_content",
                         item.artifact_id,
-                        item.native_schema_version
-                        == detected.schema_version,
+                        item.native_schema_version == detected.schema_version,
                         (
                             f"manifest={item.native_schema_version};"
                             f"content={detected.schema_version}"
@@ -234,8 +205,7 @@ class ArtifactManifestService:
                     self._validation_row(
                         "native_routing_policy_matches_content",
                         item.artifact_id,
-                        item.native_routing_policy_version
-                        == detected.routing_policy_version,
+                        item.native_routing_policy_version == detected.routing_policy_version,
                         (
                             f"manifest={item.native_routing_policy_version};"
                             f"content={detected.routing_policy_version}"
@@ -268,18 +238,14 @@ class ArtifactManifestService:
                     self._validation_row(
                         "aggregate_artifact_not_marked_as_single_raw_log",
                         item.artifact_id,
-                        not (
-                            detected.is_aggregate
-                            and item.artifact_type == "deepseek_raw_log"
-                        ),
+                        not (detected.is_aggregate and item.artifact_type == "deepseek_raw_log"),
                         item.artifact_type,
                     ),
                     self._validation_row(
                         "historical_metadata_not_overwritten",
                         item.artifact_id,
                         (
-                            item.native_schema_version
-                            == detected.schema_version
+                            item.native_schema_version == detected.schema_version
                             and item.native_routing_policy_version
                             == detected.routing_policy_version
                         ),
@@ -290,9 +256,7 @@ class ArtifactManifestService:
         family_counts: dict[str, int] = {}
         for item in manifest.artifacts:
             if item.status == "current":
-                family_counts[item.artifact_family] = (
-                    family_counts.get(item.artifact_family, 0) + 1
-                )
+                family_counts[item.artifact_family] = family_counts.get(item.artifact_family, 0) + 1
         rows.append(
             self._validation_row(
                 "current_unique",
@@ -309,8 +273,182 @@ class ArtifactManifestService:
                 f"nodes={len(manifest.artifacts)}",
             )
         )
+        v2_reports = self._validate_v2_children()
+        rows.extend(
+            self._validation_row(
+                "v2_child_artifact_status",
+                (
+                    f"corpus-v2.{report.document_id}"
+                    if report.document_id
+                    else f"corpus-v2.{Path(report.artifact_path).name}"
+                ),
+                report.passed,
+                (f"status={report.status.value};issues={' | '.join(report.issues) or 'none'}"),
+            )
+            for report in v2_reports
+        )
+        rows.append(
+            self._validation_row(
+                "v2_child_artifacts_all_acceptable",
+                None,
+                all(report.passed for report in v2_reports),
+                f"children={len(v2_reports)}",
+            )
+        )
+        stage2_reports = self._validate_stage2_children()
+        rows.extend(
+            self._validation_row(
+                "v2_stage2_artifact_status",
+                path.as_posix(),
+                bool(report["valid"]),
+                "issues=" + " | ".join(str(item) for item in report["issues"]),
+            )
+            for path, report in stage2_reports
+        )
+        rows.append(
+            self._validation_row(
+                "v2_stage2_children_all_acceptable",
+                None,
+                all(bool(report["valid"]) for _, report in stage2_reports),
+                f"children={len(stage2_reports)}",
+            )
+        )
+        stage3a_reports = self._validate_stage3a_children()
+        rows.extend(
+            self._validation_row(
+                "v2_stage3a_artifact_status",
+                path.as_posix(),
+                bool(report["valid"]),
+                "issues=" + " | ".join(str(item) for item in report["issues"]),
+            )
+            for path, report in stage3a_reports
+        )
+        rows.append(
+            self._validation_row(
+                "v2_stage3a_children_all_acceptable",
+                None,
+                all(bool(report["valid"]) for _, report in stage3a_reports),
+                f"children={len(stage3a_reports)}",
+            )
+        )
+        stage3b_reports = self._validate_stage3b_children()
+        rows.extend(
+            self._validation_row(
+                "v2_stage3b_artifact_status",
+                path.as_posix(),
+                bool(report["valid"]),
+                "issues=" + " | ".join(str(item) for item in report["issues"]),
+            )
+            for path, report in stage3b_reports
+        )
+        rows.append(
+            self._validation_row(
+                "v2_stage3b_children_all_acceptable",
+                None,
+                all(bool(report["valid"]) for _, report in stage3b_reports),
+                f"children={len(stage3b_reports)}",
+            )
+        )
+        stage3c_reports = self._validate_stage3c_children()
+        rows.extend(
+            self._validation_row(
+                "v2_stage3c_artifact_status",
+                path.as_posix(),
+                bool(report["valid"]),
+                "issues=" + " | ".join(str(item) for item in report["issues"]),
+            )
+            for path, report in stage3c_reports
+        )
+        rows.append(
+            self._validation_row(
+                "v2_stage3c_children_all_acceptable",
+                None,
+                all(bool(report["valid"]) for _, report in stage3c_reports),
+                f"children={len(stage3c_reports)}",
+            )
+        )
         rows.append(self._attestation_validation_row())
         return rows
+
+    def _validate_v2_children(self) -> list[V2ArtifactValidationReport]:
+        root = self.settings.literature_v2_parsed_root
+        if not root.is_dir():
+            return []
+        excluded_hashes: list[str] = []
+        try:
+            payload = yaml.safe_load(self.settings.literature_v2_config.read_text(encoding="utf-8"))
+            if isinstance(payload, dict):
+                gold = payload.get("gold_compatibility")
+                if isinstance(gold, dict):
+                    configured = gold.get("excluded_source_hashes")
+                    if isinstance(configured, list):
+                        excluded_hashes = [str(item) for item in configured]
+        except (OSError, yaml.YAMLError):
+            excluded_hashes = []
+        return [
+            validate_v2_artifact_directory(
+                child,
+                excluded_gold_hashes=excluded_hashes,
+            )
+            for child in sorted(root.iterdir())
+            if child.is_dir()
+        ]
+
+    def _validate_stage2_children(self) -> list[tuple[Path, dict[str, Any]]]:
+        root = self.settings.literature_v2_stage2_root
+        if not root.is_dir():
+            return []
+        return [
+            (document_dir, validate_stage2_artifact_set(document_dir))
+            for provider_dir in sorted(root.iterdir())
+            if provider_dir.is_dir()
+            for document_dir in sorted(provider_dir.iterdir())
+            if document_dir.is_dir()
+            and document_dir.name != "cache"
+            and (document_dir / "stage2_report.json").is_file()
+        ]
+
+    def _validate_stage3a_children(self) -> list[tuple[Path, dict[str, Any]]]:
+        root = self.settings.literature_v2_stage3a_root
+        if not root.is_dir():
+            return []
+        return [
+            (document_dir, validate_stage3a_artifact_set(document_dir))
+            for provider_dir in sorted(root.iterdir())
+            if provider_dir.is_dir()
+            for document_dir in sorted(provider_dir.iterdir())
+            if document_dir.is_dir()
+            and document_dir.name != "cache"
+            and (document_dir / "stage3a_report.json").is_file()
+        ]
+
+    def _validate_stage3b_children(self) -> list[tuple[Path, dict[str, Any]]]:
+        root = self.settings.literature_v2_stage3b_root
+        if not root.is_dir():
+            return []
+        return [
+            (document_dir, validate_stage3b_artifact_set(document_dir))
+            for provider_dir in sorted(root.iterdir())
+            if provider_dir.is_dir()
+            for document_dir in sorted(provider_dir.iterdir())
+            if document_dir.is_dir()
+            and document_dir.name != "cache"
+            and (document_dir / "stage3b_report.json").is_file()
+        ]
+
+    def _validate_stage3c_children(self) -> list[tuple[Path, dict[str, Any]]]:
+        root = self.settings.literature_v2_stage3c_root
+        if not root.is_dir():
+            return []
+        return [
+            (document_dir, validate_stage3c_artifact_set(document_dir))
+            for provider_dir in sorted(root.iterdir())
+            if provider_dir.is_dir()
+            for document_dir in sorted(provider_dir.iterdir())
+            if document_dir.is_dir()
+            and document_dir.name != "cache"
+            and (document_dir / "stage3c_report.json").is_file()
+        ]
 
     def _specs(self) -> tuple[ArtifactSpec, ...]:
         document_ids = self.settings.pilot_document_ids
@@ -319,11 +457,7 @@ class ArtifactManifestService:
                 artifact_id=f"source.final_package.{document_id}",
                 artifact_family=f"final_package/{document_id}",
                 artifact_type="final_package_v311",
-                path=(
-                    self.settings.unified_interim_dir
-                    / document_id
-                    / "final_package_v311.json"
-                ),
+                path=(self.settings.unified_interim_dir / document_id / "final_package_v311.json"),
                 status="source",
                 document_ids=(document_id,),
             )
@@ -341,14 +475,8 @@ class ArtifactManifestService:
             )
             for path in gold_paths
         )
-        raw_paths = sorted(
-            self.settings.unified_interim_dir.glob(
-                "*/audit_v311/*.raw.json"
-            )
-        )
-        real_route_log = self.settings.evaluation_path(
-            "deepseek_real_route_validation.json"
-        )
+        raw_paths = sorted(self.settings.unified_interim_dir.glob("*/audit_v311/*.raw.json"))
+        real_route_log = self.settings.evaluation_path("deepseek_real_route_validation.json")
         raw_specs = tuple(
             ArtifactSpec(
                 artifact_id=f"source.deepseek_raw.{index}",
@@ -357,9 +485,7 @@ class ArtifactManifestService:
                 path=path,
                 status="source",
                 source_files=(
-                    self.settings.evaluation_path(
-                        self.settings.deepseek_v311_usage_name
-                    ),
+                    self.settings.evaluation_path(self.settings.deepseek_v311_usage_name),
                 ),
                 document_ids=self._raw_log_document_ids(path),
             )
@@ -396,9 +522,7 @@ class ArtifactManifestService:
             artifact_id=baseline_id,
             artifact_family="baseline_report",
             artifact_type="baseline_report",
-            path=self.settings.evaluation_path(
-                self.settings.pilot_baseline_report_name
-            ),
+            path=self.settings.evaluation_path(self.settings.pilot_baseline_report_name),
             status="source",
             document_ids=document_ids,
         )
@@ -406,15 +530,11 @@ class ArtifactManifestService:
             artifact_id=extraction_id,
             artifact_family="extraction_review",
             artifact_type="extraction_review",
-            path=self.settings.review_path(
-                self.settings.pilot_extraction_workbook_name
-            ),
+            path=self.settings.review_path(self.settings.pilot_extraction_workbook_name),
             status="current",
             depends_on=final_ids,
             source_files=tuple(
-                self.settings.unified_interim_dir
-                / document_id
-                / "final_package_v311.json"
+                self.settings.unified_interim_dir / document_id / "final_package_v311.json"
                 for document_id in document_ids
             ),
             document_ids=document_ids,
@@ -423,9 +543,7 @@ class ArtifactManifestService:
             artifact_id=usage_id,
             artifact_family="llm_usage",
             artifact_type="llm_usage",
-            path=self.settings.evaluation_path(
-                self.settings.deepseek_v311_usage_name
-            ),
+            path=self.settings.evaluation_path(self.settings.deepseek_v311_usage_name),
             status="current",
             depends_on=raw_ids,
             source_files=(*tuple(raw_paths), real_route_log),
@@ -434,20 +552,14 @@ class ArtifactManifestService:
         report_json_path = self.settings.evaluation_path(
             f"{self.settings.pilot_report_stem}_report.json"
         )
-        review_template_path = self.settings.review_path(
-            self.settings.pilot_review_template_name
-        )
+        review_template_path = self.settings.review_path(self.settings.pilot_review_template_name)
         ai_review_id = "local.ai_review_workbook"
         ai_candidate_id = "local.ai_reviewed_extraction_candidate"
         ai_metadata_id = "local.ai_review_metadata"
         ai_report_id = "local.ai_review_validation_report"
         ai_followup_report_id = "local.ai_review_followup_report"
-        ai_review_path = self.settings.review_path(
-            self.settings.ai_review_workbook_name
-        )
-        ai_candidate_path = self.settings.review_path(
-            self.settings.ai_review_candidate_name
-        )
+        ai_review_path = self.settings.review_path(self.settings.ai_review_workbook_name)
+        ai_candidate_path = self.settings.review_path(self.settings.ai_review_candidate_name)
         specs = (
             *final_specs,
             *gold_specs,
@@ -464,11 +576,7 @@ class ArtifactManifestService:
                 status="current",
                 depends_on=(extraction_id,),
                 source_files=(extraction_review.path,),
-                supersedes=(
-                    self.settings.review_path(
-                        "pilot_human_review_improved.xlsx"
-                    ),
-                ),
+                supersedes=(self.settings.review_path("pilot_human_review_improved.xlsx"),),
                 document_ids=document_ids,
             ),
             ArtifactSpec(
@@ -501,9 +609,7 @@ class ArtifactManifestService:
                 artifact_id=ai_metadata_id,
                 artifact_family="ai_review_metadata",
                 artifact_type="ai_review_metadata",
-                path=self.settings.review_path(
-                    self.settings.ai_review_metadata_name
-                ),
+                path=self.settings.review_path(self.settings.ai_review_metadata_name),
                 status="local_private",
                 depends_on=(ai_review_id, ai_candidate_id),
                 source_files=(ai_review_path, ai_candidate_path),
@@ -513,9 +619,7 @@ class ArtifactManifestService:
                 artifact_id=ai_report_id,
                 artifact_family="ai_review_validation_report",
                 artifact_type="ai_review_validation_report",
-                path=self.settings.evaluation_path(
-                    self.settings.ai_review_validation_report_name
-                ),
+                path=self.settings.evaluation_path(self.settings.ai_review_validation_report_name),
                 status="local_private",
                 depends_on=(ai_candidate_id, ai_metadata_id),
                 source_files=(ai_candidate_path,),
@@ -525,9 +629,7 @@ class ArtifactManifestService:
                 artifact_id=ai_followup_report_id,
                 artifact_family="ai_review_followup_report",
                 artifact_type="ai_review_followup_report",
-                path=self.settings.evaluation_path(
-                    self.settings.ai_review_followup_report_name
-                ),
+                path=self.settings.evaluation_path(self.settings.ai_review_followup_report_name),
                 status="local_private",
                 depends_on=(ai_report_id,),
                 source_files=(ai_review_path, ai_candidate_path),
@@ -537,18 +639,12 @@ class ArtifactManifestService:
                 artifact_id="local.ai_review_attestation",
                 artifact_family="ai_review_attestation",
                 artifact_type="ai_review_attestation",
-                path=self.settings.evaluation_path(
-                    self.settings.ai_review_attestation_name
-                ),
+                path=self.settings.evaluation_path(self.settings.ai_review_attestation_name),
                 status="local_private",
                 depends_on=(ai_report_id, ai_followup_report_id),
                 source_files=(
-                    self.settings.evaluation_path(
-                        self.settings.ai_review_validation_report_name
-                    ),
-                    self.settings.evaluation_path(
-                        self.settings.ai_review_followup_report_name
-                    ),
+                    self.settings.evaluation_path(self.settings.ai_review_validation_report_name),
+                    self.settings.evaluation_path(self.settings.ai_review_followup_report_name),
                 ),
                 document_ids=document_ids,
             ),
@@ -579,9 +675,7 @@ class ArtifactManifestService:
                 artifact_id="current.evaluation_report_markdown",
                 artifact_family="evaluation_report_markdown",
                 artifact_type="evaluation_report_markdown",
-                path=self.settings.evaluation_path(
-                    f"{self.settings.pilot_report_stem}_report.md"
-                ),
+                path=self.settings.evaluation_path(f"{self.settings.pilot_report_stem}_report.md"),
                 status="current",
                 depends_on=(report_id,),
                 source_files=(report_json_path,),
@@ -591,9 +685,7 @@ class ArtifactManifestService:
                 artifact_id="current.evaluation_diff",
                 artifact_family="evaluation_diff",
                 artifact_type="evaluation_diff",
-                path=self.settings.evaluation_path(
-                    f"{self.settings.pilot_report_stem}_diff.csv"
-                ),
+                path=self.settings.evaluation_path(f"{self.settings.pilot_report_stem}_diff.csv"),
                 status="current",
                 depends_on=(report_id, baseline_id),
                 source_files=(report_json_path, baseline.path),
@@ -603,9 +695,7 @@ class ArtifactManifestService:
                 artifact_id="current.llm_usage_report",
                 artifact_family="llm_usage_report",
                 artifact_type="llm_usage_report",
-                path=self.settings.evaluation_path(
-                    self.settings.deepseek_v311_usage_report_name
-                ),
+                path=self.settings.evaluation_path(self.settings.deepseek_v311_usage_report_name),
                 status="current",
                 depends_on=(usage_id,),
                 source_files=(usage.path,),
@@ -667,15 +757,11 @@ class ArtifactManifestService:
                 artifact_id="current.report_scope_validation",
                 artifact_family="report_scope_validation",
                 artifact_type="report_scope_validation",
-                path=self.settings.evaluation_path(
-                    self.settings.report_scope_validation_name
-                ),
+                path=self.settings.evaluation_path(self.settings.report_scope_validation_name),
                 status="current",
                 depends_on=(report_id,),
                 source_files=(
-                    self.settings.evaluation_path(
-                        f"{self.settings.pilot_report_stem}_report.json"
-                    ),
+                    self.settings.evaluation_path(f"{self.settings.pilot_report_stem}_report.json"),
                 ),
                 document_ids=document_ids,
             ),
@@ -683,15 +769,11 @@ class ArtifactManifestService:
                 artifact_id="current.diff_baseline_validation",
                 artifact_family="diff_baseline_validation",
                 artifact_type="diff_baseline_validation",
-                path=self.settings.evaluation_path(
-                    self.settings.diff_baseline_validation_name
-                ),
+                path=self.settings.evaluation_path(self.settings.diff_baseline_validation_name),
                 status="current",
                 depends_on=(baseline_id,),
                 source_files=(
-                    self.settings.evaluation_path(
-                        self.settings.pilot_baseline_report_name
-                    ),
+                    self.settings.evaluation_path(self.settings.pilot_baseline_report_name),
                 ),
                 document_ids=document_ids,
             ),
@@ -699,25 +781,17 @@ class ArtifactManifestService:
                 artifact_id="current.review_workbook_validation",
                 artifact_family="review_workbook_validation",
                 artifact_type="review_workbook_validation",
-                path=self.settings.evaluation_path(
-                    self.settings.review_workbook_validation_name
-                ),
+                path=self.settings.evaluation_path(self.settings.review_workbook_validation_name),
                 status="current",
                 depends_on=(review_id,),
-                source_files=(
-                    self.settings.review_path(
-                        self.settings.pilot_review_template_name
-                    ),
-                ),
+                source_files=(self.settings.review_path(self.settings.pilot_review_template_name),),
                 document_ids=document_ids,
             ),
             ArtifactSpec(
                 artifact_id="current.architecture_dependency_map",
                 artifact_family="architecture_dependency_map",
                 artifact_type="architecture_dependency_map",
-                path=self.settings.evaluation_path(
-                    "architecture_dependency_map.md"
-                ),
+                path=self.settings.evaluation_path("architecture_dependency_map.md"),
                 status="current",
                 depends_on=(routing_id,),
                 source_files=architecture_sources,
@@ -727,17 +801,12 @@ class ArtifactManifestService:
                 artifact_id="current.project_alignment_report",
                 artifact_family="project_alignment_report",
                 artifact_type="project_alignment_report",
-                path=self.settings.evaluation_path(
-                    "project_alignment_report.md"
-                ),
+                path=self.settings.evaluation_path("project_alignment_report.md"),
                 status="current",
                 depends_on=("current.architecture_dependency_map",),
                 source_files=(
-                    self.settings.evaluation_path(
-                        "architecture_dependency_map.md"
-                    ),
-                    self.settings.project_root
-                    / "backend/services/artifact_manifest.py",
+                    self.settings.evaluation_path("architecture_dependency_map.md"),
+                    self.settings.project_root / "backend/services/artifact_manifest.py",
                 ),
                 document_ids=document_ids,
             ),
@@ -745,9 +814,7 @@ class ArtifactManifestService:
                 artifact_id="current.cli_validation_report",
                 artifact_family="cli_validation_report",
                 artifact_type="cli_validation_report",
-                path=self.settings.evaluation_path(
-                    "cli_validation_report.md"
-                ),
+                path=self.settings.evaluation_path("cli_validation_report.md"),
                 status="current",
                 depends_on=("current.project_alignment_report",),
                 source_files=(
@@ -795,24 +862,16 @@ class ArtifactManifestService:
             native_schema_version=native.schema_version,
             native_routing_policy_version=native.routing_policy_version,
             compatible_schema_versions=compatible_schema_versions,
-            compatible_routing_policy_versions=(
-                compatible_routing_versions
-            ),
+            compatible_routing_policy_versions=(compatible_routing_versions),
             metadata_source=native.metadata_source,
             metadata_verified=native.metadata_verified,
             registered_at=registered_at,
             artifact_created_at=artifact_created_at,
             depends_on_artifact_ids=list(spec.depends_on),
-            source_files=[
-                self._relative(source) for source in spec.source_files
-            ],
+            source_files=[self._relative(source) for source in spec.source_files],
             document_ids=list(spec.document_ids),
             status=spec.status,
-            supersedes=[
-                self._relative(old)
-                for old in spec.supersedes
-                if old.exists()
-            ],
+            supersedes=[self._relative(old) for old in spec.supersedes if old.exists()],
             checksum=checksum,
             file_exists=exists,
             checksum_valid=exists,
@@ -856,38 +915,28 @@ class ArtifactManifestService:
                 metadata_source="content:json",
             )
         schema = self._version_value(payload.get("schema_version"))
-        routing = self._version_value(
-            payload.get("routing_policy_version")
-        )
+        routing = self._version_value(payload.get("routing_policy_version"))
         document_ids = self._document_ids_from_payload(payload)
         semantics_valid = True
         is_aggregate = isinstance(payload.get("calls"), list)
         metadata_source = "content:json"
         if artifact_type == "deepseek_raw_log":
             semantics_valid = (
-                "audit_verdict" in payload
-                and "raw_content" in payload
-                and not is_aggregate
+                "audit_verdict" in payload and "raw_content" in payload and not is_aggregate
             )
             sidecar = self._usage_sidecar_metadata(path)
             if sidecar is not None:
                 routing = sidecar.routing_policy_version
                 document_ids = sidecar.document_ids
-                metadata_source = (
-                    "content:json+sidecar:deepseek_v3_1_1_usage.csv"
-                )
+                metadata_source = "content:json+sidecar:deepseek_v3_1_1_usage.csv"
         elif artifact_type == "deepseek_route_validation_aggregate":
             semantics_valid = is_aggregate
         elif artifact_type == "final_package_v311":
-            semantics_valid = (
-                bool(payload.get("package_id"))
-                and isinstance(payload.get("document"), dict)
+            semantics_valid = bool(payload.get("package_id")) and isinstance(
+                payload.get("document"), dict
             )
         elif artifact_type == "gold_assertions":
-            semantics_valid = (
-                bool(payload.get("document_id"))
-                and schema != "unknown"
-            )
+            semantics_valid = bool(payload.get("document_id")) and schema != "unknown"
         elif artifact_type in {
             "baseline_report",
             "evaluation_report_json",
@@ -898,9 +947,7 @@ class ArtifactManifestService:
             routing_policy_version=routing,
             document_ids=document_ids,
             metadata_source=metadata_source,
-            metadata_verified=(
-                schema != "unknown" or routing != "unknown"
-            ),
+            metadata_verified=(schema != "unknown" or routing != "unknown"),
             artifact_semantics_valid=semantics_valid,
             is_aggregate=is_aggregate,
         )
@@ -921,13 +968,7 @@ class ArtifactManifestService:
         schema = self._single_value(rows, "schema_version")
         routing = self._single_value(rows, "routing_policy_version")
         document_ids = tuple(
-            sorted(
-                {
-                    str(row["document_id"])
-                    for row in rows
-                    if row.get("document_id")
-                }
-            )
+            sorted({str(row["document_id"]) for row in rows if row.get("document_id")})
         )
         metadata_source = "content:csv"
         sidecar = self._sidecar_for_type(path, artifact_type)
@@ -944,9 +985,7 @@ class ArtifactManifestService:
             routing_policy_version=routing,
             document_ids=document_ids,
             metadata_source=metadata_source,
-            metadata_verified=(
-                schema != "unknown" or routing != "unknown"
-            ),
+            metadata_verified=(schema != "unknown" or routing != "unknown"),
         )
 
     def _excel_metadata(self, path: Path) -> NativeMetadata:
@@ -971,27 +1010,17 @@ class ArtifactManifestService:
             if "document_id" not in headers:
                 continue
             index = headers.index("document_id")
-            document_ids.update(
-                str(row[index])
-                for row in rows
-                if len(row) > index and row[index]
-            )
+            document_ids.update(str(row[index]) for row in rows if len(row) > index and row[index])
         schema = self._version_value(values.get("schema_version"))
-        routing = self._version_value(
-            values.get("routing_policy_version")
-        )
+        routing = self._version_value(values.get("routing_policy_version"))
         return NativeMetadata(
             schema_version=schema,
             routing_policy_version=routing,
             document_ids=tuple(sorted(document_ids)),
             metadata_source=(
-                "content:excel:Metadata+Document"
-                if values
-                else "content:excel:Document"
+                "content:excel:Metadata+Document" if values else "content:excel:Document"
             ),
-            metadata_verified=(
-                schema != "unknown" or routing != "unknown"
-            ),
+            metadata_verified=(schema != "unknown" or routing != "unknown"),
         )
 
     def _yaml_metadata(self, path: Path) -> NativeMetadata:
@@ -1002,9 +1031,7 @@ class ArtifactManifestService:
                 artifact_semantics_valid=False,
                 metadata_source="content:yaml:unreadable",
             )
-        routing = self._version_value(
-            payload.get("version") if isinstance(payload, dict) else None
-        )
+        routing = self._version_value(payload.get("version") if isinstance(payload, dict) else None)
         return NativeMetadata(
             routing_policy_version=routing,
             metadata_source="content:yaml",
@@ -1037,9 +1064,7 @@ class ArtifactManifestService:
         if artifact_type == "evaluation_report_markdown":
             sidecar = path.with_suffix(".json")
         elif artifact_type == "llm_usage_report":
-            sidecar = self.settings.evaluation_path(
-                self.settings.deepseek_v311_usage_name
-            )
+            sidecar = self.settings.evaluation_path(self.settings.deepseek_v311_usage_name)
         elif artifact_type == "deepseek_route_validation_markdown":
             sidecar = path.with_suffix(".csv")
         elif artifact_type in {
@@ -1053,11 +1078,7 @@ class ArtifactManifestService:
             return None
         metadata = self._read_native_metadata(
             sidecar,
-            (
-                "evaluation_report_json"
-                if sidecar.suffix == ".json"
-                else "sidecar"
-            ),
+            ("evaluation_report_json" if sidecar.suffix == ".json" else "sidecar"),
         )
         return NativeMetadata(
             schema_version=metadata.schema_version,
@@ -1071,32 +1092,20 @@ class ArtifactManifestService:
         self,
         raw_path: Path,
     ) -> NativeMetadata | None:
-        usage_path = self.settings.evaluation_path(
-            self.settings.deepseek_v311_usage_name
-        )
+        usage_path = self.settings.evaluation_path(self.settings.deepseek_v311_usage_name)
         if not usage_path.is_file():
             return None
         request_id = raw_path.name.removesuffix(".raw.json")
         with usage_path.open(encoding="utf-8", newline="") as handle:
             row = next(
-                (
-                    item
-                    for item in csv.DictReader(handle)
-                    if item.get("request_id") == request_id
-                ),
+                (item for item in csv.DictReader(handle) if item.get("request_id") == request_id),
                 None,
             )
         if row is None:
             return None
         return NativeMetadata(
-            routing_policy_version=self._version_value(
-                row.get("routing_policy_version")
-            ),
-            document_ids=(
-                (str(row["document_id"]),)
-                if row.get("document_id")
-                else ()
-            ),
+            routing_policy_version=self._version_value(row.get("routing_policy_version")),
+            document_ids=((str(row["document_id"]),) if row.get("document_id") else ()),
             metadata_source=f"sidecar:{self._relative(usage_path)}",
             metadata_verified=True,
         )
@@ -1130,11 +1139,7 @@ class ArtifactManifestService:
             payload = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return ()
-        return (
-            self._document_ids_from_payload(payload)
-            if isinstance(payload, dict)
-            else ()
-        )
+        return self._document_ids_from_payload(payload) if isinstance(payload, dict) else ()
 
     def _raw_log_document_ids(self, path: Path) -> tuple[str, ...]:
         metadata = self._usage_sidecar_metadata(path)
@@ -1151,9 +1156,7 @@ class ArtifactManifestService:
         field: str,
     ) -> str:
         values = {
-            str(row[field]).strip()
-            for row in rows
-            if row.get(field) and str(row[field]).strip()
+            str(row[field]).strip() for row in rows if row.get(field) and str(row[field]).strip()
         }
         return next(iter(values)) if len(values) == 1 else "unknown"
 
@@ -1170,9 +1173,7 @@ class ArtifactManifestService:
         return list(dict.fromkeys((native, current)))
 
     def _attestation_validation_row(self) -> dict[str, Any]:
-        path = self.settings.evaluation_path(
-            "release_attestation.json"
-        )
+        path = self.settings.evaluation_path("release_attestation.json")
         passed = False
         details = "attestation_missing"
         if path.is_file() and self.manifest_path.is_file():
@@ -1195,10 +1196,7 @@ class ArtifactManifestService:
         self,
         entries: list[ArtifactManifestEntry],
     ) -> bool:
-        graph = {
-            item.artifact_id: item.depends_on_artifact_ids
-            for item in entries
-        }
+        graph = {item.artifact_id: item.depends_on_artifact_ids for item in entries}
         visiting: set[str] = set()
         visited: set[str] = set()
 
@@ -1233,11 +1231,7 @@ class ArtifactManifestService:
 
     def _absolute(self, value: str) -> Path:
         path = Path(value)
-        return (
-            path
-            if path.is_absolute()
-            else self.settings.project_root / path
-        )
+        return path if path.is_absolute() else self.settings.project_root / path
 
     def _relative(self, path: Path) -> str:
         resolved = path.resolve()

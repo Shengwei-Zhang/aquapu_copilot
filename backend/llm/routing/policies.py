@@ -8,26 +8,37 @@ import yaml
 from backend.core.config import Settings
 from backend.llm.routing.models import (
     ModelTier,
+    RoutedModelConfig,
     RouteProfile,
     RoutingPolicy,
     TaskComplexity,
-    ThinkingMode,
 )
 from backend.llm.routing.task_types import TaskType
 
 LEGACY_MODEL_NAMES = {"deepseek-chat", "deepseek-reasoner"}
-
-FLASH_SIMPLE_MAX_INPUT_TOKENS = 16_000
-FLASH_THINKING_MAX_INPUT_TOKENS = 24_000
-PRO_HIGH_MAX_INPUT_TOKENS = 40_000
-PRO_MAX_MAX_INPUT_TOKENS = 60_000
-
 
 DEFAULT_COMPLEXITIES: dict[TaskType, TaskComplexity] = {
     TaskType.DETERMINISTIC_VALIDATION: TaskComplexity.DETERMINISTIC,
     TaskType.METADATA_EXTRACTION: TaskComplexity.SIMPLE,
     TaskType.DOCUMENT_CLASSIFICATION: TaskComplexity.SIMPLE,
     TaskType.SECTION_CLASSIFICATION: TaskComplexity.SIMPLE,
+    TaskType.LITERATURE_DOCUMENT_PROFILE: TaskComplexity.SIMPLE,
+    TaskType.LITERATURE_SECTION_MAP: TaskComplexity.SIMPLE,
+    TaskType.LITERATURE_CHUNK_CLASSIFICATION: TaskComplexity.SIMPLE,
+    TaskType.LITERATURE_CHUNK_CLASSIFICATION_AMBIGUOUS: TaskComplexity.COMPLEX,
+    TaskType.LITERATURE_PU_SAMPLE_FORMULATION_EXTRACTION: TaskComplexity.SIMPLE,
+    TaskType.LITERATURE_PU_SAMPLE_FORMULATION_EXTRACTION_COMPLEX: TaskComplexity.COMPLEX,
+    TaskType.LITERATURE_PU_PROCEDURE_EXTRACTION: TaskComplexity.COMPLEX,
+    TaskType.LITERATURE_PU_TEST_MEASUREMENT_EXTRACTION: TaskComplexity.SIMPLE,
+    TaskType.LITERATURE_PU_TEST_MEASUREMENT_EXTRACTION_COMPLEX: TaskComplexity.COMPLEX,
+    TaskType.LITERATURE_PU_EXTRACTION_COMPLETENESS_AUDIT: TaskComplexity.COMPLEX,
+    TaskType.LITERATURE_SAMPLE_RELATION_RESOLUTION: TaskComplexity.SIMPLE,
+    TaskType.LITERATURE_CROSS_PACK_FACT_RESOLUTION: TaskComplexity.COMPLEX,
+    TaskType.LITERATURE_METHOD_MEASUREMENT_LINKAGE: TaskComplexity.COMPLEX,
+    TaskType.LITERATURE_RELATION_COMPLETENESS_AUDIT: TaskComplexity.COMPLEX,
+    TaskType.LITERATURE_UNIT_BASIS_NORMALIZATION: TaskComplexity.SIMPLE,
+    TaskType.LITERATURE_SLASH_EXPRESSION_CLASSIFICATION: TaskComplexity.COMPLEX,
+    TaskType.LITERATURE_CHEMISTRY_DERIVATION_AUDIT: TaskComplexity.COMPLEX,
     TaskType.FIGURE_CLASSIFICATION: TaskComplexity.SIMPLE,
     TaskType.TABLE_SEMANTIC_CLASSIFICATION: TaskComplexity.SIMPLE,
     TaskType.SINGLE_TABLE_EXTRACTION: TaskComplexity.SIMPLE,
@@ -66,6 +77,13 @@ def load_routing_policy(settings: Settings) -> RoutingPolicy:
     pro_model = settings.deepseek_pro_model or _model_default(models, "pro")
     _validate_model_name(flash_model)
     _validate_model_name(pro_model)
+    limits = _mapping(raw.get("limits"), "limits")
+    safety_margin_tokens = int(limits.get("safety_margin_tokens") or 0)
+    safety_margin_fraction = float(limits.get("safety_margin_fraction") or 0)
+    configured_models = {
+        flash_model: _model_config(models, "flash", flash_model),
+        pro_model: _model_config(models, "pro", pro_model),
+    }
     routes: dict[TaskType, RouteProfile] = {}
     for task_type in TaskType:
         route_data = _mapping(routes_raw.get(task_type.value), task_type.value)
@@ -88,29 +106,18 @@ def load_routing_policy(settings: Settings) -> RoutingPolicy:
             if "deepseek_pro_max_concurrency" in configured:
                 updates["max_concurrency"] = settings.deepseek_pro_max_concurrency
         if "deepseek_max_retries" in configured:
-            updates["max_retries"] = min(
-                profile.max_retries, settings.deepseek_max_retries
-            )
+            updates["max_retries"] = min(profile.max_retries, settings.deepseek_max_retries)
         routes[task_type] = profile.model_copy(update=updates)
     return RoutingPolicy(
         version=settings.current_routing_policy_version,
         flash_model=flash_model,
         pro_model=pro_model,
+        models=configured_models,
+        safety_margin_tokens=safety_margin_tokens,
+        safety_margin_fraction=safety_margin_fraction,
         routes=routes,
         allow_model_fallback=settings.deepseek_allow_model_fallback,
     )
-
-
-def context_limit_for(profile: RouteProfile) -> int:
-    if profile.tier == ModelTier.FLASH:
-        return (
-            FLASH_THINKING_MAX_INPUT_TOKENS
-            if profile.thinking == ThinkingMode.ENABLED
-            else FLASH_SIMPLE_MAX_INPUT_TOKENS
-        )
-    if profile.reasoning_effort == "max":
-        return PRO_MAX_MAX_INPUT_TOKENS
-    return PRO_HIGH_MAX_INPUT_TOKENS
 
 
 def _mapping(value: Any, name: str) -> dict[str, Any]:
@@ -124,6 +131,22 @@ def _model_default(models: dict[str, Any], tier: str) -> str:
     if not isinstance(value, str) or not value:
         raise ValueError(f"Routing policy model {tier!r} requires a default.")
     return value
+
+
+def _model_config(
+    models: dict[str, Any],
+    tier: str,
+    resolved_name: str,
+) -> RoutedModelConfig:
+    value = _mapping(models.get(tier), tier)
+    context_window = value.get("context_window")
+    if not isinstance(context_window, int) or context_window <= 0:
+        raise ValueError(f"Routing policy model {tier!r} requires a positive context_window.")
+    alias = str(value.get("alias") or tier)
+    return RoutedModelConfig(
+        alias=alias,
+        context_window=context_window,
+    )
 
 
 def _validate_model_name(value: str) -> None:

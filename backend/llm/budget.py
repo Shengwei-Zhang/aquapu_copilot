@@ -1,11 +1,13 @@
 """Fail-closed provider budget enforcement for one document run."""
 
-import json
 from typing import Any
 
 from backend.domain.single_document_pipeline import RealAPIBudget
 from backend.llm.base import ProviderCallMetrics, T
-from backend.llm.routing.executor import RoutedTextProvider
+from backend.llm.routing.executor import (
+    RoutedTextProvider,
+    estimate_serialized_request_tokens,
+)
 
 
 class ProviderBudgetExceeded(RuntimeError):
@@ -38,16 +40,7 @@ class BudgetedRoutedProvider:
         remaining_calls = self.budget.max_billable_calls - self.billable_calls
         if remaining_calls <= 0:
             raise ProviderBudgetExceeded("max_billable_calls exceeded")
-        estimated_input = max(
-            1,
-            len(
-                json.dumps(
-                    payload.get("messages", []),
-                    ensure_ascii=False,
-                )
-            )
-            // 3,
-        )
+        estimated_input = estimate_serialized_request_tokens(payload)
         if self.input_tokens + estimated_input > self.budget.max_input_tokens:
             raise ProviderBudgetExceeded("max_input_tokens exceeded")
         remaining_output = self.budget.max_output_tokens - self.output_tokens
@@ -58,12 +51,31 @@ class BudgetedRoutedProvider:
             int(payload.get("max_tokens") or remaining_output),
             remaining_output,
         )
-        content = self._provider.generate_routed(
-            bounded_payload,
-            response_model,
-            timeout_seconds=timeout_seconds,
-            max_retries=min(max_retries, remaining_calls - 1),
-        )
+        try:
+            content = self._provider.generate_routed(
+                bounded_payload,
+                response_model,
+                timeout_seconds=timeout_seconds,
+                max_retries=min(max_retries, remaining_calls - 1),
+            )
+        except Exception:
+            self._record_attempt(estimated_input=estimated_input, content=None)
+            raise
+        self._record_attempt(estimated_input=estimated_input, content=content)
+        if self.billable_calls > self.budget.max_billable_calls:
+            raise ProviderBudgetExceeded("max_billable_calls exceeded")
+        if self.input_tokens > self.budget.max_input_tokens:
+            raise ProviderBudgetExceeded("max_input_tokens exceeded")
+        if self.output_tokens > self.budget.max_output_tokens:
+            raise ProviderBudgetExceeded("max_output_tokens exceeded")
+        return content
+
+    def _record_attempt(
+        self,
+        *,
+        estimated_input: int,
+        content: str | None,
+    ) -> None:
         metrics = self._provider.last_call_metrics
         self.last_call_metrics = metrics
         attempts = 1 + (metrics.retry_count if metrics else 0)
@@ -76,15 +88,8 @@ class BudgetedRoutedProvider:
         self.output_tokens += (
             metrics.completion_tokens
             if metrics and metrics.completion_tokens is not None
-            else max(1, len(content) // 4)
+            else (max(1, len(content) // 4) if content else 0)
         )
-        if self.billable_calls > self.budget.max_billable_calls:
-            raise ProviderBudgetExceeded("max_billable_calls exceeded")
-        if self.input_tokens > self.budget.max_input_tokens:
-            raise ProviderBudgetExceeded("max_input_tokens exceeded")
-        if self.output_tokens > self.budget.max_output_tokens:
-            raise ProviderBudgetExceeded("max_output_tokens exceeded")
-        return content
 
     def snapshot(self) -> dict[str, int]:
         return {

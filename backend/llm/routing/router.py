@@ -1,5 +1,7 @@
 """Risk- and complexity-based DeepSeek route resolution."""
 
+import math
+
 from backend.llm.routing.models import (
     ModelTier,
     RiskLevel,
@@ -10,10 +12,7 @@ from backend.llm.routing.models import (
     TaskContext,
     ThinkingMode,
 )
-from backend.llm.routing.policies import (
-    DEFAULT_COMPLEXITIES,
-    context_limit_for,
-)
+from backend.llm.routing.policies import DEFAULT_COMPLEXITIES
 from backend.llm.routing.task_types import TaskType
 
 
@@ -154,15 +153,6 @@ def resolve_route(context: TaskContext, policy: RoutingPolicy) -> RouteDecision:
             _pro_high_profile(policy.profile(context.task_type)),
             ["ambiguous_relationship"],
         )
-    if context.input_token_estimate > context_limit_for(
-        _profile_from_decision(decision)
-    ):
-        return _no_model(
-            context,
-            policy,
-            provider="context_split_required",
-            rationale="context_too_large",
-        )
     return decision
 
 
@@ -273,9 +263,17 @@ def _decision(
     profile: RouteProfile,
     rationales: list[str],
 ) -> RouteDecision:
-    model_name = (
-        policy.flash_model if profile.tier == ModelTier.FLASH else policy.pro_model
+    model_name = policy.flash_model if profile.tier == ModelTier.FLASH else policy.pro_model
+    model_config = policy.model_config_for(model_name)
+    safety_margin = max(
+        policy.safety_margin_tokens,
+        math.ceil(model_config.context_window * policy.safety_margin_fraction),
     )
+    effective_input_limit = model_config.context_window - profile.max_output_tokens - safety_margin
+    if effective_input_limit <= 0:
+        raise ValueError(
+            f"Route {context.task_type.value} reserves the entire model context window."
+        )
     return RouteDecision(
         task_type=context.task_type,
         provider="deepseek",
@@ -293,6 +291,11 @@ def _decision(
         routing_policy_version=policy.version,
         rationale_codes=rationales,
         route_reason_codes=rationales,
+        configured_model_alias=model_config.alias,
+        model_context_window=model_config.context_window,
+        safety_margin_tokens=safety_margin,
+        effective_input_limit=effective_input_limit,
+        soft_input_target_tokens=profile.soft_input_target_tokens,
     )
 
 

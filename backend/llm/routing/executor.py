@@ -10,6 +10,7 @@ import time
 import uuid
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
+from math import ceil
 from pathlib import Path
 from typing import Any, Protocol, TypeVar
 
@@ -19,6 +20,7 @@ from backend.core.config import Settings
 from backend.llm.base import ProviderCallMetrics
 from backend.llm.routing.models import (
     ModelTier,
+    ProviderProvenance,
     RiskLevel,
     RouteDecision,
     RoutedExecutionResult,
@@ -46,6 +48,11 @@ ROUTING_USAGE_FIELDS = (
     "routing_policy_version",
     "rationale_codes",
     "input_token_estimate",
+    "full_request_token_estimate",
+    "soft_input_target_tokens",
+    "effective_input_limit",
+    "soft_limit_exceeded",
+    "overrun_reason",
     "input_tokens",
     "output_tokens",
     "latency_seconds",
@@ -61,6 +68,10 @@ ROUTING_USAGE_FIELDS = (
     "context_split",
     "created_at",
 )
+
+
+class ContextWindowExceeded(RuntimeError):
+    """Raised before provider execution when the serialized request is too large."""
 
 
 class RoutedTextProvider(Protocol):
@@ -116,9 +127,7 @@ class RoutedExecutor:
         decision = self._router.route(context)
         decision = decision.model_copy(
             update={
-                "allow_model_fallback": (
-                    allow_model_fallback and self._policy.allow_model_fallback
-                )
+                "allow_model_fallback": (allow_model_fallback and self._policy.allow_model_fallback)
             }
         )
         if decision.model_tier == ModelTier.NONE:
@@ -131,6 +140,12 @@ class RoutedExecutor:
             )
             self._record(context, result, success=True)
             return result
+        structured_messages = _with_response_schema(messages, response_model)
+        payload = build_provider_request(decision, structured_messages)
+        full_request_tokens, soft_limit_exceeded = validate_request_token_limits(
+            decision,
+            payload,
+        )
         content_hash = _messages_hash(messages)
         cache_key = build_route_cache_key(
             task_type=context.task_type,
@@ -147,6 +162,12 @@ class RoutedExecutor:
         if decision.cache_enabled and cache_path.exists() and not bypass_cache:
             cached = json.loads(cache_path.read_text(encoding="utf-8"))
             parsed = response_model.model_validate(cached["parsed_result"])
+            cached_provenance = [
+                ProviderProvenance.model_validate(item).model_copy(
+                    update={"cache_hit": True, "billable": False}
+                )
+                for item in cached.get("provider_provenance", [])
+            ]
             result = RoutedExecutionResult[T](
                 content=str(cached["content"]),
                 parsed_result=parsed,
@@ -156,12 +177,15 @@ class RoutedExecutor:
                 reasoning_effort=decision.reasoning_effort,
                 cache_hit=True,
                 validation_status="validated",
+                full_request_token_estimate=full_request_tokens,
+                soft_limit_exceeded=soft_limit_exceeded,
+                overrun_reason=("semantic_unit_preserved" if soft_limit_exceeded else None),
+                provider_provenance=cached_provenance,
             )
             self._record(context, result, success=True)
             return result
-        structured_messages = _with_response_schema(messages, response_model)
-        payload = build_provider_request(decision, structured_messages)
         started = time.perf_counter()
+        request_hash = _payload_hash(payload)
         try:
             content = self._provider.generate_routed(
                 payload,
@@ -169,11 +193,28 @@ class RoutedExecutor:
                 timeout_seconds=decision.timeout_seconds,
                 max_retries=decision.max_retries,
             )
-            parsed, final_content = self._parse_or_repair(
+            primary_metrics = self._provider.last_call_metrics
+            primary_provenance = _provider_provenance(
+                decision=decision,
+                prompt_version=prompt_version,
+                schema_version=schema_version,
+                request_hash=request_hash,
+                response_content=content,
+                metrics=primary_metrics,
+                full_request_tokens=full_request_tokens,
+                soft_limit_exceeded=soft_limit_exceeded,
+            )
+            parsed, final_content, repair_provenance = self._parse_or_repair(
                 content=content,
                 response_model=response_model,
                 context=context,
+                schema_version=schema_version,
             )
+            all_provenance = [primary_provenance, *repair_provenance]
+            maximum_request_tokens = max(
+                item.full_request_token_estimate for item in all_provenance
+            )
+            any_soft_limit_exceeded = any(item.soft_limit_exceeded for item in all_provenance)
         except Exception as exc:
             metrics = self._provider.last_call_metrics
             result = RoutedExecutionResult[T](
@@ -192,9 +233,10 @@ class RoutedExecutor:
                 validation_status="failed",
                 error_type=type(exc).__name__,
                 fallback_used=False,
-                provider_request_id=(
-                    metrics.provider_request_id if metrics else None
-                ),
+                provider_request_id=(metrics.provider_request_id if metrics else None),
+                full_request_token_estimate=full_request_tokens,
+                soft_limit_exceeded=soft_limit_exceeded,
+                overrun_reason=("semantic_unit_preserved" if soft_limit_exceeded else None),
             )
             self._record(context, result, success=False)
             raise
@@ -207,20 +249,25 @@ class RoutedExecutor:
             thinking_mode=decision.thinking_mode,
             reasoning_effort=decision.reasoning_effort,
             latency_seconds=(
-                metrics.latency_seconds
-                if metrics is not None
-                else time.perf_counter() - started
+                metrics.latency_seconds if metrics is not None else time.perf_counter() - started
             ),
             input_tokens=metrics.prompt_tokens if metrics else None,
             output_tokens=metrics.completion_tokens if metrics else None,
             retry_count=metrics.retry_count if metrics else 0,
             validation_status="validated",
-            provider_request_id=(
-                metrics.provider_request_id if metrics else None
-            ),
+            provider_request_id=(metrics.provider_request_id if metrics else None),
+            full_request_token_estimate=maximum_request_tokens,
+            soft_limit_exceeded=any_soft_limit_exceeded,
+            overrun_reason=("semantic_unit_preserved" if any_soft_limit_exceeded else None),
+            provider_provenance=all_provenance,
         )
         if decision.cache_enabled:
-            self._write_cache(cache_path, final_content, parsed)
+            self._write_cache(
+                cache_path,
+                final_content,
+                parsed,
+                result.provider_provenance,
+            )
         self._record(context, result, success=True)
         return result
 
@@ -230,10 +277,11 @@ class RoutedExecutor:
         content: str,
         response_model: type[T],
         context: TaskContext,
-    ) -> tuple[T, str]:
+        schema_version: str,
+    ) -> tuple[T, str, list[ProviderProvenance]]:
         try:
             repaired = local_json_repair(content)
-            return response_model.model_validate_json(repaired), repaired
+            return response_model.model_validate_json(repaired), repaired, []
         except ValueError as exc:
             if context.task_type == TaskType.JSON_REPAIR:
                 raise
@@ -273,15 +321,37 @@ class RoutedExecutor:
                 ),
             },
         ]
+        repair_payload = build_provider_request(repair_decision, repair_messages)
+        repair_tokens, soft_exceeded = validate_request_token_limits(
+            repair_decision,
+            repair_payload,
+        )
         repaired = self._provider.generate_routed(
-            build_provider_request(repair_decision, repair_messages),
+            repair_payload,
             response_model,
             timeout_seconds=repair_decision.timeout_seconds,
             max_retries=0,
         )
         normalized = local_json_repair(repaired)
-        return response_model.model_validate_json(normalized), normalized
-    def _write_cache(self, path: Path, content: str, parsed: BaseModel) -> None:
+        provenance = _provider_provenance(
+            decision=repair_decision,
+            prompt_version="inline-json-repair-v1",
+            schema_version=schema_version,
+            request_hash=_payload_hash(repair_payload),
+            response_content=repaired,
+            metrics=self._provider.last_call_metrics,
+            full_request_tokens=repair_tokens,
+            soft_limit_exceeded=soft_exceeded,
+        )
+        return response_model.model_validate_json(normalized), normalized, [provenance]
+
+    def _write_cache(
+        self,
+        path: Path,
+        content: str,
+        parsed: BaseModel,
+        provenance: list[ProviderProvenance],
+    ) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".tmp")
         temporary.write_text(
@@ -289,6 +359,7 @@ class RoutedExecutor:
                 {
                     "content": content,
                     "parsed_result": parsed.model_dump(mode="json"),
+                    "provider_provenance": [item.model_dump(mode="json") for item in provenance],
                 },
                 ensure_ascii=False,
             ),
@@ -310,9 +381,7 @@ class RoutedExecutor:
             "request_id": f"DSR-{uuid.uuid4().hex}",
             "document_id": context.document_id or "",
             "task_type": context.task_type.value,
-            "complexity": (
-                context.complexity or DEFAULT_COMPLEXITIES[context.task_type]
-            ).value,
+            "complexity": (context.complexity or DEFAULT_COMPLEXITIES[context.task_type]).value,
             "risk_level": context.risk_level.value,
             "provider": decision.provider,
             "model_name": result.model_name or "",
@@ -322,6 +391,11 @@ class RoutedExecutor:
             "routing_policy_version": decision.routing_policy_version,
             "rationale_codes": json.dumps(decision.rationale_codes),
             "input_token_estimate": context.input_token_estimate,
+            "full_request_token_estimate": result.full_request_token_estimate,
+            "soft_input_target_tokens": decision.soft_input_target_tokens or "",
+            "effective_input_limit": decision.effective_input_limit or "",
+            "soft_limit_exceeded": result.soft_limit_exceeded,
+            "overrun_reason": result.overrun_reason or "",
             "input_tokens": result.input_tokens or "",
             "output_tokens": result.output_tokens or "",
             "latency_seconds": round(result.latency_seconds, 6),
@@ -356,10 +430,7 @@ def _with_response_schema(
 
     schema = json.dumps(response_model.model_json_schema(), ensure_ascii=False)
     structured = [dict(message) for message in messages]
-    instruction = (
-        "\n\nReturn one JSON object only. It must satisfy this JSON schema:\n"
-        f"{schema}"
-    )
+    instruction = f"\n\nReturn one JSON object only. It must satisfy this JSON schema:\n{schema}"
     for index in range(len(structured) - 1, -1, -1):
         if structured[index].get("role") == "user":
             structured[index]["content"] = structured[index].get("content", "") + instruction
@@ -387,6 +458,77 @@ def build_provider_request(
     if decision.thinking_mode == ThinkingMode.ENABLED:
         payload["reasoning_effort"] = decision.reasoning_effort
     return payload
+
+
+def estimate_serialized_request_tokens(payload: dict[str, Any]) -> int:
+    """Conservatively estimate the complete serialized provider request."""
+
+    serialized = json.dumps(
+        payload,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return max(1, ceil(len(serialized) / 3))
+
+
+def validate_request_token_limits(
+    decision: RouteDecision,
+    payload: dict[str, Any],
+) -> tuple[int, bool]:
+    if decision.effective_input_limit is None:
+        raise ValueError(f"Route {decision.task_type.value} has no effective model input limit.")
+    estimate = estimate_serialized_request_tokens(payload)
+    if estimate > decision.effective_input_limit:
+        raise ContextWindowExceeded(
+            "Serialized request exceeds the routed model effective input limit: "
+            f"{estimate} > {decision.effective_input_limit}"
+        )
+    soft_exceeded = (
+        decision.soft_input_target_tokens is not None
+        and estimate > decision.soft_input_target_tokens
+    )
+    return estimate, soft_exceeded
+
+
+def _provider_provenance(
+    *,
+    decision: RouteDecision,
+    prompt_version: str,
+    schema_version: str,
+    request_hash: str,
+    response_content: str,
+    metrics: ProviderCallMetrics | None,
+    full_request_tokens: int,
+    soft_limit_exceeded: bool,
+) -> ProviderProvenance:
+    if (
+        decision.model_name is None
+        or decision.configured_model_alias is None
+        or decision.effective_input_limit is None
+    ):
+        raise ValueError("Model-backed provider provenance is incomplete.")
+    return ProviderProvenance(
+        provider=decision.provider,
+        route_scenario=decision.task_type.value,
+        configured_model_alias=decision.configured_model_alias,
+        resolved_model_name=(metrics.model if metrics is not None else decision.model_name),
+        model_tier=decision.model_tier,
+        thinking_mode=decision.thinking_mode,
+        reasoning_effort=decision.reasoning_effort,
+        prompt_version=prompt_version,
+        schema_version=schema_version,
+        routing_policy_version=decision.routing_policy_version,
+        request_hash=request_hash,
+        response_hash=hashlib.sha256(response_content.encode()).hexdigest(),
+        input_tokens=metrics.prompt_tokens if metrics else None,
+        output_tokens=metrics.completion_tokens if metrics else None,
+        full_request_token_estimate=full_request_tokens,
+        soft_input_target_tokens=decision.soft_input_target_tokens,
+        effective_input_limit=decision.effective_input_limit,
+        soft_limit_exceeded=soft_limit_exceeded,
+        overrun_reason=("semantic_unit_preserved" if soft_limit_exceeded else None),
+    )
 
 
 def build_route_cache_key(
@@ -442,9 +584,7 @@ def generate_routing_report(
     latencies = [float(row["latency_seconds"]) for row in rows]
     successes = [row["success"].lower() == "true" for row in rows]
     calls_by_task = Counter(row["task_type"] for row in rows)
-    tokens: dict[str, dict[str, int]] = defaultdict(
-        lambda: {"input_tokens": 0, "output_tokens": 0}
-    )
+    tokens: dict[str, dict[str, int]] = defaultdict(lambda: {"input_tokens": 0, "output_tokens": 0})
     for row in rows:
         model = row["model_name"] or "deterministic"
         tokens[model]["input_tokens"] += _int(row["input_tokens"])
@@ -454,29 +594,21 @@ def generate_routing_report(
         "calls_by_task_type": dict(calls_by_task),
         "flash_calls": sum(row["model_tier"] == "flash" for row in rows),
         "pro_high_calls": sum(
-            row["model_tier"] == "pro" and row["reasoning_effort"] == "high"
-            for row in rows
+            row["model_tier"] == "pro" and row["reasoning_effort"] == "high" for row in rows
         ),
         "pro_max_calls": sum(
-            row["model_tier"] == "pro" and row["reasoning_effort"] == "max"
-            for row in rows
+            row["model_tier"] == "pro" and row["reasoning_effort"] == "max" for row in rows
         ),
-        "deterministic_tasks": sum(
-            row.get("provider") == "deterministic" for row in rows
-        ),
+        "deterministic_tasks": sum(row.get("provider") == "deterministic" for row in rows),
         "visual_preprocessing_tasks": sum(
             row.get("provider") == "vision_preprocessing_required" for row in rows
         ),
         "cache_hit_rate": _rate(rows, "cache_hit"),
         "retry_rate": (
-            sum(_int(row["retry_count"]) > 0 for row in rows) / len(rows)
-            if rows
-            else 0.0
+            sum(_int(row["retry_count"]) > 0 for row in rows) / len(rows) if rows else 0.0
         ),
         "failure_rate": (
-            sum(not success for success in successes) / len(successes)
-            if successes
-            else 0.0
+            sum(not success for success in successes) / len(successes) if successes else 0.0
         ),
         "average_latency_seconds": statistics.fmean(latencies) if latencies else 0.0,
         "p95_latency_seconds": _percentile(latencies, 0.95),
@@ -486,12 +618,8 @@ def generate_routing_report(
             or "validation_failure_escalation" in row["rationale_codes"]
             for row in rows
         ),
-        "fallback_count": sum(
-            row["fallback_used"].lower() == "true" for row in rows
-        ),
-        "context_split_count": sum(
-            row["context_split"].lower() == "true" for row in rows
-        ),
+        "fallback_count": sum(row["fallback_used"].lower() == "true" for row in rows),
+        "context_split_count": sum(row["context_split"].lower() == "true" for row in rows),
     }
     json_path.parent.mkdir(parents=True, exist_ok=True)
     json_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
@@ -505,6 +633,17 @@ def _messages_hash(messages: list[dict[str, str]]) -> str:
     ).hexdigest()
 
 
+def _payload_hash(payload: dict[str, Any]) -> str:
+    return hashlib.sha256(
+        json.dumps(
+            payload,
+            sort_keys=True,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ).encode()
+    ).hexdigest()
+
+
 def _read_usage(path: Path) -> list[dict[str, str]]:
     if not path.exists():
         return []
@@ -513,11 +652,7 @@ def _read_usage(path: Path) -> list[dict[str, str]]:
 
 
 def _rate(rows: list[dict[str, str]], field: str) -> float:
-    return (
-        sum(row[field].lower() == "true" for row in rows) / len(rows)
-        if rows
-        else 0.0
-    )
+    return sum(row[field].lower() == "true" for row in rows) / len(rows) if rows else 0.0
 
 
 def _int(value: str) -> int:

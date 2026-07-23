@@ -5,7 +5,7 @@
 - Release candidate: **ready for human review**
 - Gold validation: **179/179**
 - RC validation snapshot: **223 passed, 1 optional provider smoke test skipped**
-- Routing policy: **ds-routing-v1.2**
+- Routing policy: **ds-routing-v1.3**
 - Pilot machine ready: **true**
 - Pilot human approved: **false**
 
@@ -128,6 +128,23 @@ The unified literature schema captures:
 
 The pipeline does not send whole PDFs to DeepSeek and does not treat model
 output as approved experimental data.
+
+### Literature V2 parse foundation
+
+Phase 0 and Phase 1A add a provider-neutral, local-only parse foundation for
+mixed Chinese/English papers, patents, theses, supporting information, and
+reports. The foundation defines a content-addressed corpus manifest,
+`SourceDocument`/`SourcePage`/`SourceBlock` contracts, PDF/DOCX/TXT/Markdown
+adapters, deterministic page-quality checks, and an explicitly unavailable OCR
+adapter. It does not classify or extract experiments, call an LLM, write the
+experiment database, or alter human-review state.
+
+The two frozen Gold Pilot document IDs remain excluded. V2 formal parse
+artifacts use `data/real_data/literature/02_parsed/documents/{document_id}/`;
+dry-run reports are isolated under
+`data/real_data/literature/06_reports/dry_run/`. The maintained corpus manifest
+is never overwritten: inventory writes `proposed_manifest.csv` and a diff
+report.
 
 ## DeepSeek Routing
 
@@ -277,6 +294,41 @@ or release-eligible. Real mode processes only one document and is refused
 unless `--allow-real-api`, `AQUAPU_ALLOW_REAL_API=true`, a DeepSeek API key, and
 all three call/input/output hard limits are present. Non-Gold documents report
 `gold_status=not_available`; the command never invents a Gold pass.
+
+Inspect the Literature V2 corpus safely:
+
+```bash
+python -m backend.cli literature corpus validate-manifest \
+  --manifest data/real_data/literature/01_manifest/corpus_manifest.csv
+python -m backend.cli literature corpus inventory \
+  --manifest data/real_data/literature/01_manifest/corpus_manifest.csv \
+  --dry-run
+python -m backend.cli literature corpus parse-one \
+  --manifest data/real_data/literature/01_manifest/corpus_manifest.csv \
+  --document-id PAT-XXXXXXXXXXXX \
+  --mode dry-run
+```
+
+`parse-one` accepts only `dry-run` and `mock-local` in this phase; `real` is
+refused. There is intentionally no full-corpus parse command.
+
+Run Literature V2 Stage 2 for one non-Gold document:
+
+```bash
+python -m backend.cli literature corpus profile-one \
+  --document-id LIT-XXXXXXXXXXXX --mode dry-run
+python -m backend.cli literature corpus classify-one \
+  --document-id LIT-XXXXXXXXXXXX --mode mock-local
+python -m backend.cli literature corpus stage2-report \
+  --document-id LIT-XXXXXXXXXXXX --mode mock-local
+```
+
+Stage 2 uses DeepSeek for semantic profiling, section mapping, table semantics,
+and chunk classification while Python retains deterministic parsing,
+provenance, dynamic model-context checks, validation, cache, checkpoint, and
+write safety. Real mode is explicitly gated
+and limited to one document; see
+[Literature V2 Stage 2](docs/LITERATURE_V2_STAGE2.md).
 
 Artifact operations:
 

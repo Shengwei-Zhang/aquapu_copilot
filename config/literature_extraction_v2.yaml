@@ -1,0 +1,84 @@
+schema_version: literature-v2.0
+artifact_version: corpus-v2
+field_dictionary_version: pu-literature-fields-v1.0
+locator_version: evidence-locator-v1.0
+artifact_contract_version: corpus-v2-artifact-v1.0
+normalization_version: literature-text-normalization-v1
+default_corpus_name: literature_v2
+
+supported_extensions:
+  - .pdf
+  - .docx
+  - .txt
+  - .md
+  - .markdown
+
+document_types:
+  - journal_article
+  - patent
+  - master_thesis
+  - doctoral_thesis
+  - supporting_information
+  - report
+  - unknown
+
+languages:
+  - zh
+  - en
+  - mixed
+  - unknown
+
+gold_compatibility:
+  excluded_document_ids:
+    - LIT-BF8CB545F1A3
+    - LIT-BCAE462C8926
+  # Full source SHA-256 values are unavailable in the public source-only checkout.
+  # These prefixes are content-derived from the frozen IDs; deployments with the
+  # legal source files should replace them with the recorded full SHA-256 values.
+  excluded_source_hashes:
+    - bf8cb545f1a3
+    - bcae462c8926
+
+page_quality:
+  minimum_native_characters: 80
+  maximum_replacement_character_ratio: 0.02
+  minimum_alphanumeric_or_cjk_ratio: 0.20
+  maximum_fragmented_line_ratio: 0.65
+  flag_empty_page: true
+  flag_suspected_two_column: true
+
+ocr:
+  enabled: false
+  mode: unavailable
+  preserve_native_text: true
+  preserve_ocr_text: true
+  require_explicit_enable: true
+
+stage2_chunking:
+  target_tokens: 700
+  max_tokens: 1200
+  overlap_tokens: 120
+  short_block_merge_tokens: 180
+  # Soft target only; the routed model's dynamic effective limit is authoritative.
+  max_context_pack_tokens: 8000
+  classification_batch_min: 6
+  classification_batch_max: 10
+  table_semantics_batch_max: 8
+
+stage3a:
+  # Keep at 4 so real-pilot cache keys remain stable across resume/restarts.
+  extraction_batch_max_packs: 4
+  max_context_tokens: 10000
+  completeness_repair_max: 1
+
+stage3b:
+  relation_batch_max_samples: 20
+  max_context_tokens: 10000
+
+stage3c:
+  max_context_tokens: 10000
+  formula_versions:
+    nco_oh: nco-oh-v1
+    hard_segment: hard-segment-mass-fraction-v1
+    theoretical_solids: theoretical-solids-v1
+    process_tr: process-tr-view-v1

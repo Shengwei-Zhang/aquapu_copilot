@@ -30,6 +30,11 @@ class RouteValidationService:
                     "routing_policy_version": (
                         decision.routing_policy_version
                     ),
+                    "model_context_window": decision.model_context_window,
+                    "effective_input_limit": decision.effective_input_limit,
+                    "soft_input_target_tokens": (
+                        decision.soft_input_target_tokens
+                    ),
                     "route_reason_codes": ",".join(
                         decision.route_reason_codes
                     ),
@@ -56,7 +61,7 @@ class RouteValidationService:
             writer.writeheader()
             writer.writerows(rows)
         lines = [
-            "# DeepSeek Route Validation v1.2",
+            "# DeepSeek Route Validation v1.3",
             "",
             "- Mode: dry-run",
             "- Real API calls: 0",
@@ -83,6 +88,30 @@ class RouteValidationService:
             TaskContext(
                 task_type=TaskType.TABLE_SEMANTIC_CLASSIFICATION,
                 document_id=first,
+            ),
+            TaskContext(
+                task_type=TaskType.TABLE_SEMANTIC_CLASSIFICATION,
+                document_id=first,
+                has_ambiguous_fields=True,
+            ),
+            TaskContext(
+                task_type=TaskType.LITERATURE_DOCUMENT_PROFILE,
+                document_id=first,
+            ),
+            TaskContext(
+                task_type=TaskType.LITERATURE_SECTION_MAP,
+                document_id=first,
+            ),
+            TaskContext(
+                task_type=TaskType.LITERATURE_CHUNK_CLASSIFICATION,
+                document_id=first,
+            ),
+            TaskContext(
+                task_type=(
+                    TaskType.LITERATURE_CHUNK_CLASSIFICATION_AMBIGUOUS
+                ),
+                document_id=first,
+                has_ambiguous_fields=True,
             ),
             TaskContext(
                 task_type=TaskType.MATERIAL_ROLE_CLASSIFICATION,
