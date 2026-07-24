@@ -170,7 +170,9 @@ class MissingFactRecord(BaseModel):
         "added_to_package",
         "issue_only",
         "deferred",
+        "reported_missing_unanchored",
     ] = "recorded"
+    eligible_for_reviewed_package: bool = True
     created_entity_id: str | None = None
     provenance: Literal["human_reviewer_missing_fact"] = "human_reviewer_missing_fact"
     schema_version: str = LITERATURE_REVIEW_DECISIONS_VERSION

@@ -27,7 +27,7 @@ from backend.domain.unified_extraction_schemas import (
 from backend.llm.routing.models import ProviderProvenance
 
 LITERATURE_V2_STAGE3A_SCHEMA_VERSION = "literature-stage3a-v1.1"
-LITERATURE_V2_STAGE3A_ARTIFACT_VERSION = "corpus-v2-stage3a-v1.1"
+LITERATURE_V2_STAGE3A_ARTIFACT_VERSION = "corpus-v2-stage3a-v1.2"
 
 
 class CandidateType(StrEnum):

@@ -54,6 +54,10 @@ from backend.services.literature.stage3c_pipeline import (
     Stage3CBlockedError,
     Stage3CPipelineService,
 )
+from backend.services.literature.stage4a2_pipeline import (
+    Stage4A2BlockedError,
+    Stage4A2PipelineService,
+)
 from backend.services.literature.stage4a_pipeline import (
     Stage4ABlockedError,
     Stage4APipelineService,
@@ -381,6 +385,24 @@ def build_parser(settings: Settings) -> argparse.ArgumentParser:
     )
     import_review.add_argument("--workbook", type=Path, required=True)
     import_review.add_argument("--json-output", action="store_true")
+    reconcile = review_commands.add_parser("reconcile")
+    reconcile.add_argument(
+        "--scope",
+        choices=("corpus-v2",),
+        required=True,
+    )
+    reconcile.add_argument("--document-id", required=True)
+    reconcile.add_argument(
+        "--mode",
+        choices=("mock-local", "real"),
+        default="real",
+    )
+    reconcile.add_argument(
+        "--skip-stage3a-repair",
+        action="store_true",
+        help="Skip Stage 3A candidate_id repair (reconciliation only)",
+    )
+    reconcile.add_argument("--json-output", action="store_true")
     sync = review_commands.add_parser("sync")
     sync.add_argument(
         "--workbook",
@@ -890,7 +912,38 @@ def _review_corpus_v2_command(args: argparse.Namespace, settings: Settings) -> i
                 print(f"provider_calls={report.provider_calls}")
                 print(f"patent_inheritance_status={report.patent_inheritance_status}")
             return 0
+        if args.review_command == "reconcile":
+            reconcile_service = Stage4A2PipelineService(settings)
+            stage4a2_report = reconcile_service.reconcile(
+                document_id=args.document_id,
+                mode=args.mode,
+                repair_stage3a=not args.skip_stage3a_repair,
+            )
+            ArtifactManifestService(settings).write()
+            payload = stage4a2_report.model_dump(mode="json")
+            if args.json_output:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+            else:
+                print(f"document_id={stage4a2_report.document_id}")
+                print(f"status={stage4a2_report.status}")
+                print(
+                    f"orphan_measurement_count={stage4a2_report.orphan_measurement_count}"
+                )
+                print(f"candidate_migrations={stage4a2_report.candidate_migrations}")
+                print(f"stale_derived_isolated={stage4a2_report.stale_derived_isolated}")
+                print(f"recomputed_derived={stage4a2_report.recomputed_derived}")
+                print(
+                    "reviewed_reconciled_counts="
+                    f"{stage4a2_report.reviewed_reconciled_counts}"
+                )
+                print(f"provider_calls={stage4a2_report.provider_calls}")
+                print(f"stage3c_unchanged={stage4a2_report.stage3c_unchanged}")
+                print(f"stage4b_recommended={stage4a2_report.stage4b_recommended}")
+            return 0 if stage4a2_report.status == "reconciled" else 1
     except Stage4ABlockedError as exc:
+        print(f"error={exc}")
+        return 1
+    except Stage4A2BlockedError as exc:
         print(f"error={exc}")
         return 1
     return 2

@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     literature_v2_stage3b_root: Path = Path("data/real_data/literature/05_stage3b/documents")
     literature_v2_stage3c_root: Path = Path("data/real_data/literature/07_stage3c/documents")
     literature_v2_stage4a_root: Path = Path("data/real_data/literature/08_stage4a/documents")
+    literature_v2_stage4a2_root: Path = Path("data/real_data/literature/09_stage4a2/documents")
     literature_v2_reports_root: Path = Path("data/real_data/literature/06_reports")
     literature_v2_dry_run_reports_root: Path = Path("data/real_data/literature/06_reports/dry_run")
 
@@ -184,6 +185,7 @@ class Settings(BaseSettings):
             "literature_v2_stage3b_root",
             "literature_v2_stage3c_root",
             "literature_v2_stage4a_root",
+            "literature_v2_stage4a2_root",
             "literature_v2_reports_root",
             "literature_v2_dry_run_reports_root",
             "llm_cache_dir",

@@ -82,13 +82,23 @@ def stable_candidate_id(
     canonical_field: str | None,
     raw_occurrence: str,
     evidence_ids: list[str],
+    context_identity: str | None = None,
 ) -> str:
+    """Deterministic candidate ID.
+
+    Identity inputs:
+    - candidate type + canonical field + raw occurrence + sorted evidence IDs
+    - optional context_identity (context-pack / local_ref / batch) so overlapping
+      extractions with different context cannot collide on the same ID
+    """
+
     payload = {
         "document_id": document_id,
         "candidate_type": candidate_type.value,
         "canonical_field": canonical_field or "",
         "raw_occurrence": raw_occurrence,
         "evidence_ids": sorted(evidence_ids),
+        "context_identity": context_identity or "",
     }
     digest = hashlib.sha256(
         json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")

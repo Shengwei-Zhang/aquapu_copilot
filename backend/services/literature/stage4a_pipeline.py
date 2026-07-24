@@ -394,6 +394,11 @@ class Stage4APipelineService:
             "issue_only": sum(
                 1 for item in missing_records if item.import_status == "issue_only"
             ),
+            "reported_missing_unanchored": sum(
+                1
+                for item in missing_records
+                if item.import_status == "reported_missing_unanchored"
+            ),
         }
         stage4a_report = Stage4AReport(
             document_id=document_id,

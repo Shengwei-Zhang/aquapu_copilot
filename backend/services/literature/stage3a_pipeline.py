@@ -1037,9 +1037,11 @@ class Stage3APipelineService:
             canonical_field=measurement.canonical_property_code,
             raw_occurrence=(
                 f"{measurement.local_sample_ref}|{measurement.raw_value}|"
-                f"{measurement.raw_unit}"
+                f"{measurement.raw_unit}|{measurement.local_ref}|"
+                f"{measurement.property_name_raw or ''}"
             ),
             evidence_ids=measurement.evidence_ids,
+            context_identity=f"{pack_id}|{batch_id}|{measurement.local_ref}",
         )
         candidate = ExtractionCandidate(
             candidate_id=candidate_id,
@@ -2151,14 +2153,16 @@ def _dedupe_and_conflict(
             and candidate.validation_status == CandidateValidationStatus.VALIDATED
             and existing.raw_payload == candidate.raw_payload
         ):
+            unique_id = f"{candidate.candidate_id}-dup-{len(by_id)}"
             candidate = candidate.model_copy(
                 update={
+                    "candidate_id": unique_id,
                     "validation_status": CandidateValidationStatus.DUPLICATE,
                     "duplicate_of": existing.candidate_id,
                     "disposition": CandidateDisposition.DUPLICATE,
                 }
             )
-            by_id[f"{candidate.candidate_id}-dup-{len(by_id)}"] = candidate
+            by_id[unique_id] = candidate
             continue
         if (
             existing.canonical_field_code
@@ -2182,8 +2186,10 @@ def _dedupe_and_conflict(
                     ],
                 }
             )
+            unique_id = f"{candidate.candidate_id}-conflict-{len(by_id)}"
             candidate = candidate.model_copy(
                 update={
+                    "candidate_id": unique_id,
                     "validation_status": CandidateValidationStatus.CONFLICT,
                     "conflict_group_id": group,
                     "issue_codes": [
@@ -2193,18 +2199,22 @@ def _dedupe_and_conflict(
                 }
             )
             by_id[existing.candidate_id] = existing
-            by_id[f"{candidate.candidate_id}-conflict-{len(by_id)}"] = candidate
+            by_id[unique_id] = candidate
             issues.append(
                 make_issue(
                     document_id=document_id,
                     issue_code=IssueCode.CONFLICTING_SOURCE_VALUE,
                     message="Conflicting source values were not auto-merged.",
-                    candidate_id=candidate.candidate_id,
+                    candidate_id=unique_id,
                     details={"conflict_group_id": group},
                 )
             )
             continue
-        by_id[f"{candidate.candidate_id}-extra-{len(by_id)}"] = candidate
+        # Same ID, non-identical payload (including dropped extras): assign a unique
+        # candidate_id so the serialized JSONL never violates uniqueness.
+        unique_id = f"{candidate.candidate_id}-extra-{len(by_id)}"
+        candidate = candidate.model_copy(update={"candidate_id": unique_id})
+        by_id[unique_id] = candidate
     return list(by_id.values())
 
 

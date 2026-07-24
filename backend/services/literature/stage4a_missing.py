@@ -92,6 +92,26 @@ def _row_is_empty(payload: dict[str, Any]) -> bool:
     )
 
 
+def _has_source_locator(payload: dict[str, Any], headers: dict[str, int]) -> bool:
+    """True when the row has at least one original-text locator.
+
+    Accepted locators (backward-compatible with existing Missing_Facts columns):
+    - page (pdf_page_index / printed_page_label)
+    - table_id / cell_ref (table/cell locator)
+    - optional printed_page_label / block_locator / line_locator columns if present
+    """
+
+    locator_keys = (
+        "page",
+        "table_id",
+        "cell_ref",
+        "printed_page_label",
+        "block_locator",
+        "line_locator",
+    )
+    return any(key in headers and _as_text(payload.get(key)) for key in locator_keys)
+
+
 def read_and_validate_missing_facts(
     *,
     workbook_path: Path,
@@ -116,6 +136,9 @@ def read_and_validate_missing_facts(
 
     sheet = workbook["Missing_Facts"]
     headers = _header_map(sheet)
+    # Required base columns; locator/quote columns already in MISSING_FACT_COLUMNS.
+    # Optional BC columns (printed_page_label / block_locator / line_locator) are
+    # read when present and never require rewriting an existing filled workbook.
     for column in MISSING_FACT_COLUMNS:
         if column not in headers:
             issues.append(
@@ -134,6 +157,14 @@ def read_and_validate_missing_facts(
         if anchor.evidence_id
     }
     seen_ids: list[str] = []
+    optional_locator_columns = (
+        "printed_page_label",
+        "block_locator",
+        "line_locator",
+    )
+    readable_columns = list(MISSING_FACT_COLUMNS) + [
+        column for column in optional_locator_columns if column in headers
+    ]
 
     def add_issue(
         code: str,
@@ -156,16 +187,20 @@ def read_and_validate_missing_facts(
     for row_idx in range(2, sheet.max_row + 1):
         payload = {
             column: sheet.cell(row=row_idx, column=headers[column]).value
-            for column in MISSING_FACT_COLUMNS
+            for column in readable_columns
+            if column in headers
         }
         cells = {
             column: sheet.cell(row=row_idx, column=headers[column])
-            for column in MISSING_FACT_COLUMNS
+            for column in readable_columns
+            if column in headers
         }
         if _row_is_empty(payload):
             continue
 
-        for column in MISSING_FACT_COLUMNS:
+        for column in readable_columns:
+            if column not in cells:
+                continue
             if cell_contains_formula(cells[column]):
                 add_issue(
                     "formula_injection_rejected",
@@ -183,6 +218,7 @@ def read_and_validate_missing_facts(
         sample_id = _as_text(payload["sample_id"]) or None
         test_method_id = _as_text(payload["test_method_id"]) or None
         comment = _as_text(payload["reviewer_comment"]) or None
+        source_quote = _as_text(payload.get("source_quote")) or None
         raw_value = _parse_number(payload["raw_value"])
         raw_unit = _as_text(payload["raw_unit"]) or None
 
@@ -220,13 +256,33 @@ def read_and_validate_missing_facts(
                 row_id=missing_fact_id,
             )
             continue
+
+        allow_unanchored_report = False
         if not evidence:
-            add_issue(
-                "missing_fact_evidence_required",
-                "evidence_ids are required for Missing_Facts rows",
-                row_id=missing_fact_id,
-            )
-            continue
+            if disposition_raw == MissingFactDisposition.REPORT_MISSING.value:
+                has_locator = _has_source_locator(payload, headers)
+                if comment and source_quote and has_locator:
+                    # document_id/source hash consistency is enforced by workbook
+                    # import against the live Stage 3C package / manifest.
+                    allow_unanchored_report = True
+                else:
+                    add_issue(
+                        "missing_fact_report_missing_locator_required",
+                        (
+                            "report_missing without evidence_ids requires "
+                            "reviewer_comment, exact source_quote, and a page/"
+                            "table/cell/block locator"
+                        ),
+                        row_id=missing_fact_id,
+                    )
+                    continue
+            else:
+                add_issue(
+                    "missing_fact_evidence_required",
+                    "evidence_ids are required for Missing_Facts rows",
+                    row_id=missing_fact_id,
+                )
+                continue
         for evidence_id in evidence:
             if evidence_id not in evidence_ids:
                 add_issue(
@@ -241,7 +297,7 @@ def read_and_validate_missing_facts(
                 field_code,
                 row_id=missing_fact_id,
             )
-        elif field_code:
+        elif field_code and entity_type in _ENTITY_STORAGE:
             expected_storage = _ENTITY_STORAGE[entity_type]
             actual = PU_FIELD_REGISTRY[field_code].storage_category
             if actual != expected_storage:
@@ -252,12 +308,21 @@ def read_and_validate_missing_facts(
                 )
 
         import_status: Literal[
-            "recorded", "added_to_package", "issue_only", "deferred"
+            "recorded",
+            "added_to_package",
+            "issue_only",
+            "deferred",
+            "reported_missing_unanchored",
         ] = "recorded"
+        eligible = True
         if disposition_raw == MissingFactDisposition.DEFER.value:
             import_status = "deferred"
         elif disposition_raw == MissingFactDisposition.REPORT_MISSING.value:
-            import_status = "issue_only"
+            if allow_unanchored_report:
+                import_status = "reported_missing_unanchored"
+                eligible = False
+            else:
+                import_status = "issue_only"
         elif disposition_raw == MissingFactDisposition.ADD_CANDIDATE.value:
             import_status = "recorded"  # may upgrade to added_to_package later
 
@@ -272,14 +337,15 @@ def read_and_validate_missing_facts(
                 raw_value=raw_value,
                 raw_unit=raw_unit,
                 evidence_ids=evidence,
-                page=_as_text(payload["page"]) or None,
-                table_id=_as_text(payload["table_id"]) or None,
-                cell_ref=_as_text(payload["cell_ref"]) or None,
-                header_path=_as_text(payload["header_path"]) or None,
-                source_quote=_as_text(payload["source_quote"]) or None,
+                page=_as_text(payload.get("page")) or None,
+                table_id=_as_text(payload.get("table_id")) or None,
+                cell_ref=_as_text(payload.get("cell_ref")) or None,
+                header_path=_as_text(payload.get("header_path")) or None,
+                source_quote=source_quote,
                 reviewer_comment=comment,
                 disposition=MissingFactDisposition(disposition_raw),
                 import_status=import_status,
+                eligible_for_reviewed_package=eligible,
             )
         )
 
@@ -333,25 +399,68 @@ def apply_missing_fact_candidates(
     for record in records:
         if record.disposition != MissingFactDisposition.ADD_CANDIDATE:
             if record.disposition == MissingFactDisposition.REPORT_MISSING:
-                issues.append(
-                    ReviewIssue(
-                        issue_id=stable_id(
-                            "ISSUE",
-                            document_id,
-                            "mf_report",
-                            record.missing_fact_id,
-                        ),
-                        document_id=document_id,
-                        issue_code="missing_fact_reported",
-                        severity="info",
-                        message="Reviewer reported an unextracted source fact",
-                        review_row_id=record.missing_fact_id,
-                        details={"entity_type": record.entity_type},
+                if not record.evidence_ids:
+                    issues.append(
+                        ReviewIssue(
+                            issue_id=stable_id(
+                                "ISSUE",
+                                document_id,
+                                "mf_unanchored",
+                                record.missing_fact_id,
+                            ),
+                            document_id=document_id,
+                            issue_code="evidence_anchor_creation_required",
+                            severity="warning",
+                            message=(
+                                "report_missing has quote/locator but no "
+                                "Evidence_Index anchor; do not create formal "
+                                "entities or EvidenceAnchor automatically"
+                            ),
+                            review_row_id=record.missing_fact_id,
+                            details={
+                                "entity_type": record.entity_type,
+                                "eligible_for_reviewed_package": False,
+                                "source_quote": record.source_quote,
+                                "page": record.page,
+                            },
+                        )
                     )
-                )
-                updated_records.append(
-                    record.model_copy(update={"import_status": "issue_only"})
-                )
+                    updated_records.append(
+                        record.model_copy(
+                            update={
+                                "import_status": "reported_missing_unanchored",
+                                "eligible_for_reviewed_package": False,
+                            }
+                        )
+                    )
+                else:
+                    issues.append(
+                        ReviewIssue(
+                            issue_id=stable_id(
+                                "ISSUE",
+                                document_id,
+                                "mf_report",
+                                record.missing_fact_id,
+                            ),
+                            document_id=document_id,
+                            issue_code="missing_fact_reported",
+                            severity="info",
+                            message="Reviewer reported an unextracted source fact",
+                            review_row_id=record.missing_fact_id,
+                            details={
+                                "entity_type": record.entity_type,
+                                "eligible_for_reviewed_package": False,
+                            },
+                        )
+                    )
+                    updated_records.append(
+                        record.model_copy(
+                            update={
+                                "import_status": "issue_only",
+                                "eligible_for_reviewed_package": False,
+                            }
+                        )
+                    )
             else:
                 updated_records.append(
                     record.model_copy(update={"import_status": "deferred"})

@@ -47,7 +47,7 @@ from backend.services.literature.stage4a_import import (
     validate_review_decisions,
 )
 from backend.services.literature.stage4a_pipeline import Stage4APipelineService
-from backend.services.literature.stage4a_rows import make_review_row_id
+from backend.services.literature.stage4a_rows import make_review_row_id, procedure_steps
 from backend.services.literature.stage4a_safety import escape_excel_text, looks_like_excel_formula
 from backend.services.literature.stage4a_workbook import (
     build_workbook_payload,
@@ -865,6 +865,182 @@ def test_missing_facts_formula_injection_and_derived_forbidden(tmp_path: Path) -
         "add_candidate",
         "defer",
     }
+
+
+def test_report_missing_unanchored_allowed_with_quote_and_locator(tmp_path: Path) -> None:
+    package = _synthetic_package()
+    stage3c = _stage3c_stub(tmp_path, package)
+    settings = Settings(
+        project_root=tmp_path,
+        literature_v2_stage3c_root=tmp_path / "stage3c",
+        literature_v2_stage3b_root=tmp_path / "stage3b",
+        literature_v2_stage4a_root=tmp_path / "stage4a",
+        literature_v2_corpus_root=tmp_path / "corpus",
+    )
+    (tmp_path / "stage3b" / "mock-local" / "DOC-1").mkdir(parents=True)
+    (
+        tmp_path / "stage3b" / "mock-local" / "DOC-1" / "candidate_resolution.jsonl"
+    ).write_text("", encoding="utf-8")
+    service = Stage4APipelineService(settings)
+    report = service.export(document_id="DOC-1", mode="mock-local", stage3c_dir=stage3c)
+    workbook = Path(report.workbook_path or "")
+    manifest_before = read_manifest(workbook)
+    for entity_type, entity_id in [
+        ("sample", "SMP-1"),
+        ("formulation_fact", "FACT-1"),
+        ("procedure_step", "STEP-1"),
+        ("test_method", "TM-1"),
+        ("measurement", "MEAS-1"),
+        ("derived_feature", "DER-1"),
+        ("derived_feature", "DER-2"),
+    ]:
+        _set_decision(
+            workbook,
+            make_review_row_id("DOC-1", entity_type, entity_id),
+            review_decision="accept",
+        )
+    _set_missing_fact(
+        workbook,
+        2,
+        missing_fact_id="MF-REV-UNANCHORED",
+        entity_type="procedure_step",
+        canonical_field_code="process.curing_drying",
+        raw_value="5 min at 100 C",
+        evidence_ids="",
+        page="3",
+        header_path="2.7 Curing of the Coatings",
+        source_quote="The optimum curing time and temperature were 5 min and 100 °C, respectively.",
+        reviewer_comment="Evidence_Index does not cover this quote",
+        disposition="report_missing",
+    )
+    before = hashlib.sha256(
+        (stage3c / "normalized_document_package.json").read_bytes()
+    ).hexdigest()
+    imported = service.import_decisions(
+        document_id="DOC-1",
+        workbook=workbook,
+        mode="mock-local",
+        stage3c_dir=stage3c,
+    )
+    after = hashlib.sha256(
+        (stage3c / "normalized_document_package.json").read_bytes()
+    ).hexdigest()
+    assert before == after
+    assert imported.provider_calls == 0
+    assert imported.missing_fact_counts["reported_missing_unanchored"] == 1
+    assert imported.missing_fact_counts["report_missing"] == 1
+    missing_rows = [
+        json.loads(line)
+        for line in (
+            tmp_path / "stage4a/mock-local/DOC-1/review_missing_facts.jsonl"
+        )
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if line.strip()
+    ]
+    assert len(missing_rows) == 1
+    assert missing_rows[0]["import_status"] == "reported_missing_unanchored"
+    assert missing_rows[0]["eligible_for_reviewed_package"] is False
+    assert missing_rows[0]["evidence_ids"] == []
+    issue_rows = [
+        json.loads(line)
+        for line in (
+            tmp_path / "stage4a/mock-local/DOC-1/review_issues.jsonl"
+        )
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if line.strip()
+    ]
+    assert any(
+        row["issue_code"] == "evidence_anchor_creation_required" for row in issue_rows
+    )
+    reviewed = document_package_from_canonical_payload(
+        json.loads(
+            (
+                tmp_path / "stage4a/mock-local/DOC-1/reviewed_document_package.json"
+            ).read_text(encoding="utf-8")
+        )
+    )
+    # Unanchored report_missing must not create formal entities.
+    assert len(procedure_steps(reviewed)) == 1
+    # Reviewer edits must not invalidate the immutable fingerprint stored at export.
+    assert (
+        read_manifest(workbook).immutable_row_fingerprint
+        == manifest_before.immutable_row_fingerprint
+    )
+
+
+def test_report_missing_without_locator_rejected(tmp_path: Path) -> None:
+    package = _synthetic_package()
+    stage3c = _stage3c_stub(tmp_path, package)
+    sheets, manifest, _hashes = build_workbook_payload(
+        package,
+        stage3c_dir=stage3c,
+        slash_dispositions=[],
+        unresolved_resolutions=[],
+        stage3c_report=json.loads((stage3c / "stage3c_report.json").read_text()),
+    )
+    workbook = tmp_path / "wb.xlsx"
+    write_review_workbook(workbook, sheets, manifest)
+    _set_missing_fact(
+        workbook,
+        2,
+        missing_fact_id="MF-NO-LOC",
+        entity_type="procedure_step",
+        canonical_field_code="process.curing_drying",
+        raw_value="5 min",
+        evidence_ids="",
+        source_quote="The optimum curing time and temperature were 5 min and 100 °C, respectively.",
+        reviewer_comment="missing locator",
+        disposition="report_missing",
+    )
+    from backend.services.literature.stage4a_missing import read_and_validate_missing_facts
+
+    records, issues = read_and_validate_missing_facts(
+        workbook_path=workbook,
+        package=package,
+    )
+    assert records == []
+    assert any(
+        issue.issue_code == "missing_fact_report_missing_locator_required"
+        for issue in issues
+    )
+
+
+def test_add_candidate_without_evidence_still_rejected(tmp_path: Path) -> None:
+    package = _synthetic_package()
+    stage3c = _stage3c_stub(tmp_path, package)
+    sheets, manifest, _hashes = build_workbook_payload(
+        package,
+        stage3c_dir=stage3c,
+        slash_dispositions=[],
+        unresolved_resolutions=[],
+        stage3c_report=json.loads((stage3c / "stage3c_report.json").read_text()),
+    )
+    workbook = tmp_path / "wb.xlsx"
+    write_review_workbook(workbook, sheets, manifest)
+    _set_missing_fact(
+        workbook,
+        2,
+        missing_fact_id="MF-ADD-NO-EVD",
+        entity_type="formulation_fact",
+        sample_id="SMP-1",
+        canonical_field_code="formulation.catalyst",
+        raw_value="0.01",
+        evidence_ids="",
+        page="0",
+        source_quote="catalyst 0.01",
+        reviewer_comment="still needs evidence",
+        disposition="add_candidate",
+    )
+    from backend.services.literature.stage4a_missing import read_and_validate_missing_facts
+
+    records, issues = read_and_validate_missing_facts(
+        workbook_path=workbook,
+        package=package,
+    )
+    assert records == []
+    assert any(issue.issue_code == "missing_fact_evidence_required" for issue in issues)
 
 
 @pytest.mark.skipif(not REAL_STAGE3C.exists(), reason="real Stage 3C artifacts unavailable")
