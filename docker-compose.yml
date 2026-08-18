@@ -18,6 +18,7 @@ services:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:
       - ./data:/app/data
+      - ./model_cache/chroma:/home/appuser/.cache/chroma
     healthcheck:
       test:
         - CMD

@@ -8,7 +8,7 @@ COPY pyproject.toml ./
 COPY backend ./backend
 COPY frontend ./frontend
 COPY config ./config
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir -i https://mirrors.aliyun.com/pypi/simple/ .
 
 RUN useradd --create-home appuser
 RUN mkdir -p /app/data && chown -R appuser:appuser /app
