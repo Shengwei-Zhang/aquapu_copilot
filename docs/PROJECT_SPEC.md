@@ -2,9 +2,10 @@
 
 ## Source of truth
 
-`AquaPU_Copilot_README.md` is the authoritative product specification. This
-document records implementation boundaries and acceptance criteria without
-changing its schemas or requirements.
+The repository-root `README.md` is the current product, data-authority,
+operation, and deployment contract. This document records implementation
+boundaries and milestone acceptance criteria. Historical product requirements
+are retained under `docs/archive/` for lineage only.
 
 ## Current delivery: Milestones 1–8
 

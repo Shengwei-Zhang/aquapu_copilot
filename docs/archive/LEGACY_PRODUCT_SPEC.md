@@ -2,9 +2,10 @@
 
 **An Intelligent Assistant for Waterborne Polyurethane Adhesive Formulation and Experimental Data**
 
-> **Legacy specification archive:** this file preserves the original product
-> requirements and milestone narrative. Use `README.md` for current
-> release-candidate status, commands, limitations, and public data boundaries.
+> **Archived document:** this file preserves the original product requirements
+> and milestone narrative. Use the repository-root
+> [`README.md`](../../README.md) for the current product, commands, limitations,
+> data authority, and deployment contract.
 
 AquaPU R&D Copilot is a portfolio-grade AI application designed for polymer R&D workflows. It helps chemists and formulation scientists convert experimental records and technical documents into structured data, retrieve evidence from historical experiments and literature, analyze formulation–property relationships, and generate constrained next-experiment recommendations.
 

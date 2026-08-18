@@ -32,7 +32,7 @@ Accordingly, the documented statement “Phase 0 and Phase 1A are implemented”
 
 ## 2. Claimed Phase 0/1A capability matrix
 
-Every capability claimed in `PROJECT_SPEC.md` and the “Literature V2 parse foundation” section of `README.md` is traced below to its implementation and direct tests.
+Every capability claimed in `docs/PROJECT_SPEC.md` and the Literature V2 sections of `README.md` is traced below to its implementation and direct tests.
 
 | Claimed capability | Concrete implementation | Direct test(s) | Status | Audit note |
 |---|---|---|---|---|

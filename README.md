@@ -1,245 +1,339 @@
 # AquaPU R&D Copilot
 
-**Evidence-grounded AI platform for waterborne polyurethane adhesive R&D.**
+**Evidence-grounded literature extraction, structured retrieval, analytics, and RAG for waterborne polyurethane adhesive R&D.**
 
-- Local product runtime: **reviewed releases searchable**
-- Gold validation: **179/179**
-- Validation snapshot: **775 passed, 1 optional provider smoke test skipped**
-- Routing policy: **ds-routing-v1.4**
-- Pilot machine ready: **true**
-- Reviewed formal releases: **25**
-- Formal entities / full-text chunks: **469 / 590**
+AquaPU transforms journal articles, patents, theses, experiment tables, and laboratory reports into two deliberately separated data products:
 
-AquaPU R&D Copilot is a portfolio-grade research-support application for
-turning formulation records and technical literature into traceable,
-reviewable R&D knowledge. It combines deterministic validation, evidence-bound
-LLM extraction, retrieval-augmented generation, exploratory analytics,
-baseline modeling, and constrained next-experiment recommendations.
+- **formal high-precision data**: evidence-, schema-, relation-, and review-validated entities that can be searched and analyzed;
+- **unresolved/quarantine sidecars**: source-grounded records whose evidence or dependencies remain incomplete and must not be presented as formal facts.
 
-The local private runtime has completed SQL/Chroma publication and retrieval
-acceptance. It is not a public or enterprise production deployment and is not
-approved for industrial, safety, regulatory, or autonomous formulation decisions.
+The application combines Streamlit, FastAPI, SQLite, ChromaDB, deterministic Python validation, and the DeepSeek API. It supports native local execution, Docker Compose, and direct IP-and-port deployment on Alibaba Cloud ECS.
 
-## Overview
+> **Product boundary:** AquaPU is suitable for controlled literature search, evidence inspection, formulation/process/method/measurement browsing, and human-assisted R&D analysis. It is not an autonomous chemist and does not replace laboratory validation, safety review, regulatory approval, or industrial scale-up.
 
-The application provides six connected workflows:
+## Contents
 
-1. Import and validate formulation and experiment records.
-2. Extract structured experiments from PDF/DOCX literature.
-3. Ask evidence-grounded questions across records and documents.
-4. Explore formulation-process-property relationships.
-5. Generate bounded experiment candidates with uncertainty and OOD warnings.
-6. Upload journal articles, patents, and theses into a resumable Literature V2
-   job, then browse formal source-derived entities and unresolved review items.
+- [1. Capabilities](#1-capabilities)
+- [2. Data authority: formal, real full text, synthetic, and legacy](#2-data-authority-formal-real-full-text-synthetic-and-legacy)
+- [3. Current local data snapshot](#3-current-local-data-snapshot)
+- [4. Product pages](#4-product-pages)
+- [5. Architecture](#5-architecture)
+- [6. Literature pipeline](#6-literature-pipeline)
+- [7. Formal entities and evidence gates](#7-formal-entities-and-evidence-gates)
+- [8. DeepSeek routing and execution safety](#8-deepseek-routing-and-execution-safety)
+- [9. RAG and the 384-dimensional vector contract](#9-rag-and-the-384-dimensional-vector-contract)
+- [10. Local quick start](#10-local-quick-start)
+- [11. Docker Compose](#11-docker-compose)
+- [12. Alibaba Cloud ECS deployment](#12-alibaba-cloud-ecs-deployment)
+- [13. dev → release → main workflow](#13-dev--release--main-workflow)
+- [14. CLI, API, and validation](#14-cli-api-and-validation)
+- [15. Data layout and backup](#15-data-layout-and-backup)
+- [16. Troubleshooting](#16-troubleshooting)
+- [17. Current limitations and release claims](#17-current-limitations-and-release-claims)
+- [18. Documentation map](#18-documentation-map)
+- [Core repository map](#core-repository-map)
 
-The public repository is source-only. It includes synthetic demo data, compact
-Gold assertions, schemas, prompts, and tests. Original papers, local review
-workbooks, model files, databases, caches, and API responses are excluded.
+## 1. Capabilities
 
-## Problem
+### Core workflows
 
-Polymer R&D knowledge is commonly fragmented across spreadsheets, reports,
-papers, instrument exports, and handwritten summaries. This makes it difficult
-to:
+1. Upload and parse native-text PDF, DOCX, TXT, and Markdown files.
+2. Identify document type, sections, tables, figures, examples, comparative examples, and bounded local context.
+3. Send only frozen local context packs to DeepSeek for structured extraction, rather than asking a model to freely interpret a whole document.
+4. Validate schemas, field codes, EvidenceAnchors, table cells, Samples, and TestMethod dependencies in Python.
+5. Preserve incomplete records as explicit `unresolved` or `quarantined` outcomes.
+6. Perform delegated AI review or an append-only human Excel round trip.
+7. Explicitly publish the reviewed formal subset to SQLite and ChromaDB.
+8. Browse Samples, FormulationFacts, ProcedureSteps, TestMethods, Measurements, and DerivedFeatures in the web application.
+9. Run hybrid retrieval across real full-text chunks and released formal entities.
+10. Explore formal data and find evidence-backed starting points for follow-up experiments.
 
-- normalize material names, units, and test conditions;
-- link formulations, process steps, samples, and measurements;
-- distinguish source evidence from model interpretation;
-- reuse historical experiments safely;
-- compare candidates without leaking post-characterization information; and
-- preserve a human approval boundary before data enters formal analysis.
+### Fail-closed behavior
 
-AquaPU R&D Copilot addresses these problems with explicit schemas, provenance,
-deterministic checks, bounded model contexts, and review gates.
+The production literature path does not silently:
 
-## Key Features
+- treat `reasoning_content` as a final answer;
+- write empty, output-exhausted, or schema-invalid responses to the success cache;
+- merge identical text from different locators;
+- promote claims, background, references, or recommended ranges as executed facts;
+- infer values from missing table cells, figure axes, or failed OCR;
+- publish unresolved/quarantined records as formal entities;
+- mix synthetic demonstration records with formal real-literature results; or
+- convert an uploaded knowledge document into formal structured entities.
 
-- CSV/XLSX formulation ingestion with mapping, unit normalization, mass-balance
-  warnings, duplicate checks, and explicit confirmation.
-- Text-based PDF/DOCX parsing and experimental-section detection.
-- Table, formulation, sample, procedure, test-method, figure, and measurement
-  extraction.
-- Unified hierarchy:
-  `Document → ExperimentSeries → Sample → Measurement`.
-- Cell/page-level evidence, source quotes, record lineage, and foreign keys.
-- Python validation for numeric tables, units, completeness, and evidence
-  consistency.
-- Scenario-based DeepSeek routing across deterministic processing, Flash,
-  Pro high, and Pro max.
-- Modular machine audit with separate provider, schema, evidence, Gold, and
-  audit statuses.
-- Human Review Gate with review workbooks, append-only logs, approval rules,
-  and non-overwriting apply.
-- FastAPI backend and Streamlit frontend.
-- SQLite and ChromaDB for local structured and vector persistence.
-- Routed RAG with citation whitelisting and insufficient-evidence handling.
-- EDA, similarity search, baseline property modeling, model cards, constrained
-  recommendation, uncertainty, and OOD signals.
+## 2. Data authority: formal, real full text, synthetic, and legacy
 
-## System Architecture
+This distinction is fundamental to every UI and API result.
+
+| Data plane | Real source? | Formal fact? | Purpose | Primary storage |
+| --- | --- | --- | --- | --- |
+| Formal reviewed literature | Yes | Yes | Entity search, analytics, Sample aggregation, authoritative RAG citations | SQLite `literature_releases`, `literature_entities`, `literature_evidence`; Chroma `literature_formal_entities` |
+| Real full-text knowledge | Yes | No; source chunks only | Full-text RAG, source discovery, supporting context | SQLite `knowledge_documents`; Chroma `literature_chunks_real` |
+| Unresolved/quarantine sidecar | Yes | No | Audit, repair, and evidence-gap review | `data/real_data/literature/**/revisions/` |
+| Synthetic demonstration | No | No | UI, modeling, and recommendation demonstrations | Legacy experiment tables; Chroma `literature_chunks` |
+| Legacy literature projection | Partly | No; sparse and below the current entity contract | Backward compatibility and historical audit | SQLite `experiments` |
+| Newly uploaded knowledge document | Possibly | No | RAG chunk generation | `knowledge_documents` and Chroma |
+| Newly uploaded literature job | Possibly | Not before review and release | Stage 1–4B extraction pipeline | Append-only artifacts and checkpoints |
+
+Consequences:
+
+- **Real source text is not the same as a formal structured fact.**
+- Knowledge Document ingestion creates 384-dimensional RAG chunks; it does not create Samples, formulations, procedures, or Measurements.
+- **Upload experiments** is the legacy CSV/XLSX Experiment importer, not the Literature V2 formal entity model.
+- **Lab Report Extraction** is a review-first extraction path for laboratory reports.
+- Use **Literature Extraction** and complete review plus explicit release to create formal entities from papers, patents, and theses.
+
+## 3. Current local data snapshot
+
+The following values were read from this workspace's `data/aquapu.db` and `data/chroma` on 2026-08-18. They are an operational snapshot, not hard-coded product guarantees. The private `data/` directory is not distributed by Git, so another installation may contain different counts.
+
+### Active formal release plane
+
+| Metric | Count |
+| --- | ---: |
+| Released documents | 25 |
+| Formal entities | 542 |
+| Samples | 102 |
+| ExperimentSeries | 7 |
+| FormulationFacts | 171 |
+| ProcedureSteps | 52 |
+| TestMethods | 92 |
+| Measurements | 103 |
+| DerivedFeatures | 15 |
+| Formal EvidenceAnchors | 1,281 |
+| Formal entity vectors | 542 |
+
+### RAG and compatibility data
+
+| Metric | Count |
+| --- | ---: |
+| Real full-text chunks | 590 |
+| Knowledge Documents | 38: 30 real and 8 synthetic |
+| Rows in legacy `experiments` | 212, including synthetic, legacy literature, and file import |
+| Sparse legacy literature rows exposed by the UI | 31 |
+
+Current formal counts must include only releases whose status is `released`. Superseded revisions remain available for lineage and must not be counted again.
+
+## 4. Product pages
+
+| Page | Primary data | Purpose |
+| --- | --- | --- |
+| Overview | SQLite, Chroma, runtime health | System status and summary |
+| Data Ingestion | CSV/XLSX, lab reports, knowledge documents | Three distinct ingestion paths |
+| Literature Extraction | Literature jobs, artifacts, reviews, and releases | End-to-end literature processing and formal catalog |
+| Experiment Explorer | Formal release/entity by default; synthetic and legacy are explicit | Aggregate formal entities by canonical Sample and expose missing states |
+| Property Analytics | Formal literature or explicit synthetic mode | Keep real and synthetic analytics isolated |
+| Next Experiment Designer | Formal literature by default; optional synthetic demonstration | Return evidence-backed starting points without inventing missing formulation fields |
+| Report Center | Database and model artifacts | Traceable report generation |
+| R&D Assistant | Real full text, formal entities, or synthetic knowledge | DeepSeek RAG with citations and explicit insufficient-evidence behavior |
+
+### The three Data Ingestion inputs are different
+
+1. **Upload experiments** imports UTF-8 CSV/XLSX rows into the legacy Experiment schema.
+2. **Lab Report Extraction** extracts reviewable fields from PDF/DOCX/TXT/MD reports.
+3. **Upload knowledge documents** creates searchable RAG chunks only.
+
+### Experiment Explorer semantics
+
+- The default source is the active formal release/entity plane.
+- A displayed literature experiment is anchored by a canonical Sample.
+- Document-level context is not guessed onto a Sample.
+- Missing FormulationFacts, ProcedureSteps, TestMethods, or Measurements remain explicitly missing.
+- The 31 sparse legacy literature rows are visible only through the legacy archive and are not presented as complete formal experiments.
+
+## 5. Architecture
 
 ```text
-Browser
-  |
-  v
-Streamlit frontend
-  |
-  | REST /api/v1
-  v
-FastAPI backend
-  |-- ingestion and experiment services
-  |-- literature extraction and review services
-  |-- routed RAG and citation validation
-  |-- EDA, modeling, recommendation, reporting
-  |
-  |-- SQLite / SQLModel        structured records
-  |-- ChromaDB                 document vectors
-  |-- local artifact storage   uploads, models, reports
-  `-- DeepSeek API             explicitly enabled routed tasks
+User browser
+    │
+    │  HTTP / direct IP and port
+    ▼
+┌───────────────────────────────────────────────────────────────────┐
+│ Streamlit Web Application                                        │
+│ Upload · Extraction Review · Experiment Explorer · Analytics      │
+│ Evidence-backed Design · Reports · RAG Assistant                  │
+└──────────────────────────────┬────────────────────────────────────┘
+                               │  REST / JSON · /api/v1
+                               ▼
+┌───────────────────────────────────────────────────────────────────┐
+│ FastAPI Application                                               │
+│ Document Processing · Literature Pipeline · Python Validation     │
+│ Human-review Gates · Formal Release · Search · RAG Orchestration   │
+└──────────────────────────────┬────────────────────────────────────┘
+                               │
+                               ├── SQLite + SQLModel
+                               │   Formal entities · metadata · lineage
+                               │
+                               ├── ChromaDB · 384-dimensional vectors
+                               │   Full-text and formal-entity retrieval
+                               │
+                               ├── Append-only Artifact Storage
+                               │   Sources · evidence · raw captures · QA
+                               │
+                               └── DeepSeek API
+                                   Bounded extraction · relations · review
 ```
 
-Pydantic models define transport and domain contracts. Repositories isolate
-persistence, services own business rules, and API routers remain thin.
-`Settings` and `PathResolver` resolve project paths and environment overrides.
+Core boundaries:
 
-See [Architecture](docs/ARCHITECTURE.md). Product screenshots are intentionally
-not fabricated; planned image slots are documented in
-[docs/images/README.md](docs/images/README.md).
+- **Streamlit** presents workflows and calls FastAPI; it never reads persistence directly.
+- **FastAPI and Python services** own parsing, validation, review gates, release, retrieval, and orchestration.
+- **SQLite/SQLModel** stores formal structured entities, metadata, lineage, and operational records.
+- **ChromaDB** stores 384-dimensional vectors for real full text and released formal entities.
+- **Artifact storage** preserves source-derived evidence, append-only stage outputs, raw provider captures, checkpoints, workbooks, and reports.
+- **DeepSeek** receives bounded evidence packs for extraction or review suggestions; its output must pass deterministic Python validation before release.
 
-## Literature Extraction Workflow
+See [Architecture](docs/ARCHITECTURE.md).
 
-```text
-Legal local PDF/DOCX
-  → local parsing and section detection
-  → table/figure/text preprocessing
-  → bounded semantic extraction
-  → Pydantic normalization
-  → deterministic validation
-  → modular machine audit
-  → delegated AI-final review or human review workbook
-  → evidence-validated formal copy only
+## 6. Literature pipeline
+
+```mermaid
+flowchart TD
+    A["Upload and confirm source rights"] --> B["Stage 1 · native-text parse and OCR gate"]
+    B --> C["Stage 2 · profile, section map, chunks, context packs"]
+    C --> D["Stage 3A · entity extraction and completeness"]
+    D --> E["Stage 3B · Sample, Series, Method, Measurement relations"]
+    E --> F["Stage 3C · deterministic normalization and derived assessment"]
+    F --> G["Stage 4A · review workbook"]
+    G --> H["Stage 4B · AI suggestion and/or human round trip"]
+    H --> I["Explicit release"]
+    I --> J["SQLite formal entities and Chroma formal vectors"]
 ```
 
-The unified literature schema captures:
+| Stage | Responsibility | DeepSeek use |
+| --- | --- | --- |
+| Stage 1 | Source SHA, legal basis, native text, pages, blocks, tables, OCR gate | None |
+| Stage 2 | Document profile, section map, chunk classification, context packs | Bounded semantic tasks |
+| Stage 3A | SampleMention, FormulationFact, ProcedureStep, TestMethod, Measurement candidates and completeness | Bounded extraction and audit |
+| Stage 3B | Sample identity, ExperimentSeries, method identity, Measurement linkage | Genuine semantic relations |
+| Stage 3C | Unit/value-basis gates, deterministic normalization, DerivedFeature trace | None by default |
+| Stage 4A | Excel review workbook, Evidence_Index, read-only provenance | None |
+| Stage 4B | LLM suggestions, human round trip, dependency reconciliation | Optional; suggestions are not human decisions |
+| Release | Publish the reviewed subset to formal SQL and Chroma | None |
 
-- documents and sections;
-- experiment series and samples;
-- materials and formulation components;
-- procedures, branches, and steps;
-- test methods and standards;
-- numeric and categorical measurements;
-- figures, observations, table cells, and provenance.
+### Document-type rules
 
-The pipeline does not send whole PDFs to DeepSeek and does not treat model
-output as approved experimental data.
-
-For native-text sources, the production UI can target `stage4b_ai` to run the
-entire extraction and delegated evidence-bound AI review as one checkpointed,
-cumulative-budget job. Scans remain excluded, human columns remain untouched,
-and unproven rows remain in the unresolved/quarantine sidecar.
-
-### Production literature workspace
-
-The Streamlit **Literature Extraction** page is the unified production entrypoint.
-It replaces document-specific operational scripts for new uploads:
-
-1. upload PDF, DOCX, TXT, or Markdown and confirm source rights;
-2. run a zero-provider native-text/OCR preflight;
-3. optionally index the source in ChromaDB for evidence-grounded RAG;
-4. start a mock-local run, or explicitly confirm a budgeted DeepSeek run;
-5. monitor Stage 2, 3A, 3B, 3C, and 4A checkpoints;
-6. search formal Samples, FormulationFacts, Procedures, TestMethods,
-   Measurements, and computed DerivedFeatures from active reviewed releases;
-7. delegate final evidence review to AI (native text only), or download the
-   generated workbook for an optional human round-trip;
-8. keep ambiguous, invalid, or low-confidence rows unresolved instead of
-   promoting them;
-9. explicitly publish the reviewed formal subset to SQLite and ChromaDB;
-10. search released entities with structured filters, vector ranking, and evidence quotes.
-
-The UI defaults to the reviewed SQL/Chroma release plane. Active Stage 3C
-packages remain available as a clearly labelled audit view and must not be
-interpreted as formal data.
-
-Real execution is fail-closed unless `AQUAPU_ALLOW_REAL_API=true`, a DeepSeek
-key, and a cumulative calls/input/output budget are all supplied. The same
-budget object is shared across semantic stages. Provider final content is
-atomically captured before validation. OCR-required documents remain excluded
-from the current native-text capability rather than silently degraded.
+- Journals, patents, and theses share one entity contract but use different local semantic gates.
+- Patent claims and background do not create executed facts.
+- “The remainder is the same as Example X” must become an explicit inheritance relation.
+- An override needs source-fact, replacement-fact, and inheritance evidence.
+- Measurements and TestMethods are not automatically inherited.
+- Scanned or otherwise OCR-required documents are marked `excluded_current_capability`; they are not silently degraded.
 
 See [Production Literature Workflow](docs/PRODUCTION_LITERATURE_WORKFLOW.md).
 
-### Literature V2 parse foundation
+## 7. Formal entities and evidence gates
 
-Phase 0 and Phase 1A add a provider-neutral, local-only parse foundation for
-mixed Chinese/English papers, patents, theses, supporting information, and
-reports. The foundation defines a content-addressed corpus manifest,
-`SourceDocument`/`SourcePage`/`SourceBlock` contracts, PDF/DOCX/TXT/Markdown
-adapters, deterministic page-quality checks, and an explicitly unavailable OCR
-adapter. It does not classify or extract experiments, call an LLM, write the
-experiment database, or alter human-review state.
-
-The two frozen Gold Pilot document IDs remain excluded. V2 formal parse
-artifacts use `data/real_data/literature/02_parsed/documents/{document_id}/`;
-dry-run reports are isolated under
-`data/real_data/literature/06_reports/dry_run/`. The maintained corpus manifest
-is never overwritten: inventory writes `proposed_manifest.csv` and a diff
-report.
-
-## DeepSeek Routing
-
-All routed tasks use the policy-backed `DeepSeekRouter` and
-`config/deepseek_routing.yaml`:
-
-- **Deterministic Python**: IDs, joins, unit conversion, table completeness,
-  schema checks, and other unambiguous operations.
-- **DeepSeek Flash / non-thinking**: bounded classification and simple
-  structured extraction.
-- **DeepSeek Flash / thinking**: bounded tasks that need limited reasoning.
-- **DeepSeek Pro / high**: cross-table experiment definition and default
-  procedure-branch reconstruction.
-- **DeepSeek Pro / max**: critical audits or complexity escalation.
-
-Fallback is disabled by default. A Pro failure is not silently replaced by a
-Flash or mock result. Real API tests require an explicit environment opt-in and
-command flag; CI never calls the provider.
-
-See [DeepSeek Routing](docs/DEEPSEEK_ROUTING.md).
-
-## Evidence and Human Review
-
-Evidence-backed fields retain source quotes, PDF page indices, printed page
-labels, table-cell links, and lineage identifiers. Validation separates:
-
-- API/provider success;
-- response parsing;
-- Pydantic/schema contract;
-- evidence sufficiency and support;
-- Gold assertion status;
-- machine audit verdict; and
-- human review state.
-
-The current local release state is:
+Core hierarchy:
 
 ```text
-reviewed_formal_only
-active_releases = 25
-review_authority = 6 human_roundtrip + 19 ai_final_delegated
-public_deployment = false
+Document
+  └─ ExperimentSeries
+      └─ Sample
+          ├─ FormulationFact
+          ├─ ProcedureStep
+          └─ Measurement ── TestMethod
 ```
 
-Unresolved and quarantined records remain outside the formal database. No claim
-is made that all document types have reached unattended quantitative extraction
-or `modeling_ready`. See
-[Human Review Workflow](docs/HUMAN_REVIEW_WORKFLOW.md).
+Formal publication enforces at least the following rules:
 
-## Quick Start
+- A Sample needs identity evidence.
+- A FormulationFact needs a canonical Sample and EvidenceAnchor.
+- A ProcedureStep needs a Sample or ExperimentSeries assignment.
+- A TestMethod needs evidence, and its identity distinguishes conditioning, substrate, rate, angle, temperature, standard, instrument, and value basis.
+- A Measurement needs a canonical Sample, TestMethod, field code, and valid bound evidence.
+- Formal Measurement orphan count must be zero.
+- A DerivedFeature needs a formula, input entities, Sample, and complete evidence trace.
+- `not_computable` belongs in an assessment sidecar, not as a computed formal feature.
+- An unresolved relation does not create a formal edge.
+- Dropped, claim-derived, secondary, figure-axis, or missing-cell values cannot be revived silently.
 
-Requirements:
+EvidenceAnchors retain source quotes, canonical locators, page/block/table/cell provenance, and source SHA. Identical text is an alias only when locator and quote-hash rules prove it.
 
-- Python 3.11 or newer;
-- Git;
-- optional Docker Compose.
+Review authorities remain explicit:
+
+- `llm_suggested` and `llm_validated_provisional` are model suggestions only.
+- `human_roundtrip` comes from explicit human review fields.
+- `ai_final_delegated` is bounded AI-delegated review and is never labeled `human_accepted`.
+- Release is a separate action; a review artifact does not automatically enter the formal database.
+
+See [Human Review Workflow](docs/HUMAN_REVIEW_WORKFLOW.md) and [Data Policy](docs/DATA_POLICY.md).
+
+## 8. DeepSeek routing and execution safety
+
+All provider execution follows:
+
+```text
+RoutedExecutor → DeepSeekRouter → DeepSeekClient
+```
+
+The versioned policy is defined in [config/deepseek_routing.yaml](config/deepseek_routing.yaml). The current version is `ds-routing-v1.4`.
+
+- Deterministic IDs, joins, schema checks, units, and evidence checks remain in Python.
+- Clear classification and simple structured extraction prefer Flash with thinking disabled.
+- Complex identity, inheritance, relation, and evidence-review tasks use Pro with an explicitly selected thinking mode.
+- Pro failures do not silently fall back to Flash, mock, or fabricated output.
+- Formal jobs require hard cumulative limits for calls, input tokens, and output tokens.
+- Provider final content is atomically captured before parsing or business validation.
+- Request SHA, cache key, route, thinking configuration, and evidence whitelist form the execution identity.
+- Transport retry is reserved for network and approved transient HTTP failures.
+- Schema, evidence, output-exhausted, and semantic failures are not disguised as transport retry.
+- `reasoning_content` may be hashed for provenance, but is never used as the formal answer.
+
+### Enabling the real DeepSeek API
+
+`.env.example` defaults to the mock provider so installation and tests cannot produce accidental charges. A private real-provider environment can set:
+
+```dotenv
+LLM_PROVIDER=deepseek
+DEEPSEEK_API_KEY=your-secret-key
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+AQUAPU_ALLOW_REAL_API=true
+DEEPSEEK_ALLOW_MODEL_FALLBACK=false
+DEEPSEEK_ENABLE_REAL_API_TESTS=false
+```
+
+Never commit `.env`, API keys, sensitive full payloads, or raw provider responses.
+
+Further reading:
+
+- [DeepSeek Routing](docs/DEEPSEEK_ROUTING.md)
+- [DeepSeek Model Routing](docs/DEEPSEEK_MODEL_ROUTING.md)
+- [DeepSeek Literature Extraction](docs/DEEPSEEK_LITERATURE_EXTRACTION.md)
+
+## 9. RAG and the 384-dimensional vector contract
+
+Persisted Chroma indexes use **384-dimensional local embeddings**. `EMBEDDING_PROVIDER=local` must remain compatible with the existing index; a 1024-dimensional mock embedding cannot query a 384-dimensional collection.
+
+| Collection | Contents | Authority |
+| --- | --- | --- |
+| `literature_chunks_real` | Real source-document chunks | Source retrieval, not formal facts |
+| `literature_formal_entities` | Active released entities | Formal structured retrieval |
+| `literature_chunks` | Synthetic/demo chunks | Demonstration data |
+| `experiment_note_chunks` | Experiment notes | Compatibility/experiment retrieval |
+| `safety_and_method_chunks` | Safety and method material | Specialized retrieval |
+
+In real-literature mode, R&D Assistant searches both native source chunks and formal entities, then validates citations against an evidence whitelist. Insufficient evidence should produce a refusal or explicit uncertainty rather than a fabricated answer.
+
+If the embedding implementation or source changes, rebuild the relevant knowledge collection from verified sources:
+
+```bash
+.venv/bin/python scripts/rebuild_vector_index.py \
+  --collection literature_chunks_real
+```
+
+The formal entity collection is built by the release workflow; do not fabricate it with the knowledge-document rebuild tool.
+
+## 10. Local quick start
+
+### Requirements
+
+- Python 3.11 or newer
+- Git
+- Optional Docker and Docker Compose v2
+- A valid DeepSeek API key only for explicit real-provider execution
+
+### Installation
 
 ```bash
 git clone git@github.com:Shengwei-Zhang/aquapu_copilot.git
@@ -247,268 +341,572 @@ cd aquapu_copilot
 
 python3.11 -m venv .venv
 source .venv/bin/activate
+python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 cp .env.example .env
 ```
 
-Prepare the synthetic demonstration environment:
+### Source/demo mode
 
-```bash
-python scripts/generate_demo_data.py
-python scripts/seed_database.py
-python scripts/ingest_demo_documents.py
+```dotenv
+PUBLIC_DEMO=true
+LLM_PROVIDER=mock
+EMBEDDING_PROVIDER=local
 ```
 
-Run the backend and frontend in separate terminals:
+Generate the demonstration dataset when needed:
 
 ```bash
-uvicorn backend.main:app --reload --port 8000
+.venv/bin/python scripts/generate_demo_data.py
+.venv/bin/python scripts/seed_database.py
+.venv/bin/python scripts/ingest_demo_documents.py
 ```
 
+### Start backend and frontend
+
+Terminal 1:
+
 ```bash
-streamlit run frontend/app.py --server.port 8501
+source .venv/bin/activate
+uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 ```
+
+Terminal 2:
+
+```bash
+source .venv/bin/activate
+streamlit run frontend/app.py --server.address 127.0.0.1 --server.port 8501
+```
+
+Or use:
+
+```bash
+make run-backend
+make run-frontend
+```
+
+Default URLs:
+
+- Streamlit: <http://127.0.0.1:8501>
+- Swagger: <http://127.0.0.1:8000/docs>
+- Health: <http://127.0.0.1:8000/api/v1/health>
+- Readiness: <http://127.0.0.1:8000/api/v1/ready>
+
+If port 8501 is already used, run Streamlit on 8502 or set `FRONTEND_PORT=8502` for Docker.
+
+### Private writable mode
+
+The application currently has no end-user login page. `AQUAPU_API_TOKEN` is a service token between Streamlit and FastAPI; it is not user identity management.
+
+Generate a token:
+
+```bash
+openssl rand -hex 32
+```
+
+Configure `.env`:
+
+```dotenv
+PUBLIC_DEMO=false
+AQUAPU_API_TOKEN=replace-with-a-long-random-token
+LLM_PROVIDER=deepseek
+EMBEDDING_PROVIDER=local
+DEEPSEEK_API_KEY=your-secret-key
+AQUAPU_ALLOW_REAL_API=true
+```
+
+Without user authentication, do not expose a writable instance to the whole Internet. At minimum, restrict source IPs in the cloud security group. Public demonstrations should normally use `PUBLIC_DEMO=true`.
+
+## 11. Docker Compose
+
+The Compose stack runs two non-root containers:
+
+- `aquapu-backend`: FastAPI on container port 8000;
+- `aquapu-frontend`: Streamlit on container port 8501.
+
+`./data` is bind-mounted to `/app/data`, and `./model_cache/chroma` persists the embedding-model cache.
+
+```bash
+cp .env.example .env
+docker compose config
+docker compose up -d --build
+docker compose ps
+```
+
+Verify:
+
+```bash
+curl --fail http://127.0.0.1:8000/api/v1/ready
+curl --fail http://127.0.0.1:8501/_stcore/health
+```
+
+Stop services while preserving data:
+
+```bash
+docker compose down
+```
+
+Do not use `docker compose down -v` to remove persistent volumes, and do not overwrite SQLite/Chroma while the application is writing.
+
+Optional port overrides:
+
+```dotenv
+BACKEND_PORT=8000
+FRONTEND_PORT=8501
+```
+
+## 12. Alibaba Cloud ECS deployment
+
+This procedure targets Ubuntu, no domain name, and direct access through `http://SERVER_IP:8501`.
+
+### 12.1 Install Docker
+
+```bash
+sudo apt update
+sudo apt install -y docker.io docker-compose-v2
+sudo systemctl enable --now docker
+docker --version
+docker compose version
+```
+
+If `docker-compose-v2` is unavailable in the distribution repository, install the Compose plugin from Docker's official repository. Do not mix Compose v2 with the obsolete Python `docker-compose` package.
+
+### 12.2 Deploy only `main` on the server
+
+```bash
+cd /opt/aquapu_copilot
+git switch main
+git pull --ff-only origin main
+```
+
+Do not edit or commit application code directly on the server's `main` branch. Development and release validation belong on local dev/release branches.
+
+### 12.3 Synchronize private data from macOS
+
+Git excludes the database, source documents, review workbooks, Chroma, and provider artifacts. A code pull therefore needs a separate data snapshot.
+
+Stop server writers first:
+
+```bash
+ssh -p 22122 root@SERVER_IP \
+  'cd /opt/aquapu_copilot && docker compose stop'
+```
+
+Dry run from the Mac:
+
+```bash
+rsync -avn --itemize-changes \
+  -e "ssh -p 22122" \
+  --exclude='.DS_Store' \
+  --no-owner --no-group \
+  /Users/USER/code/LLM-Material/data/ \
+  root@SERVER_IP:/opt/aquapu_copilot/data/
+```
+
+Apply after inspection:
+
+```bash
+rsync -av --progress \
+  -e "ssh -p 22122" \
+  --exclude='.DS_Store' \
+  --no-owner --no-group \
+  /Users/USER/code/LLM-Material/data/ \
+  root@SERVER_IP:/opt/aquapu_copilot/data/
+```
+
+Important details:
+
+- do not put a space before the colon in `root@SERVER_IP:`;
+- the system macOS rsync is old and does not support `--info=progress2`; use `--progress`;
+- do not use `--delete` for the first synchronization;
+- synchronize SQLite, Chroma, and the artifact tree as one consistent snapshot; and
+- repair ownership before start if the remote files appear as `501:staff`.
+
+```bash
+ssh -p 22122 root@SERVER_IP \
+  'mkdir -p /opt/aquapu_copilot/model_cache/chroma && chown -R 1000:1000 /opt/aquapu_copilot/data /opt/aquapu_copilot/model_cache'
+```
+
+### 12.4 Server `.env`
+
+Create `/opt/aquapu_copilot/.env`; never commit it:
+
+```dotenv
+APP_ENV=production
+PUBLIC_DEMO=false
+AQUAPU_API_TOKEN=replace-with-a-long-random-token
+LLM_PROVIDER=deepseek
+EMBEDDING_PROVIDER=local
+DEEPSEEK_API_KEY=your-secret-key
+AQUAPU_ALLOW_REAL_API=true
+DEEPSEEK_ALLOW_MODEL_FALLBACK=false
+BACKEND_PORT=8000
+FRONTEND_PORT=8501
+```
+
+For a public read-only demonstration, set `PUBLIC_DEMO=true` and disable unnecessary write paths.
+
+### 12.5 Docker Hub timeout
+
+Alibaba Cloud may time out while resolving `registry-1.docker.io`. Obtain a personal accelerator URL from Alibaba Cloud Container Registry and configure `/etc/docker/daemon.json`:
+
+```json
+{
+  "registry-mirrors": ["https://YOUR-ACCELERATOR.mirror.aliyuncs.com"]
+}
+```
+
+Then run:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart docker
+docker pull python:3.11-slim
+```
+
+The message `Docker Compose is configured to build using Bake, but buildx isn't installed` is a build-capability warning. Install buildx or temporarily use:
+
+```bash
+COMPOSE_BAKE=false docker compose up -d --build
+```
+
+### 12.6 Start and verify
+
+```bash
+cd /opt/aquapu_copilot
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=200 aquapu-backend
+docker compose logs --tail=200 aquapu-frontend
+curl --fail http://127.0.0.1:8000/api/v1/ready
+curl --fail http://127.0.0.1:8501/_stcore/health
+```
+
+Alibaba Cloud security-group guidance:
+
+- allow TCP 8501 only from intended client IP ranges;
+- keep 8000 local/private rather than exposing it directly;
+- allow SSH 22122 only from management IPs; and
+- without user authentication, do not expose a writable 8501 service to `0.0.0.0/0`.
 
 Open:
 
-- Streamlit: <http://localhost:8501>
-- FastAPI docs: <http://localhost:8000/docs>
-- Health check: <http://localhost:8000/api/v1/health>
-- Persistence readiness: <http://localhost:8000/api/v1/ready>
-- Literature jobs: <http://localhost:8000/api/v1/literature/jobs>
-- Structured literature catalog: <http://localhost:8000/api/v1/literature/catalog>
-- Human-reviewed releases: <http://localhost:8000/api/v1/literature/releases>
-- Hybrid formal-entity search: <http://localhost:8000/api/v1/literature/search?query=peel>
-
-Run the source-only quality checks:
-
-```bash
-pytest -m "not deepseek_smoke"
-ruff check .
-mypy backend scripts
+```text
+http://SERVER_IP:8501
 ```
 
-Tests marked `pilot_assets` are skipped when local, non-public pilot artifacts
-are unavailable.
+## 13. dev → release → main workflow
 
-## Docker Deployment
+| Branch | Purpose | Server branch? |
+| --- | --- | --- |
+| `aquapu_copilot_dev` | Daily development, fixes, and features | No |
+| `aquapu_copilot_release` | Integration, UI, and end-to-end release validation | No |
+| `main` | GitHub default, final publication, Alibaba Cloud pull | Yes |
 
-Docker Compose provides a local private deployment; it is not evidence of a
-public or enterprise production deployment. The backend readiness check verifies
-both SQLite and the formal Chroma collection. Local MiniLM embeddings are the
-default so the query embedding contract matches the persisted formal index.
+Recommended flow:
 
-```bash
-docker compose config
-docker compose up --build
+```text
+aquapu_copilot_dev
+  → pull request / merge
+aquapu_copilot_release
+  → full validation
+  → pull request / merge
+main
+  → Alibaba Cloud git pull --ff-only
 ```
 
-Docker defaults to `PUBLIC_DEMO=true` (read-only). For a private writable
-deployment, set `PUBLIC_DEMO=false` and configure the same strong
-`AQUAPU_API_TOKEN` for backend and frontend. Production writes fail closed when
-the token is absent.
-
-Default ports:
-
-- backend: `8000`
-- frontend: `8501`
-
-The Compose stack uses the mock LLM provider and a local `./data` volume. A
-production design would replace local SQLite, ChromaDB, and artifact directories
-with managed PostgreSQL, a vector service, object storage, authentication, and
-operational monitoring.
-
-## CLI Commands
-
-Inspect the CLI:
+Development:
 
 ```bash
-python -m backend.cli --help
+git switch aquapu_copilot_dev
+git pull --ff-only origin aquapu_copilot_dev
+# edit, validate, commit
+git push origin aquapu_copilot_dev
 ```
 
-Safe route-policy dry run:
+Release validation:
 
 ```bash
-python -m backend.cli llm route validate
+git switch aquapu_copilot_release
+git pull --ff-only origin aquapu_copilot_release
+# merge the dev PR and run the full validation suite
 ```
 
-Process one non-Pilot corpus document (defaults to a no-provider dry run):
+Production update after `main` is approved:
 
 ```bash
-python -m backend.cli literature process-one --help
-python -m backend.cli literature process-one \
-  --document-id LIT-1424950D5CED \
-  --mode dry-run
+cd /opt/aquapu_copilot
+git switch main
+git pull --ff-only origin main
+docker compose up -d --build
 ```
 
-Use `--mode mock --resume` to validate local parsing, checkpoints, routing,
-validation, audit packaging, review export, and reporting without a billable
-provider call. Mock artifacts are isolated and are never analysis-, modeling-,
-or release-eligible. Real mode processes only one document and is refused
-unless `--allow-real-api`, `AQUAPU_ALLOW_REAL_API=true`, a DeepSeek API key, and
-all three call/input/output hard limits are present. Non-Gold documents report
-`gold_status=not_available`; the command never invents a Gold pass.
+Protect `aquapu_copilot_release` and `main`, require checks, and disable force pushes. Application code moves through Git; private data moves through a separate snapshot/rsync channel.
 
-Inspect the Literature V2 corpus safely:
+## 14. CLI, API, and validation
+
+### CLI
 
 ```bash
-python -m backend.cli literature corpus validate-manifest \
-  --manifest data/real_data/literature/01_manifest/corpus_manifest.csv
-python -m backend.cli literature corpus inventory \
-  --manifest data/real_data/literature/01_manifest/corpus_manifest.csv \
-  --dry-run
-python -m backend.cli literature corpus parse-one \
-  --manifest data/real_data/literature/01_manifest/corpus_manifest.csv \
-  --document-id PAT-XXXXXXXXXXXX \
-  --mode dry-run
+.venv/bin/python -m backend.cli --help
+.venv/bin/python -m backend.cli literature --help
+.venv/bin/python -m backend.cli artifacts --help
+.venv/bin/python -m backend.cli llm --help
 ```
 
-`parse-one` accepts only `dry-run` and `mock-local` in this phase; `real` is
-refused. There is intentionally no full-corpus parse command.
-
-Run Literature V2 Stage 2 for one non-Gold document:
+Read-only validation:
 
 ```bash
-python -m backend.cli literature corpus profile-one \
-  --document-id LIT-XXXXXXXXXXXX --mode dry-run
-python -m backend.cli literature corpus classify-one \
-  --document-id LIT-XXXXXXXXXXXX --mode mock-local
-python -m backend.cli literature corpus stage2-report \
-  --document-id LIT-XXXXXXXXXXXX --mode mock-local
+.venv/bin/python -m backend.cli llm route validate
+.venv/bin/python -m backend.cli artifacts validate
 ```
 
-Stage 2 uses DeepSeek for semantic profiling, section mapping, table semantics,
-and chunk classification while Python retains deterministic parsing,
-provenance, dynamic model-context checks, validation, cache, checkpoint, and
-write safety. Real mode is explicitly gated
-and limited to one document; see
-[Literature V2 Stage 2](docs/LITERATURE_V2_STAGE2.md).
-
-Artifact operations:
+Artifact inspection:
 
 ```bash
-python -m backend.cli artifacts list
-python -m backend.cli artifacts resolve extraction_review
-python -m backend.cli artifacts validate
+.venv/bin/python -m backend.cli artifacts list
+.venv/bin/python -m backend.cli artifacts resolve extraction_review
 ```
 
-The following pilot commands require legally supplied local source documents
-and locally generated pilot artifacts, which are intentionally not distributed:
+Inspect the current one-document contract before executing it:
 
 ```bash
-python -m backend.cli literature report
-python -m backend.cli literature review export
-python -m backend.cli literature review validate
-python -m backend.cli literature review sync
-python -m backend.cli literature review apply --validate-only
+.venv/bin/python -m backend.cli literature process-one --help
 ```
 
-## API Endpoints
+Real provider execution requires the environment gate, explicit real mode, and hard calls/input/output budgets. Supplying an API key alone does not bypass those controls.
 
-Core endpoints:
+### Common API endpoints
+
+The runtime OpenAPI document at <http://127.0.0.1:8000/docs> is authoritative. Common endpoints include:
 
 - `GET /api/v1/health`
+- `GET /api/v1/ready`
 - `GET /api/v1/experiments`
 - `POST /api/v1/experiments/import/preview`
 - `POST /api/v1/experiments/import`
 - `POST /api/v1/documents/preview`
 - `POST /api/v1/documents/ingest`
 - `POST /api/v1/assistant/query`
-- `GET /api/v1/analytics/properties/{target}`
+- `POST /api/v1/literature/jobs`
+- `GET /api/v1/literature/catalog`
+- `GET /api/v1/literature/releases`
+- `GET /api/v1/literature/search?query=peel`
 - `POST /api/v1/models/train`
 - `POST /api/v1/recommendations/generate`
 - `POST /api/v1/reports/generate`
 
-Read-only pilot operations:
+### Quality checks
 
-- `GET /api/v1/literature/pilot/status`
-- `GET /api/v1/literature/documents/{document_id}/review-summary`
-- `GET /api/v1/literature/review/queue`
-- `GET /api/v1/llm/routing/policy`
-- `GET /api/v1/artifacts/current`
-
-Pilot endpoints require local pilot artifacts and do not trigger provider calls,
-database writes, or PDF re-extraction.
-
-## Evaluation Results
-
-The local RC validation snapshot recorded:
-
-- Gold assertions: `179/179`;
-- tests: `223 passed`;
-- optional real-provider smoke test: `1 skipped`;
-- routing policy: `ds-routing-v1.2`;
-- pilot machine ready: `true`;
-- pilot human approved: `false`; and
-- release candidate status: `ready_for_human_review`.
-
-The source-only public checkout passes its deterministic suite while skipping
-tests that explicitly require non-public pilot artifacts. Evaluation is
-software and traceability validation, not scientific or industrial validation.
-
-See [Evaluation](docs/EVALUATION.md).
-
-## Project Structure
-
-```text
-backend/
-  api/             FastAPI routers
-  core/            settings, logging, database
-  domain/          Pydantic and SQLModel contracts
-  llm/             providers and scenario routing
-  repositories/    persistence boundaries
-  services/        business and literature workflows
-  prompts/         versioned extraction prompts
-frontend/          Streamlit application
-config/            routing policy
-scripts/           setup, evaluation, and compatibility entry points
-tests/             unit, integration, and API tests
-evaluation/        compact Gold and evaluation inputs
-data/demo/         synthetic demonstration data
-docs/              architecture, policy, evaluation, and workflow docs
+```bash
+.venv/bin/python -m pytest -m "not deepseek_smoke"
+.venv/bin/python -m ruff check .
+.venv/bin/python -m mypy backend scripts
+.venv/bin/python -m backend.cli llm route validate
+.venv/bin/python -m backend.cli artifacts validate
+docker compose config
 ```
 
-## Data and Copyright Notice
+Real DeepSeek smoke tests are disabled by default to prevent accidental billing. Passing software tests demonstrates contract and traceability behavior, not scientific or industrial validity.
 
-The repository does not distribute original research papers, user uploads,
-private corpora, review workbooks, provider responses, databases, vector
-indexes, or trained model artifacts.
+## 15. Data layout and backup
 
-Users must supply documents they are legally entitled to process. Synthetic
-demo records are for software demonstration only. Gold files contain compact
-assertions and minimal test evidence, not full papers. Extraction results remain
-unapproved until human review.
+```text
+data/
+  aquapu.db                         SQLite database
+  chroma/                           384-dimensional persistent vectors
+  uploads/                          general uploads
+  reports/                          generated reports
+  models/                           model artifacts
+  real_data/literature/
+    01_manifest/                    corpus manifest
+    02_parsed/                      Stage 1 parse artifacts
+    03_stage2/                      profile, sections, chunks, context packs
+    04_stage3a/                     extraction candidates and completeness
+    05_stage3b/                     relation resolution and formal candidates
+    07_stage3c/                     normalization and derived assessment
+    08_stage4a/                     review workbooks
+    10_stage4b1/                    AI/human review revisions
+    11_scale_readiness/             pilot, canary, and production reports
+    12_jobs/                         uploaded job state
+    12_uploads/                      uploaded literature sources
+    13_releases/                     release manifests
+```
 
-See [Data Policy](docs/DATA_POLICY.md) and
-[Responsible Use](docs/RESPONSIBLE_USE.md).
+Git intentionally excludes:
 
-## Current Limitations
+- original papers, patents, and theses;
+- `data/real_data`;
+- SQLite, Chroma, models, reports, uploads, and workbooks;
+- raw provider responses; and
+- `.env` and API keys.
 
-- No enterprise authentication, authorization, or multi-tenant isolation.
-- No ELN/LIMS or instrument integration.
-- No OCR guarantee for scanned or handwritten documents.
-- No large-scale corpus approval.
-- No production deployment or operational SLOs.
-- No large-scale model training.
-- Small-sample baseline models are exploratory.
-- Uncertainty and OOD signals are not calibrated safety guarantees.
-- Human approval is incomplete; data remains
-  `excluded_pending_human_review`.
+A consistent private backup should include:
 
-## Roadmap
+1. `data/aquapu.db`;
+2. `data/chroma/`;
+3. `data/real_data/literature/`;
+4. the corresponding Git commit SHA; and
+5. a protected `.env` backup outside normal code/log storage.
 
-- Add authenticated PostgreSQL and object-storage deployment.
-- Integrate a managed vector database and observability.
-- Add licensed corpus onboarding and OCR quality gates.
-- Complete human approval for the pilot and publish only aggregate evidence.
-- Add experiment/version lineage for ELN integration.
-- Expand leakage-safe modeling after data reaches a separately reviewed
-  `modeling_ready` state.
-- Add genuine product screenshots after a public demo is available.
+Stop writers before backup or synchronization. Copying only SQLite without Chroma/release manifests—or only Chroma without SQL lineage—does not produce a complete restore point.
+
+## 16. Troubleshooting
+
+### A Knowledge Document is indexed, but no structured facts exist
+
+Knowledge ingestion creates RAG chunks only. Run the document through Literature Extraction Stage 2–4B and explicitly release the validated subset.
+
+### Samples and TestMethods exist, but Measurements remain zero
+
+A Measurement also needs sample linkage, method linkage, field code, value/unit, EvidenceAnchor, and table/cell provenance. Any unresolved dependency keeps it quarantined.
+
+### Experiment Explorer contains many blank fields
+
+The formal view does not guess document-level context onto a Sample. A blank or missing-state badge means the corresponding formal entity was not evidence-closed.
+
+### Why not label everything simply “real” or “synthetic”?
+
+Real data still contains two authority levels: released structured facts and unreleased source-text chunks. The UI may simplify the choice, but provenance must preserve formal, full-text, and legacy origins.
+
+### RAG answers a question, but the formal table has no corresponding fact
+
+RAG may retrieve a statement from a real source chunk. It becomes a formal entity only after structured extraction, relation validation, review, and release.
+
+### `Expected embedding dimension 384, got 1024`
+
+Set:
+
+```dotenv
+EMBEDDING_PROVIDER=local
+```
+
+Then rebuild the affected collection from verified sources. Never mix 1024-dimensional mock vectors with the 384-dimensional local index.
+
+### Docker cannot pull `python:3.11-slim`
+
+Configure an Alibaba Cloud registry accelerator, restart Docker, and verify with `docker pull python:3.11-slim`. This is a registry/network issue rather than an application error.
+
+### A container cannot write `data/`
+
+The images run as a non-root `appuser`. Repair ownership after data synchronization:
+
+```bash
+sudo mkdir -p model_cache/chroma
+sudo chown -R 1000:1000 data model_cache
+```
+
+### Streamlit reports that the backend is unavailable
+
+```bash
+docker compose ps
+docker compose logs --tail=200 aquapu-backend
+curl --fail http://127.0.0.1:8000/api/v1/ready
+```
+
+Inside Compose, the frontend uses `http://aquapu-backend:8000`, not its own `localhost:8000`.
+
+### rsync tries port 22 instead of 22122
+
+```bash
+rsync -av --progress -e "ssh -p 22122" LOCAL_DATA/ \
+  root@SERVER_IP:/opt/aquapu_copilot/data/
+```
+
+### Confirm that a test did not call DeepSeek
+
+Inspect job usage reports, the routing log, and the raw-response tree. Normal tests use `LLM_PROVIDER=mock` with `DEEPSEEK_ENABLE_REAL_API_TESTS=false`.
+
+## 17. Current limitations and release claims
+
+- There is no end-user login, role-based access control, or multi-tenant isolation.
+- SQLite and local Chroma are suitable for controlled single-host deployment, not a high-availability cluster.
+- Scanned and handwritten documents remain outside the current no-OCR capability.
+- Not every document produces formal quantitative Measurements.
+- Entity counts do not imply that every fact in every document has been extracted.
+- DerivedFeatures are computed only when inputs, formula, Sample, and evidence trace are complete.
+- Baseline modeling, uncertainty, and OOD signals are exploratory rather than safety guarantees.
+- Next Experiment Designer returns evidence-backed starting points or hypotheses, not complete executable formulations.
+- R&D Assistant answers must be checked against cited sources.
+- An Internet-facing writable deployment without user authentication creates abuse, billing, and data-leakage risk.
+- Database publication and release attestation remain explicit operations.
+
+Appropriate current claims:
+
+- **Supported:** formal literature search, entity browsing, evidence inspection, controlled RAG, and human-assisted analysis.
+- **Conditionally supported:** private literature upload, DeepSeek extraction, and review.
+- **Not supported as a claim:** unattended quantitative extraction for the entire corpus, autonomous formulation decisions, industrial validation, or regulatory compliance.
+
+## 18. Documentation map
+
+### Current product and operations
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Configuration map](config/README.md)
+- [Implementation specification](docs/PROJECT_SPEC.md)
+- [Production Literature Workflow](docs/PRODUCTION_LITERATURE_WORKFLOW.md)
+- [Real Literature Pipeline](docs/REAL_LITERATURE_PIPELINE.md)
+- [Human Review Workflow](docs/HUMAN_REVIEW_WORKFLOW.md)
+- [DeepSeek Routing](docs/DEEPSEEK_ROUTING.md)
+- [Data Card](docs/DATA_CARD.md)
+- [Data Policy](docs/DATA_POLICY.md)
+- [Model Card](docs/MODEL_CARD.md)
+- [Responsible Use](docs/RESPONSIBLE_USE.md)
+
+### Stage contracts
+
+- [Literature V2 Stage 2](docs/LITERATURE_V2_STAGE2.md)
+- [Literature V2 Stage 3A](docs/LITERATURE_V2_STAGE3A.md)
+- [Literature V2 Stage 3B](docs/LITERATURE_V2_STAGE3B.md)
+- [Literature V2 Stage 3C](docs/LITERATURE_V2_STAGE3C.md)
+- [Literature V2 Stage 4A](docs/LITERATURE_V2_STAGE4A.md)
+- [Literature V2 Stage 4B-1](docs/LITERATURE_V2_STAGE4B1.md)
+
+### Historical snapshots
+
+- [Local Deployment Acceptance](docs/LOCAL_DEPLOYMENT_ACCEPTANCE_2026-08-15.md)
+- [Pre-release Hardening](docs/PRE_RELEASE_HARDENING_2026-08-15.md)
+- [Archived specifications](docs/archive/README.md)
+
+## Core repository map
+
+```text
+AquaPU-Copilot/
+├── backend/                         # FastAPI and Python application core
+│   ├── api/                         # REST endpoints and dependency wiring
+│   ├── domain/                      # Pydantic/SQLModel data contracts
+│   ├── services/                    # Validation, search, analytics, RAG, reports
+│   │   └── literature/              # Stage 1–4B extraction and review pipeline
+│   ├── repositories/                # SQLite persistence boundary
+│   ├── llm/                         # DeepSeek client, routing, cache, budgets
+│   └── prompts/                     # Versioned extraction/review prompts
+├── frontend/                        # Streamlit web application
+├── config/                          # Routing and extraction configuration
+├── scripts/                         # Operations, ingestion, evaluation, maintenance
+├── tests/                           # Unit, API, and integration tests
+├── evaluation/                      # Gold assertions and RAG evaluation inputs
+├── data/                            # Private runtime data; Git-ignored
+│   ├── aquapu.db                    # Formal and operational SQLite data
+│   ├── chroma/                      # 384-dimensional vector indexes
+│   └── real_data/literature/        # Evidence and append-only Stage 1–release artifacts
+├── docs/                            # Architecture, workflow, data, and model documentation
+├── docker-compose.yml               # One-command backend/frontend deployment
+├── Dockerfile.backend               # FastAPI container
+├── Dockerfile.frontend              # Streamlit container
+├── pyproject.toml                   # Dependencies and Python tool configuration
+└── .env.example                     # Safe runtime configuration template
+```
+
+Detailed implementation files remain discoverable in the source tree and in
+[Architecture](docs/ARCHITECTURE.md); the primary README intentionally shows
+only core technologies and functional boundaries.
+
+## Data and copyright
+
+The repository does not distribute original papers, user uploads, private corpora, review workbooks, provider responses, databases, vector indexes, or model artifacts. Users must have the legal right to process and deploy their source documents.
+
+Synthetic demo records are for software demonstration only. Gold files contain compact assertions and minimal test evidence, not complete papers. Formal releases remain subject to source licenses, privacy, trade-secret rules, and organizational data governance.
 
 ## License
 
-Released under the [MIT License](LICENSE).
-
-Contributions are welcome under [CONTRIBUTING.md](CONTRIBUTING.md). Please report
-security issues according to [SECURITY.md](SECURITY.md).
+Released under the [MIT License](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md) for contributions and [SECURITY.md](SECURITY.md) for security reporting.

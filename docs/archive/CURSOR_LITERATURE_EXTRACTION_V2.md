@@ -1,5 +1,11 @@
 # AquaPU R&D Copilot — Literature Extraction V2
 
+> **Archived implementation brief:** retained for design lineage only. Paths,
+> milestones, and instructions below describe the historical implementation
+> request and are not the current execution contract. Use
+> [`README.md`](../../README.md) and [`docs/PROJECT_SPEC.md`](../PROJECT_SPEC.md)
+> for current guidance.
+
 ## Cursor implementation brief
 
 This document is intended to be placed in the project root and executed by Cursor Agent.

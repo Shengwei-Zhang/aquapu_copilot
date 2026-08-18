@@ -919,7 +919,7 @@ class ArtifactManifestService:
         )
         architecture_sources = (
             self.settings.project_root / "README.md",
-            self.settings.project_root / "PROJECT_SPEC.md",
+            self.settings.project_root / "docs/PROJECT_SPEC.md",
             self.settings.project_root / "docs/ARCHITECTURE.md",
         )
         return (
