@@ -16,6 +16,7 @@ htmlcov/
 build/
 dist/
 *.egg-info/
+tmp/
 
 data/*.db
 data/uploads/*
