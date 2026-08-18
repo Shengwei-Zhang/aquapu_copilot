@@ -19,8 +19,13 @@ from backend.domain.literature_v2 import (
     SectionMapEntry,
     SectionRole,
     SourceFormat,
+    SourceTable,
     Stage2ChunkingConfig,
+    Stage2DocumentProfile,
     StructureAwareChunk,
+    TableCandidateType,
+    TableSemanticClassification,
+    TableSemanticClassificationBatch,
 )
 from backend.domain.single_document_pipeline import RealAPIBudget
 from backend.llm.base import ProviderCallMetrics
@@ -34,11 +39,142 @@ from backend.services.literature.parsers.base import sha256_file
 from backend.services.literature.stage2_pipeline import (
     Stage2BlockedError,
     Stage2PipelineService,
+    _complete_missing_table_semantics,
+    _quarantine_invalid_chunk_classification_evidence,
+    _quarantine_invalid_table_semantics,
+    _unresolved_oversized_chunk_classification,
     validate_chunk_classification_batch,
     validate_stage2_artifact_set,
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_oversized_single_chunk_is_preserved_as_explicit_unresolved() -> None:
+    chunk = StructureAwareChunk(
+        chunk_id="CHK-OVERSIZED",
+        document_id="DOC",
+        source_hash="a" * 64,
+        text="完整不可拆分上下文",
+        token_estimate=50_000,
+        section_roles=[SectionRole.AMBIGUOUS],
+        source_table_ids=["TBL-1"],
+        evidence_ids=["EVD-1"],
+    )
+
+    result = _unresolved_oversized_chunk_classification(chunk)
+
+    assert result.chunk_id == chunk.chunk_id
+    assert result.relevant is True
+    assert result.categories == [ChunkCategory.AMBIGUOUS]
+    assert result.confidence == 0.0
+    assert result.requires_table_context is True
+    assert result.evidence_ids == chunk.evidence_ids
+
+
+def test_out_of_pack_chunk_evidence_is_isolated_without_borrowing() -> None:
+    chunks = [
+        StructureAwareChunk(
+            chunk_id="CHK-1",
+            document_id="DOC",
+            source_hash="a" * 64,
+            text="chunk one",
+            token_estimate=2,
+            section_roles=[SectionRole.AMBIGUOUS],
+            evidence_ids=["EVD-1"],
+        ),
+        StructureAwareChunk(
+            chunk_id="CHK-2",
+            document_id="DOC",
+            source_hash="a" * 64,
+            text="chunk two",
+            token_estimate=2,
+            section_roles=[SectionRole.AMBIGUOUS],
+            evidence_ids=["EVD-2"],
+        ),
+    ]
+    response = ChunkClassificationBatch(
+        results=[
+            ChunkClassification(
+                chunk_id="CHK-1",
+                relevant=True,
+                categories=[ChunkCategory.MEASUREMENT],
+                confidence=0.9,
+                reason="valid",
+                evidence_ids=["EVD-1"],
+            ),
+            ChunkClassification(
+                chunk_id="CHK-2",
+                relevant=True,
+                categories=[ChunkCategory.MEASUREMENT],
+                confidence=0.9,
+                reason="invalid borrowed evidence",
+                evidence_ids=["EVD-1"],
+            ),
+        ]
+    )
+
+    normalized = _quarantine_invalid_chunk_classification_evidence(chunks, response)
+
+    assert normalized.results[0] == response.results[0]
+    assert normalized.results[1].categories == [ChunkCategory.AMBIGUOUS]
+    assert normalized.results[1].confidence == 0.0
+    assert normalized.results[1].evidence_ids == ["EVD-2"]
+    assert "outside this chunk's frozen evidence pack" in normalized.results[1].reason
+    assert validate_chunk_classification_batch(chunks, normalized) == []
+
+
+def _profile_payload() -> dict[str, object]:
+    resolved = lambda value: {  # noqa: E731
+        "value": value,
+        "unresolved": False,
+        "evidence_ids": ["EVD-1"],
+    }
+    return {
+        "document_id": "DOC",
+        "source_hash": "a" * 64,
+        "document_type": resolved("journal_article"),
+        "primary_language": resolved("en"),
+        "title": resolved("Title"),
+        "authors_or_inventors": resolved(["Author"]),
+        "year": resolved(2026),
+        "doi_or_patent_number": {
+            "value": None,
+            "unresolved": True,
+            "evidence_ids": [],
+        },
+        "journal_institution_or_assignee": resolved("Journal"),
+        "document_relationship": resolved("main_article"),
+        "likely_experimental_regions": resolved(["Experimental"]),
+        "ambiguous_section_titles": {
+            "value": None,
+            "unresolved": True,
+            "evidence_ids": [],
+        },
+    }
+
+
+def test_profile_null_without_evidence_is_explicit_unresolved() -> None:
+    payload = _profile_payload()
+    payload["ambiguous_section_titles"] = {
+        "value": None,
+        "unresolved": False,
+        "evidence_ids": [],
+    }
+    profile = Stage2DocumentProfile.model_validate(payload)
+    assert profile.ambiguous_section_titles.value is None
+    assert profile.ambiguous_section_titles.unresolved is True
+
+
+def test_profile_scalar_list_fields_are_wrapped_without_rewriting_text() -> None:
+    payload = _profile_payload()
+    payload["likely_experimental_regions"] = {
+        "value": "实验部分",
+        "unresolved": False,
+        "evidence_ids": ["EVD-1"],
+    }
+    profile = Stage2DocumentProfile.model_validate(payload)
+    assert profile.likely_experimental_regions.value == ["实验部分"]
 
 
 def _workspace(
@@ -740,6 +876,60 @@ def test_failed_provider_attempt_consumes_real_api_budget() -> None:
         )
 
     assert budgeted.snapshot()["billable_calls"] == 1
+
+
+def test_missing_table_semantic_target_becomes_explicit_unresolved() -> None:
+    tables = [
+        SourceTable(
+            table_id="TBL-1",
+            document_id="DOC",
+            extraction_method="native",
+            source_checksum="a" * 64,
+        ),
+        SourceTable(
+            table_id="TBL-2",
+            document_id="DOC",
+            extraction_method="native",
+            source_checksum="b" * 64,
+        ),
+    ]
+    completed = _complete_missing_table_semantics(
+        tables,
+        TableSemanticClassificationBatch(results=[]),
+    )
+    assert [item.table_id for item in completed.results] == ["TBL-1", "TBL-2"]
+    assert all(
+        item.candidate_type == TableCandidateType.UNCERTAIN
+        and item.review_required
+        and item.confidence == 0.0
+        for item in completed.results
+    )
+
+
+def test_out_of_pack_table_evidence_becomes_explicit_unresolved() -> None:
+    table = SourceTable(
+        table_id="TBL-1",
+        document_id="DOC",
+        extraction_method="native",
+        source_checksum="a" * 64,
+    )
+    response = TableSemanticClassificationBatch(
+        results=[
+            TableSemanticClassification(
+                table_id="TBL-1",
+                candidate_type=TableCandidateType.LAYOUT_NOISE,
+                purposes=["unrelated"],
+                confidence=0.9,
+                reason="Provider suggestion.",
+                evidence_ids=["EVD-OUT-OF-PACK"],
+            )
+        ]
+    )
+    normalized = _quarantine_invalid_table_semantics([table], response)
+    result = normalized.results[0]
+    assert result.candidate_type == TableCandidateType.UNCERTAIN
+    assert result.review_required is True
+    assert result.confidence == 0.0
 
 
 @pytest.mark.parametrize(

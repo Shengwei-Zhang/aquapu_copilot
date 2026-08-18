@@ -25,7 +25,9 @@ _TIME_H = {"h", "hr", "hrs", "hour", "hours"}
 _MASS_G = {"g", "gram", "grams"}
 _MASS_KG = {"kg", "kilogram", "kilograms"}
 _MASS_MG = {"mg", "milligram", "milligrams"}
-_PERCENT = {"%", "percent", "pct", "mol%", "mol %", "wt%", "wt %"}
+_PERCENT = {"%", "percent", "pct"}
+_MASS_PERCENT = {"wt%", "wt %", "mass%", "mass %", "weight%", "weight %"}
+_MOLAR_PERCENT = {"mol%", "mol %", "mole%", "mole %"}
 _FRACTION = {"fraction", "1", "ratio_fraction"}
 _MOLAR_IDENTITY = {
     "mol",
@@ -118,7 +120,9 @@ def convert_unit(
         if src in _MASS_MG:
             return UnitConversionResult(True, value / Decimal(1000), "g", "mass-g-v1")
 
-    # Percent ↔ fraction
+    # Generic percent ↔ fraction.  Mass and molar percentages are deliberately
+    # separate value-basis families and must never be collapsed into a generic
+    # fraction (or into one another) by a unit-only conversion.
     if (tgt in _FRACTION or tgt == "fraction") and src in _PERCENT:
         return UnitConversionResult(
             True, value / Decimal(100), "fraction", "percent-fraction-v1"
@@ -126,6 +130,14 @@ def convert_unit(
     if tgt in _PERCENT and (src in _FRACTION or src in {"", "fraction"}):
         return UnitConversionResult(
             True, value * Decimal(100), "%", "percent-fraction-v1"
+        )
+    if src in _MASS_PERCENT and tgt in _MASS_PERCENT:
+        return UnitConversionResult(
+            True, value, raw_unit, "mass-percent-identity-v1", identity=True
+        )
+    if src in _MOLAR_PERCENT and tgt in _MOLAR_PERCENT:
+        return UnitConversionResult(
+            True, value, raw_unit, "molar-percent-identity-v1", identity=True
         )
 
     # Molar identity family

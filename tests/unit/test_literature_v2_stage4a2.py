@@ -109,7 +109,7 @@ def _candidate(
         validation_status=CandidateValidationStatus.DROPPED,
         disposition=CandidateDisposition.HALLUCINATED_OR_EVIDENCE_INVALID,
         prompt_version="test",
-        routing_policy_version="ds-routing-v1.3",
+        routing_policy_version="ds-routing-v1.4",
         local_ref=local_ref,
         canonical_field_code="mechanical.tensile_strength",
         artifact_version=LITERATURE_V2_STAGE3A_ARTIFACT_VERSION,

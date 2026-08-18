@@ -10,7 +10,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from backend.domain.modeling import ModelCard, TrainModelRequest
+from backend.domain.modeling import ModelCard, PropertyTarget, TrainModelRequest
 from backend.domain.recommendations import (
     HistoricalNeighbor,
     PredictedProperty,
@@ -18,12 +18,15 @@ from backend.domain.recommendations import (
     RecommendationRequest,
     RecommendationResponse,
 )
+from backend.domain.schemas import ExperimentDetail
 from backend.repositories.experiment_repository import ExperimentRepository
 from backend.repositories.model_repository import ModelRepository
 from backend.services.modeling_service import train_property_model
 from backend.services.property_features import (
     PRE_EXPERIMENT_NUMERIC_FEATURES,
+    data_version,
     experiment_to_flat_record,
+    extract_model_records,
 )
 
 DISCLAIMER = (
@@ -53,7 +56,11 @@ HARD_BOUNDS: dict[str, tuple[float, float]] = {
     "crosslinker_wt_pct": (0, 10),
 }
 
-TARGETS = ("dry_peel_n_15mm", "wet_peel_n_15mm", "viscosity_mpas")
+TARGETS: tuple[PropertyTarget, ...] = (
+    "dry_peel_n_15mm",
+    "wet_peel_n_15mm",
+    "viscosity_mpas",
+)
 
 
 @dataclass(frozen=True)
@@ -148,15 +155,20 @@ def _resolved_ranges(
 
 
 def _ensure_models(
-    experiment_repository: ExperimentRepository,
+    details: list[ExperimentDetail],
     model_repository: ModelRepository,
     artifact_dir: Path,
 ) -> dict[str, LoadedModel]:
-    details = experiment_repository.all_details()
     loaded: dict[str, LoadedModel] = {}
     for target in TARGETS:
+        model_records, _, _ = extract_model_records(details, target, "pre_experiment")
+        expected_data_version = data_version(model_records, target)
         card = model_repository.latest_for_target(target)
-        if card is None or not Path(card.artifact_path).exists():
+        if (
+            card is None
+            or not Path(card.artifact_path).exists()
+            or card.data_version != expected_data_version
+        ):
             card, pipeline = train_property_model(
                 details,
                 TrainModelRequest(target=target, model_scope="pre_experiment"),
@@ -406,7 +418,9 @@ def generate_recommendations(
 ) -> RecommendationResponse:
     """Generate three bounded, diverse, evidence-linked experiment hypotheses."""
 
-    details = experiment_repository.all_details()
+    details = experiment_repository.all_details(source_type="synthetic")
+    if not details:
+        raise ValueError("No synthetic demonstration experiments are available.")
     historical = [experiment_to_flat_record(detail) for detail in details]
     ranges = _resolved_ranges(historical, request)
     records = _generate_records(historical, request, ranges)
@@ -414,7 +428,7 @@ def generate_recommendations(
         msg = "The approved constraints produced fewer than three valid candidates."
         raise ValueError(msg)
 
-    models = _ensure_models(experiment_repository, model_repository, artifact_dir)
+    models = _ensure_models(details, model_repository, artifact_dir)
     predictions_by_target = _predict_candidates(records, models)
     scales = _scales(historical)
     ranked: list[RankedCandidate] = []
@@ -425,7 +439,9 @@ def generate_recommendations(
         )[:3]
         nearest_distance = nearest[0][0]
         ood_score = min(max(nearest_distance / (1 + nearest_distance), 0.0), 1.0)
-        predictions = {target: predictions_by_target[target][index] for target in TARGETS}
+        predictions: dict[str, tuple[float, float]] = {
+            target: predictions_by_target[target][index] for target in TARGETS
+        }
         solid = _estimated_solid_content(record)
         ranked.append(
             RankedCandidate(
@@ -555,6 +571,8 @@ def generate_recommendations(
             )
         )
     return RecommendationResponse(
+        training_data_source="synthetic_demo",
+        historical_experiment_count=len(historical),
         generated_candidates=request.candidate_pool_size,
         valid_candidates=len(records),
         selected_candidates=public_candidates,

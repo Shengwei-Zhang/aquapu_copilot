@@ -495,7 +495,13 @@ def build_summary_rows(summary: Mapping[str, Any]) -> list[dict[str, str]]:
 
 
 def immutable_payload(row: Mapping[str, Any]) -> dict[str, str]:
-    return {key: str(row.get(key, "") or "") for key in IMMUTABLE_COLUMNS}
+    # Match the importer's text normalization. Excel/openpyxl round-trips
+    # trailing newlines, while review validation intentionally ignores
+    # surrounding whitespace via ``_as_text``.
+    return {
+        key: str(row.get(key, "") or "").strip()
+        for key in IMMUTABLE_COLUMNS
+    }
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:

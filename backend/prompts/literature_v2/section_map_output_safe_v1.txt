@@ -1,0 +1,7 @@
+PROMPT_VERSION: section-map-output-safe-packing-v1
+
+Assign exactly one section role to every supplied segment. The Python planner
+owns all target block IDs and shared context. Do not add, remove, split, or
+merge targets. Use only evidence IDs in evidence_whitelist. Shared context may
+explain a boundary but is not a target. Return strict schema JSON only. Do not
+return chain-of-thought or use reasoning text as the final answer.

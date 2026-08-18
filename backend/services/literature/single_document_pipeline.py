@@ -8,7 +8,7 @@ import os
 import subprocess
 import uuid
 from collections import Counter
-from contextlib import AbstractContextManager, redirect_stdout
+from contextlib import redirect_stdout
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -103,6 +103,8 @@ from backend.services.literature.metadata_enrichment import (
     enrich_metadata,
     load_pdf_metadata,
 )
+from backend.services.literature.run_lock import RunAlreadyActiveError as RunAlreadyActiveError
+from backend.services.literature.run_lock import RunLock
 from backend.services.literature.unified_export import (
     export_unified_review,
 )
@@ -141,74 +143,6 @@ class SingleDocumentPipelineError(RuntimeError):
 
 class RealAPIGateError(SingleDocumentPipelineError):
     """Raised when any real-provider authorization is missing."""
-
-
-class RunAlreadyActiveError(SingleDocumentPipelineError):
-    """Raised when a non-stale per-document lock already exists."""
-
-
-class RunLock(AbstractContextManager["RunLock"]):
-    """Atomic per-document lock with stale-process recovery."""
-
-    def __init__(
-        self,
-        path: Path,
-        run_id: str,
-        *,
-        stale_after_seconds: int = 3600,
-    ) -> None:
-        self.path = path
-        self.run_id = run_id
-        self.stale_after_seconds = stale_after_seconds
-        self.acquired = False
-
-    def __enter__(self) -> "RunLock":
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        if self.path.exists() and not self._recoverable():
-            raise RunAlreadyActiveError(f"Document run already active: {self.path}")
-        if self.path.exists():
-            self.path.unlink()
-        payload = {
-            "run_id": self.run_id,
-            "pid": os.getpid(),
-            "created_at": datetime.now(UTC).isoformat(),
-        }
-        try:
-            descriptor = os.open(
-                self.path,
-                os.O_CREAT | os.O_EXCL | os.O_WRONLY,
-                0o600,
-            )
-        except FileExistsError as exc:
-            raise RunAlreadyActiveError(f"Document run already active: {self.path}") from exc
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle)
-        self.acquired = True
-        return self
-
-    def __exit__(self, *args: object) -> None:
-        if self.acquired:
-            self.path.unlink(missing_ok=True)
-            self.acquired = False
-
-    def _recoverable(self) -> bool:
-        age = datetime.now(UTC).timestamp() - self.path.stat().st_mtime
-        if age > self.stale_after_seconds:
-            return True
-        try:
-            payload = json.loads(self.path.read_text(encoding="utf-8"))
-            pid = int(payload["pid"])
-        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
-            return True
-        if pid == os.getpid():
-            return False
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return True
-        except PermissionError:
-            return False
-        return False
 
 
 def select_first_document(

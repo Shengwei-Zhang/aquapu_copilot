@@ -181,7 +181,7 @@ class LLMCallRecord(BaseModel):
     task_type: str
     audit_scope: str | None = None
     document_id: str
-    routing_policy_version: str = "ds-routing-v1.3"
+    routing_policy_version: str = "ds-routing-v1.4"
     route_reason_codes: list[str] = Field(default_factory=list)
     route_override: bool = False
     override_reason: str | None = None

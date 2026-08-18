@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from backend.domain.literature_stage3c import (
     LITERATURE_V2_STAGE3C_ARTIFACT_VERSION,
@@ -120,7 +120,21 @@ REVIEWER_COLUMNS = (
     "reviewer_comment",
 )
 
+# Advisory LLM suggestion columns — never imported as human decisions.
+LLM_SUGGESTION_COLUMNS = (
+    "llm_suggested_decision",
+    "llm_suggested_corrected_value",
+    "llm_suggested_corrected_unit",
+    "llm_suggested_corrected_field_code",
+    "llm_suggested_evidence_ids",
+    "llm_suggestion_reason",
+    "llm_suggestion_confidence",
+    "llm_suggestion_risk_flags",
+    "llm_suggestion_status",
+)
+
 ENTITY_SHEET_COLUMNS = IMMUTABLE_COLUMNS + REVIEWER_COLUMNS
+ENTITY_SHEET_COLUMNS_WITH_LLM = ENTITY_SHEET_COLUMNS + LLM_SUGGESTION_COLUMNS
 
 
 class ReviewDecisionValue(StrEnum):
@@ -202,6 +216,13 @@ class WorkbookManifest(BaseModel):
     patent_inheritance_status: str = "patent_inheritance_real_pilot_pending"
     provider_calls: int = 0
 
+    @field_validator("generated_at", mode="before")
+    @classmethod
+    def coerce_legacy_excel_timestamp(cls, value: Any) -> str:
+        """Accept historical Excel serial timestamps without changing the fingerprint."""
+
+        return str(value)
+
 
 class ReviewDecisionRecord(BaseModel):
     decision_id: str
@@ -216,7 +237,7 @@ class ReviewDecisionRecord(BaseModel):
     corrected_field_code: str | None = None
     replacement_evidence_ids: list[str] = Field(default_factory=list)
     reviewer_comment: str | None = None
-    provenance: Literal["human_reviewer"] = "human_reviewer"
+    provenance: Literal["human_reviewer", "ai_final_reviewer"] = "human_reviewer"
     schema_version: str = LITERATURE_REVIEW_DECISIONS_VERSION
 
 

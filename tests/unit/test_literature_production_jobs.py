@@ -1,0 +1,621 @@
+"""Production literature job and structured-catalog tests."""
+
+import hashlib
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from backend.core.config import Settings
+from backend.domain.literature_jobs import (
+    LiteratureBatchCreateRequest,
+    LiteratureJobStartRequest,
+    LiteratureTargetStage,
+)
+from backend.domain.literature_v2 import DocumentLanguage, DocumentType
+from backend.llm.routing.models import RiskLevel, TaskComplexity, TaskContext, ThinkingMode
+from backend.llm.routing.task_types import TaskType
+from backend.services.literature.catalog import LiteratureCatalogService
+from backend.services.literature.production_batches import LiteratureProductionBatchService
+from backend.services.literature.production_jobs import (
+    LiteratureJobError,
+    LiteratureProductionJobService,
+    _classify_native_text_page_exceptions,
+    _ProductionProfileRouter,
+)
+
+
+def _settings(tmp_path: Path) -> Settings:
+    return Settings(
+        _env_file=None,
+        literature_v2_corpus_root=tmp_path / "corpus",
+        literature_v2_parsed_root=tmp_path / "parsed",
+        literature_v2_stage2_root=tmp_path / "stage2",
+        literature_v2_stage3a_root=tmp_path / "stage3a",
+        literature_v2_stage3b_root=tmp_path / "stage3b",
+        literature_v2_stage3c_root=tmp_path / "stage3c",
+        literature_v2_stage4a_root=tmp_path / "stage4a",
+        literature_v2_stage4a2_root=tmp_path / "stage4a2",
+        literature_v2_stage4b_root=tmp_path / "stage4b",
+        literature_release_root=tmp_path / "releases",
+        literature_job_root=tmp_path / "jobs",
+        literature_upload_root=tmp_path / "corpus" / "uploads",
+        literature_v2_reports_root=tmp_path / "reports",
+        literature_v2_dry_run_reports_root=tmp_path / "dry-run",
+        deepseek_routing_cache_dir=tmp_path / "cache",
+        deepseek_routing_usage_path=tmp_path / "routing.csv",
+    )
+
+
+def test_production_job_runs_existing_pipeline_to_review_workbook(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    service = LiteratureProductionJobService(settings)
+    content = (
+        "Waterborne polyurethane synthesis and performance. "
+        "Sample A was prepared by charging polyol and diisocyanate. "
+        "Peel strength was tested according to ASTM. " * 100
+    ).encode()
+
+    created = service.create(
+        content=content,
+        filename="article.txt",
+        title="Production article",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    queued = service.start(
+        created.job_id,
+        LiteratureJobStartRequest(mode="mock-local", target_stage="stage4a"),
+    )
+    completed = service.run(queued.job_id)
+
+    assert created.status == "ready"
+    assert completed.status in {"completed", "completed_with_issues"}
+    assert [stage.status for stage in completed.stage_states] == [
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "not_started",
+    ]
+    assert Path(completed.artifacts["review_workbook"]).is_file()
+    assert completed.usage.get("billable_calls", 0) == 0
+    assert service.store.read(created.job_id).source_sha256 == created.source_sha256
+
+
+def test_production_job_can_run_through_delegated_ai_final_stage(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = _settings(tmp_path).model_copy(
+        update={"aquapu_allow_real_api": True, "deepseek_api_key": "test-key"}
+    )
+    service = LiteratureProductionJobService(settings)
+    created = service.create(
+        content=("Sample A evidence-bound formulation and method. " * 80).encode(),
+        filename="ai-final.txt",
+        title="AI-final production article",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    workbook = tmp_path / "stage4a" / "review.xlsx"
+    workbook.parent.mkdir(parents=True, exist_ok=True)
+    workbook.write_bytes(b"workbook")
+    ai_dir = tmp_path / "stage4b" / "real" / created.document_id / "revision"
+    ai_dir.mkdir(parents=True)
+
+    monkeypatch.setattr(service, "_real_executor", lambda *_: object())
+    for pipeline in (
+        "Stage2PipelineService",
+        "Stage3APipelineService",
+        "Stage3BPipelineService",
+        "Stage3CPipelineService",
+    ):
+        monkeypatch.setattr(
+            f"backend.services.literature.production_jobs.{pipeline}.run",
+            lambda *_args, **_kwargs: None,
+        )
+    for validator in (
+        "validate_stage2_artifact_set",
+        "validate_stage3a_artifact_set",
+        "validate_stage3b_artifact_set",
+        "validate_stage3c_artifact_set",
+        "validate_stage4a_artifact_set",
+        "validate_ai_final_artifact_set",
+    ):
+        monkeypatch.setattr(
+            f"backend.services.literature.production_jobs.{validator}",
+            lambda *_args, **_kwargs: {"valid": True, "status": "valid", "issues": []},
+        )
+    monkeypatch.setattr(
+        "backend.services.literature.production_jobs.Stage4APipelineService.export",
+        lambda *_args, **_kwargs: SimpleNamespace(workbook_path=workbook.as_posix()),
+    )
+    monkeypatch.setattr(
+        "backend.services.literature.production_jobs.Stage4APipelineService.output_dir",
+        lambda *_args, **_kwargs: workbook.parent,
+    )
+
+    def fake_ai_execute(*_args: object, **kwargs: object) -> SimpleNamespace:
+        on_usage = kwargs["on_usage"]
+        assert callable(on_usage)
+        on_usage(
+            {
+                "billable_calls": 3,
+                "input_tokens": 12_000,
+                "output_tokens": 800,
+                "semantic_calls": 3,
+                "transport_retry_attempts": 0,
+            }
+        )
+        return SimpleNamespace(
+            artifact_dir=ai_dir.as_posix(),
+            unresolved_count=2,
+            review_authority="ai_final_delegated",
+        )
+
+    monkeypatch.setattr(
+        "backend.services.literature.production_jobs.LiteratureAIFinalReviewService.execute",
+        fake_ai_execute,
+    )
+    queued = service.start(
+        created.job_id,
+        LiteratureJobStartRequest(
+            mode="deepseek",
+            target_stage="stage4b_ai",
+            confirm_real_api=True,
+            confirm_ai_final_review=True,
+            budget={
+                "max_billable_calls": 10,
+                "max_input_tokens": 100_000,
+                "max_output_tokens": 20_000,
+            },
+        ),
+    )
+    completed = service.run(queued.job_id)
+
+    assert [state.status for state in completed.stage_states] == ["completed"] * 6
+    assert completed.usage["billable_calls"] == 3
+    assert completed.artifacts["ai_final_review_authority"] == "ai_final_delegated"
+    assert completed.status == "completed_with_issues"
+
+
+def test_production_job_resolves_validator_clean_active_revision(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = _settings(tmp_path)
+    service = LiteratureProductionJobService(settings)
+    document_id = "LIT-ACTIVE000001"
+    root = settings.literature_v2_stage3c_root / "real" / document_id
+    active = root / "revisions" / "r1" / "active_artifacts"
+    active.mkdir(parents=True)
+    (root / "stage3c_active_revision.json").write_text(
+        json.dumps(
+            {
+                "active_revision": "r1",
+                "relative_path": "revisions/r1/active_artifacts",
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "backend.services.literature.production_jobs.validate_stage3c_artifact_set",
+        lambda path: {
+            "valid": Path(path) == active,
+            "status": "valid",
+            "issues": [],
+        },
+    )
+
+    resolved = service._validated_existing_artifact_dir(
+        document_id=document_id,
+        stage=LiteratureTargetStage.STAGE3C,
+        real=True,
+    )
+
+    assert resolved == active.resolve()
+
+
+def test_production_job_rejects_active_revision_pointer_escape(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    service = LiteratureProductionJobService(settings)
+    document_id = "LIT-ACTIVE000002"
+    root = settings.literature_v2_stage3c_root / "real" / document_id
+    root.mkdir(parents=True)
+    (root / "stage3c_active_revision.json").write_text(
+        json.dumps({"relative_path": "../../outside"}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(LiteratureJobError, match="escapes document root"):
+        service._validated_existing_artifact_dir(
+            document_id=document_id,
+            stage=LiteratureTargetStage.STAGE3C,
+            real=True,
+        )
+
+
+def test_production_job_requires_source_rights(tmp_path: Path) -> None:
+    with pytest.raises(LiteratureJobError, match="rights"):
+        LiteratureProductionJobService(_settings(tmp_path)).create(
+            content=b"valid native text",
+            filename="article.txt",
+            title="Article",
+            document_type=DocumentType.JOURNAL_ARTICLE,
+            language=DocumentLanguage.EN,
+            rights_confirmed=False,
+        )
+
+
+def test_legacy_thesis_document_id_must_match_source_hash(tmp_path: Path) -> None:
+    service = LiteratureProductionJobService(_settings(tmp_path))
+    content = ("Native thesis content. " * 100).encode()
+    digest = hashlib.sha256(content).hexdigest()
+    created = service.create(
+        content=content,
+        filename="thesis.txt",
+        title="Legacy thesis",
+        document_type=DocumentType.MASTER_THESIS,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+        document_id_override=f"LIT-{digest[:12].upper()}",
+    )
+    assert created.document_id == f"LIT-{digest[:12].upper()}"
+
+    with pytest.raises(LiteratureJobError, match="source SHA"):
+        service.create(
+            content=content,
+            filename="thesis.txt",
+            title="Bad legacy thesis",
+            document_type=DocumentType.MASTER_THESIS,
+            language=DocumentLanguage.EN,
+            rights_confirmed=True,
+            document_id_override="LIT-AAAAAAAAAAAA",
+        )
+
+
+def test_sparse_nonsemantic_pages_do_not_block_native_document() -> None:
+    required = SimpleNamespace(required=True)
+    sparse = SimpleNamespace(
+        ocr_decision=required,
+        quality_issues=[SimpleNamespace(issue_type="too_little_text")],
+        cleaned_text="西安工程大学硕士学位论文\n60",
+        native_char_count=15,
+        source_page_id="PAGE-SPARSE",
+        page_index=60,
+    )
+    toc = SimpleNamespace(
+        ocr_decision=required,
+        quality_issues=[SimpleNamespace(issue_type="low_language_content")],
+        cleaned_text="Table of contents " * 20,
+        native_char_count=400,
+        source_page_id="PAGE-TOC",
+        page_index=2,
+    )
+    blocking, exceptions = _classify_native_text_page_exceptions(
+        SimpleNamespace(pages=[sparse, toc]),
+        is_pdf=True,
+    )
+    assert blocking == 0
+    assert [item["disposition"] for item in exceptions] == [
+        "excluded_sparse_or_figure_only_page_no_ocr",
+        "native_text_quality_false_positive",
+    ]
+
+
+def test_deepseek_start_contract_requires_confirmation_and_budget() -> None:
+    with pytest.raises(ValueError, match="confirm_real_api"):
+        LiteratureJobStartRequest(
+            mode="deepseek",
+            target_stage="stage3a",
+            confirm_real_api=False,
+            budget={
+                "max_billable_calls": 10,
+                "max_input_tokens": 100_000,
+                "max_output_tokens": 20_000,
+            },
+        )
+
+
+def test_ai_final_pipeline_requires_deepseek_and_explicit_delegation() -> None:
+    budget = {
+        "max_billable_calls": 10,
+        "max_input_tokens": 100_000,
+        "max_output_tokens": 20_000,
+    }
+    with pytest.raises(ValueError, match="requires DeepSeek"):
+        LiteratureJobStartRequest(
+            mode="mock-local",
+            target_stage="stage4b_ai",
+        )
+    with pytest.raises(ValueError, match="confirm_ai_final_review"):
+        LiteratureJobStartRequest(
+            mode="deepseek",
+            target_stage="stage4b_ai",
+            confirm_real_api=True,
+            budget=budget,
+        )
+    request = LiteratureJobStartRequest(
+        mode="deepseek",
+        target_stage="stage4b_ai",
+        confirm_real_api=True,
+        confirm_ai_final_review=True,
+        budget=budget,
+    )
+    assert request.target_stage.value == "stage4b_ai"
+
+
+def test_production_routing_profile_disables_default_pro_reasoning(
+    tmp_path: Path,
+) -> None:
+    router = _ProductionProfileRouter(
+        _settings(tmp_path),
+        "journal-flash-plus-pro-disabled",
+    )
+    decision = router.route(
+        TaskContext(
+            task_type=TaskType.LITERATURE_SECTION_MAP,
+            document_id="LIT-TEST",
+            input_token_estimate=5000,
+            complexity=TaskComplexity.COMPLEX,
+            risk_level=RiskLevel.MEDIUM,
+            has_ambiguous_fields=True,
+        )
+    )
+    assert decision.model_tier.value == "pro"
+    assert decision.thinking_mode == ThinkingMode.DISABLED
+    assert decision.reasoning_effort is None
+    assert decision.route_override is True
+
+
+def test_batch_contract_rejects_document_budgets_above_aggregate() -> None:
+    with pytest.raises(ValueError, match="exceeds aggregate"):
+        LiteratureBatchCreateRequest(
+            job_ids=["JOB-AAAAAAAAAAAAAAAAAAAA"],
+            mode="deepseek",
+            target_stage="stage3a",
+            confirm_real_api=True,
+            aggregate_budget={
+                "max_billable_calls": 5,
+                "max_input_tokens": 50_000,
+                "max_output_tokens": 10_000,
+            },
+            document_budgets={
+                "JOB-AAAAAAAAAAAAAAAAAAAA": {
+                    "max_billable_calls": 6,
+                    "max_input_tokens": 50_000,
+                    "max_output_tokens": 10_000,
+                }
+            },
+        )
+
+
+def test_batch_runs_native_text_jobs_and_writes_quality_report(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    jobs = LiteratureProductionJobService(settings)
+    created = jobs.create(
+        content=("Sample A waterborne polyurethane procedure. " * 80).encode(),
+        filename="batch.txt",
+        title="Batch article",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    batches = LiteratureProductionBatchService(settings)
+    batch = batches.create(
+        LiteratureBatchCreateRequest(
+            job_ids=[created.job_id],
+            mode="mock-local",
+            target_stage="stage2",
+        )
+    )
+    batches.queue(batch.batch_id)
+    completed = batches.run(batch.batch_id)
+
+    assert completed.status in {"completed", "completed_with_issues"}
+    assert completed.items[0].quality_gate in {"valid", "review_required"}
+    assert completed.aggregate_usage["billable_calls"] == 0
+    assert completed.report_path is not None
+    assert Path(completed.report_path).is_file()
+
+
+def test_batch_continues_after_independent_document_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = _settings(tmp_path)
+    jobs = LiteratureProductionJobService(settings)
+    records = [
+        jobs.create(
+            content=(f"Document {index} sample and method. " * 80).encode(),
+            filename=f"batch-{index}.txt",
+            title=f"Batch {index}",
+            document_type=DocumentType.JOURNAL_ARTICLE,
+            language=DocumentLanguage.EN,
+            rights_confirmed=True,
+        )
+        for index in range(2)
+    ]
+    batches = LiteratureProductionBatchService(settings)
+    batch = batches.create(
+        LiteratureBatchCreateRequest(
+            job_ids=[record.job_id for record in records],
+            mode="mock-local",
+            target_stage="stage2",
+        )
+    )
+
+    def fake_run_item(batch_id: str, job_id: str) -> None:
+        if job_id == records[0].job_id:
+            raise RuntimeError("isolated failure")
+        batches._set_item(
+            batch_id,
+            job_id,
+            status="completed",
+            quality_gate="valid",
+            usage={"billable_calls": 0, "input_tokens": 0, "output_tokens": 0},
+        )
+
+    monkeypatch.setattr(batches, "_run_item", fake_run_item)
+    batches.queue(batch.batch_id)
+    completed = batches.run(batch.batch_id)
+
+    assert completed.status == "completed_with_issues"
+    assert [item.status for item in completed.items] == ["failed", "completed"]
+
+
+def test_catalog_searches_only_selected_formal_entity_type(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service = LiteratureCatalogService(_settings(tmp_path))
+    package = {
+        "document": {
+            "document_id": "LIT-ABC",
+            "title": "PU Article",
+            "document_type": "journal_article",
+            "primary_language": "en",
+            "sha256": "a" * 64,
+        },
+        "samples": [{"sample_id": "SMP-1", "sample_code": "WPU-1"}],
+        "formulation_facts": [
+            {"fact_id": "FACT-1", "field_code": "polyol_mass", "raw_value": 10}
+        ],
+        "measurements": [],
+    }
+    monkeypatch.setattr(
+        service,
+        "_packages",
+        lambda: [("LIT-ABC", tmp_path / "active", package)],
+    )
+
+    result = service.search_facts(
+        entity_type="formulation_facts",
+        document_id="LIT-ABC",
+        query="polyol",
+        offset=0,
+        limit=20,
+    )
+
+    assert result.total == 1
+    assert result.items[0]["entity_id"] == "FACT-1"
+
+
+def test_catalog_accepts_hash_bound_legacy_canary_stage3c(
+    tmp_path: Path,
+) -> None:
+    settings = _settings(tmp_path)
+    document_id = "LIT-LEGACY000001"
+    root = settings.literature_v2_stage3c_root / "real" / document_id
+    active = root / "revisions" / "canary-r1"
+    active.mkdir(parents=True)
+    package = {
+        "document": {
+            "document_id": document_id,
+            "title": "Legacy Canary",
+            "document_type": "journal_article",
+            "primary_language": "en",
+            "sha256": "a" * 64,
+        },
+        "samples": [{"sample_id": "SMP-1"}],
+    }
+    files = {
+        "artifact_manifest.json": {},
+        "artifact_validation.json": {
+            "issues": [],
+            "status": "valid",
+            "valid": True,
+            "version": "canary-stage3c-validator-v1",
+        },
+        "derived_feature_assessment.jsonl": "",
+        "derived_feature_trace_audit.json": {},
+        "normalization_records.jsonl": "",
+        "normalized_document_package.json": package,
+        "resume_proof.json": {},
+        "stage3c_checkpoint.json": {},
+        "stage3c_report.json": {"status": "valid"},
+    }
+    for name, payload in files.items():
+        path = active / name
+        if isinstance(payload, str):
+            path.write_text(payload, encoding="utf-8")
+        else:
+            path.write_text(json.dumps(payload), encoding="utf-8")
+    hashes = {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in active.iterdir()
+        if path.is_file()
+    }
+    (root / "stage3c_active_revision.json").write_text(
+        json.dumps(
+            {
+                "document_id": document_id,
+                "active_artifact_dir": "revisions/canary-r1",
+                "active_artifact_hashes": hashes,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = LiteratureCatalogService(settings).list_documents()
+
+    assert result.total == 1
+    assert result.items[0].document_id == document_id
+
+
+def test_catalog_rejects_tampered_legacy_canary_stage3c(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    document_id = "LIT-LEGACY000002"
+    root = settings.literature_v2_stage3c_root / "real" / document_id
+    active = root / "revisions" / "canary-r1"
+    active.mkdir(parents=True)
+    required = {
+        "artifact_manifest.json": {},
+        "artifact_validation.json": {
+            "issues": [],
+            "status": "valid",
+            "valid": True,
+            "version": "canary-stage3c-validator-v1",
+        },
+        "derived_feature_assessment.jsonl": "",
+        "derived_feature_trace_audit.json": {},
+        "normalization_records.jsonl": "",
+        "normalized_document_package.json": {
+            "document": {"document_id": document_id}
+        },
+        "resume_proof.json": {},
+        "stage3c_checkpoint.json": {},
+        "stage3c_report.json": {"status": "valid"},
+    }
+    for name, payload in required.items():
+        path = active / name
+        path.write_text(
+            payload if isinstance(payload, str) else json.dumps(payload),
+            encoding="utf-8",
+        )
+    hashes = {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in active.iterdir()
+        if path.is_file()
+    }
+    (root / "stage3c_active_revision.json").write_text(
+        json.dumps(
+            {
+                "document_id": document_id,
+                "active_artifact_dir": "revisions/canary-r1",
+                "active_artifact_hashes": hashes,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (active / "normalized_document_package.json").write_text(
+        json.dumps({"document": {"document_id": "LIT-TAMPERED"}}),
+        encoding="utf-8",
+    )
+
+    assert LiteratureCatalogService(settings).list_documents().total == 0

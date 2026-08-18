@@ -22,4 +22,4 @@ def test_artifact_manifest(tmp_path: Path) -> None:
     )
     assert path.exists()
     assert extraction.checksum
-    assert manifest.current_routing_policy_version == "ds-routing-v1.3"
+    assert manifest.current_routing_policy_version == "ds-routing-v1.4"

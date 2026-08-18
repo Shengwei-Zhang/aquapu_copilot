@@ -1,6 +1,10 @@
 """Schemas for bounded next-experiment recommendations."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field, model_validator
+
+from backend.domain.formal_literature import FormalLiteratureEntity
 
 
 class VariableRange(BaseModel):
@@ -88,9 +92,86 @@ class RecommendationCandidate(BaseModel):
 class RecommendationResponse(BaseModel):
     """Auditable recommendation result and generation summary."""
 
+    training_data_source: str
+    historical_experiment_count: int = Field(ge=0)
     generated_candidates: int = Field(ge=0)
     valid_candidates: int = Field(ge=0)
     selected_candidates: list[RecommendationCandidate]
     model_ids: dict[str, str]
     search_method: str
     disclaimer: str
+
+
+class LiteratureBaselineRequest(BaseModel):
+    """Filters for evidence-backed experimental starting points."""
+
+    substrate_a: str = Field(min_length=1, max_length=100)
+    substrate_b: str = Field(min_length=1, max_length=100)
+    sample_query: str | None = Field(default=None, max_length=200)
+    require_measurement: bool = True
+    limit: int = Field(default=3, ge=1, le=3)
+
+
+class LiteratureEvidenceSnippet(BaseModel):
+    """One canonical locator plus all raw evidence aliases supporting it."""
+
+    evidence_id: str
+    page_number: int | None = None
+    table_id: str | None = None
+    cell_ref: str | None = None
+    source_quote: str
+    canonical_locator_sha256: str
+    alias_evidence_ids: list[str] = Field(default_factory=list)
+    raw_anchor_count: int = Field(default=1, ge=1)
+
+
+class LiteratureBaselineCandidate(BaseModel):
+    """One formal Sample proposed as an auditable experimental baseline."""
+
+    candidate_id: str
+    document_id: str
+    sample_id: str
+    sample_code: str
+    target_substrate_pair: str
+    review_authority: str | None = None
+    readiness_score: float = Field(ge=0, le=1)
+    formulation_facts: list[FormalLiteratureEntity] = Field(default_factory=list)
+    procedure_steps: list[FormalLiteratureEntity] = Field(default_factory=list)
+    test_methods: list[FormalLiteratureEntity] = Field(default_factory=list)
+    measurements: list[FormalLiteratureEntity] = Field(default_factory=list)
+    evidence: list[LiteratureEvidenceSnippet] = Field(default_factory=list)
+    raw_evidence_anchor_count: int = Field(default=0, ge=0)
+    evidence_aliases_folded: int = Field(default=0, ge=0)
+    missing_statuses: list[str] = Field(default_factory=list)
+    proposed_use: str
+    risk_flags: list[str] = Field(default_factory=list)
+
+
+class LiteratureBaselineResponse(BaseModel):
+    """Evidence-first recommendations from active formal releases."""
+
+    data_source: Literal["formal_reviewed_literature"] = "formal_reviewed_literature"
+    active_sample_count: int = Field(ge=0)
+    eligible_sample_count: int = Field(ge=0)
+    candidates: list[LiteratureBaselineCandidate] = Field(default_factory=list)
+    search_method: str
+    disclaimer: str
+
+
+class LiteratureBaselineSearchSuggestion(BaseModel):
+    """One selectable formal Sample or document search hint."""
+
+    kind: Literal["sample", "document"]
+    label: str
+    query: str
+    document_id: str
+    sample_id: str | None = None
+
+
+class LiteratureBaselineOptionsResponse(BaseModel):
+    """Data-backed hints for the formal next-experiment form."""
+
+    substrate_options: list[str] = Field(default_factory=list)
+    search_suggestions: list[LiteratureBaselineSearchSuggestion] = Field(
+        default_factory=list
+    )

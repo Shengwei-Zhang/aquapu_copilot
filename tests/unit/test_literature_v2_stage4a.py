@@ -11,7 +11,7 @@ from openpyxl import load_workbook
 
 from backend.core.config import Settings
 from backend.domain.literature_stage4a import (
-    ENTITY_SHEET_COLUMNS,
+    ENTITY_SHEET_COLUMNS_WITH_LLM,
     LITERATURE_REVIEW_WORKBOOK_VERSION,
     MISSING_FACT_COLUMNS,
     MISSING_FACT_DISPOSITIONS,
@@ -47,7 +47,11 @@ from backend.services.literature.stage4a_import import (
     validate_review_decisions,
 )
 from backend.services.literature.stage4a_pipeline import Stage4APipelineService
-from backend.services.literature.stage4a_rows import make_review_row_id, procedure_steps
+from backend.services.literature.stage4a_rows import (
+    immutable_payload,
+    make_review_row_id,
+    procedure_steps,
+)
 from backend.services.literature.stage4a_safety import escape_excel_text, looks_like_excel_formula
 from backend.services.literature.stage4a_workbook import (
     build_workbook_payload,
@@ -234,7 +238,7 @@ def _stage3c_stub(tmp_path: Path, package: DocumentPackage) -> Path:
         "derived_feature_counts": {"total": 2, "computed": 1, "not_computable": 1},
         "slash_dispositions": {},
         "provider_provenance": "mock",
-        "routing_policy_version": "ds-routing-v1.3",
+        "routing_policy_version": "ds-routing-v1.4",
         "patent_inheritance_status": "patent_inheritance_real_pilot_pending",
         "fallback_calls": 0,
     }
@@ -279,6 +283,11 @@ def test_formula_injection_escape() -> None:
     assert escape_excel_text("normal") == "normal"
 
 
+def test_immutable_payload_matches_importer_whitespace_normalization() -> None:
+    payload = immutable_payload({"source_quote": "quoted evidence\n"})
+    assert payload["source_quote"] == "quoted evidence"
+
+
 def test_workbook_sheets_columns_filters_and_dropdown(tmp_path: Path) -> None:
     package = _synthetic_package()
     stage3c = _stage3c_stub(tmp_path, package)
@@ -298,7 +307,7 @@ def test_workbook_sheets_columns_filters_and_dropdown(tmp_path: Path) -> None:
     assert workbook["__Manifest"].sheet_state == "hidden"
     samples = workbook["Samples"]
     headers = [cell.value for cell in samples[1]]
-    assert list(ENTITY_SHEET_COLUMNS) == headers
+    assert list(ENTITY_SHEET_COLUMNS_WITH_LLM) == headers
     assert samples.freeze_panes == "A2"
     assert samples.auto_filter.ref is not None
     missing = workbook["Missing_Facts"]
@@ -309,6 +318,41 @@ def test_workbook_sheets_columns_filters_and_dropdown(tmp_path: Path) -> None:
     stored = read_manifest(workbook_path)
     assert stored.review_export_version == LITERATURE_REVIEW_WORKBOOK_VERSION
     assert stored.provider_calls == 0
+
+
+def test_empty_entity_sheets_keep_auto_filters(tmp_path: Path) -> None:
+    package = _synthetic_package().model_copy(
+        update={
+            "samples": [],
+            "formulation_facts": [],
+            "procedures": [],
+            "test_methods": [],
+            "measurements": [],
+            "derived_features": [],
+        }
+    )
+    stage3c = _stage3c_stub(tmp_path, package)
+    sheets, manifest, _ = build_workbook_payload(
+        package,
+        stage3c_dir=stage3c,
+        slash_dispositions=[],
+        unresolved_resolutions=[],
+        stage3c_report=json.loads((stage3c / "stage3c_report.json").read_text()),
+    )
+    workbook_path = tmp_path / "review_workbook.xlsx"
+    write_review_workbook(workbook_path, sheets, manifest)
+
+    assert validate_workbook_structure(workbook_path) == []
+    workbook = load_workbook(workbook_path)
+    for sheet_name in (
+        "Samples",
+        "Formulation",
+        "Procedures",
+        "Test_Methods",
+        "Measurements",
+        "Derived_Features",
+    ):
+        assert workbook[sheet_name].auto_filter.ref is not None
 
 
 def test_entity_counts_match_package(tmp_path: Path) -> None:

@@ -1,5 +1,9 @@
 """SQLite metadata repository for indexed knowledge documents."""
 
+from __future__ import annotations
+
+from collections.abc import Sequence
+
 from sqlmodel import Session, col, func, select
 
 from backend.domain.documents import DocumentListResponse, DocumentRead
@@ -33,6 +37,17 @@ class DocumentRepository:
         return DocumentListResponse(
             total=total,
             items=[_to_read(document) for document in documents],
+        )
+
+    def for_collection(self, collection_name: str) -> Sequence[KnowledgeDocument]:
+        """Return source records required to deterministically rebuild one index."""
+
+        return list(
+            self._session.exec(
+                select(KnowledgeDocument)
+                .where(KnowledgeDocument.collection_name == collection_name)
+                .order_by(col(KnowledgeDocument.document_id))
+            ).all()
         )
 
 

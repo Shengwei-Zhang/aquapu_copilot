@@ -16,8 +16,10 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 from backend.domain.literature_stage4a import (
     ENTITY_SHEET_COLUMNS,
+    ENTITY_SHEET_COLUMNS_WITH_LLM,
     LITERATURE_V2_CALCULATION_VERSION,
     LITERATURE_V2_STAGE4A_SCHEMA_VERSION,
+    LLM_SUGGESTION_COLUMNS,
     MISSING_FACT_COLUMNS,
     MISSING_FACT_DISPOSITIONS,
     MISSING_FACT_ENTITY_TYPES,
@@ -90,8 +92,9 @@ def _write_rows(
         sheet.append([escape_excel_text(row.get(header, "")) for header in headers])
     _EXPORTER.apply_header_style(sheet)
     _EXPORTER.freeze_review_sheet(sheet)
-    if rows:
-        sheet.auto_filter.ref = sheet.dimensions
+    # Keep the workbook structure valid even when an entity sheet only has
+    # headers. The validator requires every review sheet to expose a filter.
+    sheet.auto_filter.ref = sheet.dimensions
     for index, header in enumerate(headers, start=1):
         width = 18
         if header in {
@@ -119,6 +122,10 @@ def _write_rows(
             elif header in REVIEWER_COLUMNS:
                 cell.protection = Protection(locked=False)
                 cell.fill = INPUT_FILL
+            elif header in LLM_SUGGESTION_COLUMNS:
+                cell.protection = Protection(locked=True)
+                # advisory suggestions remain visible but not human-edit targets
+
     if decision_column and decision_column in headers:
         col = headers.index(decision_column) + 1
         validation = DataValidation(
@@ -302,7 +309,7 @@ def write_review_workbook(
         if sheet_name in entity_sheets:
             _write_rows(
                 sheet,
-                list(ENTITY_SHEET_COLUMNS),
+                list(ENTITY_SHEET_COLUMNS_WITH_LLM),
                 rows,
                 lock_immutable=True,
                 decision_column="review_decision",
@@ -341,7 +348,11 @@ def write_review_workbook(
     fingerprint_payload = {
         "sheets": {
             name: [
-                {key: row.get(key, "") for key in row if key not in REVIEWER_COLUMNS}
+                {
+                    key: row.get(key, "")
+                    for key in row
+                    if key not in REVIEWER_COLUMNS and key not in LLM_SUGGESTION_COLUMNS
+                }
                 for row in sheets.get(name, [])
             ]
             for name in WORKBOOK_SHEETS
@@ -488,7 +499,7 @@ def validate_workbook_structure(workbook_path: Path) -> list[str]:
             issues.append(f"missing_columns:{sheet_name}:{','.join(missing)}")
         if sheet.freeze_panes != "A2":
             issues.append(f"missing_freeze_panes:{sheet_name}")
-        if sheet.auto_filter.ref is None and sheet.max_row >= 2:
+        if sheet.auto_filter.ref is None and not sheet.tables and sheet.max_row >= 2:
             issues.append(f"missing_auto_filter:{sheet_name}")
         decision_idx = (
             headers.index("review_decision") + 1
@@ -512,7 +523,7 @@ def validate_workbook_structure(workbook_path: Path) -> list[str]:
             issues.append(f"missing_columns:Missing_Facts:{','.join(missing_cols)}")
         if missing_sheet.freeze_panes != "A2":
             issues.append("missing_freeze_panes:Missing_Facts")
-        if missing_sheet.auto_filter.ref is None:
+        if missing_sheet.auto_filter.ref is None and not missing_sheet.tables:
             issues.append("missing_auto_filter:Missing_Facts")
         if "disposition" in missing_headers:
             disp_idx = missing_headers.index("disposition") + 1

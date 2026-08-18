@@ -2,12 +2,13 @@
 
 **Evidence-grounded AI platform for waterborne polyurethane adhesive R&D.**
 
-- Release candidate: **ready for human review**
+- Local product runtime: **reviewed releases searchable**
 - Gold validation: **179/179**
-- RC validation snapshot: **223 passed, 1 optional provider smoke test skipped**
-- Routing policy: **ds-routing-v1.3**
+- Validation snapshot: **775 passed, 1 optional provider smoke test skipped**
+- Routing policy: **ds-routing-v1.4**
 - Pilot machine ready: **true**
-- Pilot human approved: **false**
+- Reviewed formal releases: **25**
+- Formal entities / full-text chunks: **469 / 590**
 
 AquaPU R&D Copilot is a portfolio-grade research-support application for
 turning formulation records and technical literature into traceable,
@@ -15,18 +16,21 @@ reviewable R&D knowledge. It combines deterministic validation, evidence-bound
 LLM extraction, retrieval-augmented generation, exploratory analytics,
 baseline modeling, and constrained next-experiment recommendations.
 
-The release candidate is not production deployed and is not approved for
-industrial, safety, regulatory, or autonomous formulation decisions.
+The local private runtime has completed SQL/Chroma publication and retrieval
+acceptance. It is not a public or enterprise production deployment and is not
+approved for industrial, safety, regulatory, or autonomous formulation decisions.
 
 ## Overview
 
-The application demonstrates five connected workflows:
+The application provides six connected workflows:
 
 1. Import and validate formulation and experiment records.
 2. Extract structured experiments from PDF/DOCX literature.
 3. Ask evidence-grounded questions across records and documents.
 4. Explore formulation-process-property relationships.
 5. Generate bounded experiment candidates with uncertainty and OOD warnings.
+6. Upload journal articles, patents, and theses into a resumable Literature V2
+   job, then browse formal source-derived entities and unresolved review items.
 
 The public repository is source-only. It includes synthetic demo data, compact
 Gold assertions, schemas, prompts, and tests. Original papers, local review
@@ -112,8 +116,8 @@ Legal local PDF/DOCX
   → Pydantic normalization
   → deterministic validation
   → modular machine audit
-  → human review workbook
-  → approved copy only
+  → delegated AI-final review or human review workbook
+  → evidence-validated formal copy only
 ```
 
 The unified literature schema captures:
@@ -128,6 +132,42 @@ The unified literature schema captures:
 
 The pipeline does not send whole PDFs to DeepSeek and does not treat model
 output as approved experimental data.
+
+For native-text sources, the production UI can target `stage4b_ai` to run the
+entire extraction and delegated evidence-bound AI review as one checkpointed,
+cumulative-budget job. Scans remain excluded, human columns remain untouched,
+and unproven rows remain in the unresolved/quarantine sidecar.
+
+### Production literature workspace
+
+The Streamlit **Literature Extraction** page is the unified production entrypoint.
+It replaces document-specific operational scripts for new uploads:
+
+1. upload PDF, DOCX, TXT, or Markdown and confirm source rights;
+2. run a zero-provider native-text/OCR preflight;
+3. optionally index the source in ChromaDB for evidence-grounded RAG;
+4. start a mock-local run, or explicitly confirm a budgeted DeepSeek run;
+5. monitor Stage 2, 3A, 3B, 3C, and 4A checkpoints;
+6. search formal Samples, FormulationFacts, Procedures, TestMethods,
+   Measurements, and computed DerivedFeatures from active reviewed releases;
+7. delegate final evidence review to AI (native text only), or download the
+   generated workbook for an optional human round-trip;
+8. keep ambiguous, invalid, or low-confidence rows unresolved instead of
+   promoting them;
+9. explicitly publish the reviewed formal subset to SQLite and ChromaDB;
+10. search released entities with structured filters, vector ranking, and evidence quotes.
+
+The UI defaults to the reviewed SQL/Chroma release plane. Active Stage 3C
+packages remain available as a clearly labelled audit view and must not be
+interpreted as formal data.
+
+Real execution is fail-closed unless `AQUAPU_ALLOW_REAL_API=true`, a DeepSeek
+key, and a cumulative calls/input/output budget are all supplied. The same
+budget object is shared across semantic stages. Provider final content is
+atomically captured before validation. OCR-required documents remain excluded
+from the current native-text capability rather than silently degraded.
+
+See [Production Literature Workflow](docs/PRODUCTION_LITERATURE_WORKFLOW.md).
 
 ### Literature V2 parse foundation
 
@@ -179,16 +219,18 @@ labels, table-cell links, and lineage identifiers. Validation separates:
 - machine audit verdict; and
 - human review state.
 
-The current release state is:
+The current local release state is:
 
 ```text
-ready_for_human_review
-data_release_status = excluded_pending_human_review
-pilot_human_approved = false
+reviewed_formal_only
+active_releases = 25
+review_authority = 6 human_roundtrip + 19 ai_final_delegated
+public_deployment = false
 ```
 
-No claim is made that the pilot corpus has completed human approval or reached
-`modeling_ready`. See
+Unresolved and quarantined records remain outside the formal database. No claim
+is made that all document types have reached unattended quantitative extraction
+or `modeling_ready`. See
 [Human Review Workflow](docs/HUMAN_REVIEW_WORKFLOW.md).
 
 ## Quick Start
@@ -232,6 +274,11 @@ Open:
 - Streamlit: <http://localhost:8501>
 - FastAPI docs: <http://localhost:8000/docs>
 - Health check: <http://localhost:8000/api/v1/health>
+- Persistence readiness: <http://localhost:8000/api/v1/ready>
+- Literature jobs: <http://localhost:8000/api/v1/literature/jobs>
+- Structured literature catalog: <http://localhost:8000/api/v1/literature/catalog>
+- Human-reviewed releases: <http://localhost:8000/api/v1/literature/releases>
+- Hybrid formal-entity search: <http://localhost:8000/api/v1/literature/search?query=peel>
 
 Run the source-only quality checks:
 
@@ -246,13 +293,20 @@ are unavailable.
 
 ## Docker Deployment
 
-Docker Compose provides a local demonstration deployment; it is not evidence of
-a production deployment.
+Docker Compose provides a local private deployment; it is not evidence of a
+public or enterprise production deployment. The backend readiness check verifies
+both SQLite and the formal Chroma collection. Local MiniLM embeddings are the
+default so the query embedding contract matches the persisted formal index.
 
 ```bash
 docker compose config
 docker compose up --build
 ```
+
+Docker defaults to `PUBLIC_DEMO=true` (read-only). For a private writable
+deployment, set `PUBLIC_DEMO=false` and configure the same strong
+`AQUAPU_API_TOKEN` for backend and frontend. Production writes fail closed when
+the token is absent.
 
 Default ports:
 

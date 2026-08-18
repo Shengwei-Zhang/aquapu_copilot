@@ -34,6 +34,7 @@ from backend.domain.unified_extraction_schemas import (
     EvidenceAnchor,
     EvidenceLocatorType,
     Measurement,
+    MissingReason,
     NormalizationStatus,
     Sample,
     SampleRelationType,
@@ -53,6 +54,7 @@ from backend.services.literature.stage3b_pipeline import (
     Stage3BPipelineService,
     _State,
     _test_method_identity_key,
+    validate_stage3b_artifact_set,
 )
 from backend.services.literature.stage3b_validation import (
     codes_similar_but_distinct,
@@ -580,7 +582,7 @@ def _write_minimal_stage2(stage2: Path, document_id: str) -> None:
         "field_dictionary_version": PU_FIELD_DICTIONARY_VERSION,
         "locator_version": "evidence-locator-v1.0",
         "artifact_version": "corpus-v2-stage2-v1.1",
-        "routing_policy_version": "ds-routing-v1.3",
+        "routing_policy_version": "ds-routing-v1.4",
         "provider_provenance": "mock_local",
     }
     stage2.mkdir(parents=True)
@@ -721,7 +723,7 @@ def _candidate(
         "validation_status": status,
         "issue_codes": issue_codes or [],
         "prompt_version": "v2",
-        "routing_policy_version": "ds-routing-v1.3",
+        "routing_policy_version": "ds-routing-v1.4",
         "canonical_field_code": payload.get("canonical_field_code")
         or payload.get("canonical_property_code"),
         "unmapped_concept": unmapped_concept,
@@ -738,7 +740,7 @@ def _write_minimal_stage3a(stage3a: Path, document_id: str, pack_id: str) -> Non
         "field_dictionary_version": PU_FIELD_DICTIONARY_VERSION,
         "locator_version": "evidence-locator-v1.0",
         "artifact_version": LITERATURE_V2_STAGE3A_ARTIFACT_VERSION,
-        "routing_policy_version": "ds-routing-v1.3",
+        "routing_policy_version": "ds-routing-v1.4",
         "provider_provenance": "mock_local",
     }
     candidates = [
@@ -794,7 +796,7 @@ def _write_minimal_stage3a(stage3a: Path, document_id: str, pack_id: str) -> Non
                 "local_sample_ref": "S1",
                 "canonical_field_code": "formulation.chain_extender",
                 "material_name_raw": "MLA",
-                "raw_value": 0.0,
+                "raw_value": None,
                 "header_path": ["WBPU/MLA-0", "MLA"],
                 "evidence_ids": ["EV-1"],
             },
@@ -994,6 +996,13 @@ def test_mock_local_pipeline_resume_and_provider_zero(tmp_path: Path) -> None:
     ]
     assert pm
     assert pm[0].statistic is None
+    qualitative_facts = [
+        fact
+        for fact in first.package.formulation_facts
+        if fact.material_name_raw == "MLA" and fact.raw_value is None
+    ]
+    assert qualitative_facts
+    assert qualitative_facts[0].missing_reason == MissingReason.NOT_REPORTED
     resolutions = [
         json.loads(line)
         for line in (
@@ -1012,6 +1021,19 @@ def test_mock_local_pipeline_resume_and_provider_zero(tmp_path: Path) -> None:
     assert second.resumed is True
     assert second.usage.real_provider_calls == 0
     assert second.usage.provider_calls == 0
+
+    # A failed run used to emit `{}` and still pass the artifact validator,
+    # allowing Stage 3C to crash on a non-package.  Fail closed at Stage 3B.
+    output = stage3b_root / "mock-local" / document_id
+    report_path = output / "stage3b_report.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    report["status"] = "failed"
+    report_path.write_text(json.dumps(report), encoding="utf-8")
+    (output / "resolved_document_package.json").write_text("{}", encoding="utf-8")
+    validation = validate_stage3b_artifact_set(output)
+    assert validation["valid"] is False
+    assert "Unexpected Stage 3B status: failed" in validation["issues"]
+    assert "resolved_document_package must be a complete DocumentPackage" in validation["issues"]
 
 
 def test_real_mode_forbids_mock_without_budget(tmp_path: Path) -> None:

@@ -9,7 +9,10 @@ import pytest
 
 from backend.core.config import Settings
 from backend.domain.literature_stage3a import (
+    CandidateSourceScope,
+    CandidateType,
     CandidateValidationStatus,
+    ExtractionCandidate,
     IssueCode,
     LocalFormulationFact,
     LocalMeasurement,
@@ -25,6 +28,7 @@ from backend.domain.unified_extraction_schemas import (
 from backend.services.literature.stage3a_pipeline import (
     Stage3ABlockedError,
     Stage3APipelineService,
+    _BatchState,
     validate_stage3a_artifact_set,
 )
 from backend.services.literature.stage3a_validation import (
@@ -364,7 +368,7 @@ def _stage2_pins(document_id: str, source_hash: str) -> dict[str, object]:
         "field_dictionary_version": PU_FIELD_DICTIONARY_VERSION,
         "locator_version": "evidence-locator-v1.0",
         "artifact_version": "corpus-v2-stage2-v1.1",
-        "routing_policy_version": "ds-routing-v1.3",
+        "routing_policy_version": "ds-routing-v1.4",
         "provider_provenance": "mock_local",
     }
 
@@ -716,12 +720,6 @@ def test_allowed_field_codes_come_from_dictionary() -> None:
 
 
 def test_unmapped_candidate_keeps_provenance_fields() -> None:
-    from backend.domain.literature_stage3a import (
-        CandidateSourceScope,
-        CandidateType,
-        ExtractionCandidate,
-    )
-
     candidate = ExtractionCandidate(
         candidate_id="C-1",
         candidate_type=CandidateType.FORMULATION_FACT,
@@ -741,7 +739,7 @@ def test_unmapped_candidate_keeps_provenance_fields() -> None:
         validation_status=CandidateValidationStatus.UNMAPPED,
         issue_codes=[IssueCode.FIELD_DICTIONARY_MAPPING_UNRESOLVED],
         prompt_version="v2",
-        routing_policy_version="ds-routing-v1.3",
+        routing_policy_version="ds-routing-v1.4",
         unmapped_concept="mystery_loading",
         unmapped_reason="no safe field",
         model_field_code_raw="mystery_loading",
@@ -758,6 +756,66 @@ def test_unmapped_candidate_keeps_provenance_fields() -> None:
     assert restored.cell_evidence_ids == ["EV-CELL"]
     assert restored.header_path == ["mystery"]
     assert restored.origin_context_pack_id == "PACK-1"
+
+
+def test_batch_progress_embeds_and_hydrates_candidate_payloads(
+    tmp_path: Path,
+) -> None:
+    candidate = ExtractionCandidate(
+        candidate_id="C-1",
+        candidate_type=CandidateType.SAMPLE_MENTION,
+        document_id="DOC-1",
+        context_pack_id="PACK-1",
+        extraction_batch_id="BATCH-1",
+        raw_payload={"sample_code_raw": "S-1"},
+        evidence_ids=["EV-1"],
+        source_scope=CandidateSourceScope.PRIMARY,
+        validation_status=CandidateValidationStatus.VALIDATED,
+        prompt_version="v2",
+        routing_policy_version="ds-routing-v1.4",
+        local_ref="sample-1",
+    )
+    progress = {
+        "completed_batches": {
+            "BATCH-1": {
+                "kind": "sample_formulation",
+                "pack_ids": ["PACK-1"],
+                "candidate_ids": ["C-1"],
+                "candidates": [candidate.model_dump(mode="json")],
+                "issues": [],
+            }
+        },
+        "completed_pack_keys": ["sample_formulation:PACK-1"],
+    }
+    state = _BatchState()
+    service = Stage3APipelineService(
+        Settings(project_root=Path(__file__).resolve().parents[2])
+    )
+    service._hydrate_batch_state_from_progress(state, progress, tmp_path)
+
+    assert [item.candidate_id for item in state.candidates] == ["C-1"]
+    assert state.sample_status("sample-1") == CandidateValidationStatus.VALIDATED
+    assert service._invalidate_unhydrated_batches(progress, state) is False
+
+
+def test_legacy_batch_without_candidate_payload_is_replayed(tmp_path: Path) -> None:
+    progress = {
+        "completed_batches": {
+            "BATCH-1": {
+                "kind": "sample_formulation",
+                "pack_ids": ["PACK-1"],
+                "candidate_ids": ["C-MISSING"],
+            }
+        },
+        "completed_pack_keys": ["sample_formulation:PACK-1"],
+    }
+    service = Stage3APipelineService(
+        Settings(project_root=Path(__file__).resolve().parents[2])
+    )
+
+    assert service._invalidate_unhydrated_batches(progress, _BatchState()) is True
+    assert progress["completed_batches"] == {}
+    assert progress["completed_pack_keys"] == []
 
 
 def test_origin_pack_unique_and_in_batch() -> None:

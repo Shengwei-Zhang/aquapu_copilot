@@ -278,6 +278,7 @@ class ExtractionCandidate(BaseModel):
     model_field_code_raw: str | None = None
     sample_creation_basis: SampleCreationBasis | None = None
     review_required: bool = False
+    stage2_context_unresolved: bool = False
     duplicate_of: str | None = None
     conflict_group_id: str | None = None
     normalization_status: NormalizationStatus = NormalizationStatus.PENDING

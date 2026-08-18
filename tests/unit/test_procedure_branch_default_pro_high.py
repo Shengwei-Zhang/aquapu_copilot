@@ -11,4 +11,4 @@ def test_procedure_branch_default_pro_high(routing_policy) -> None:
     assert decision.reasoning_effort == "high"
     assert decision.max_output_tokens == 8192
     assert decision.complexity_score == 0
-    assert decision.routing_policy_version == "ds-routing-v1.3"
+    assert decision.routing_policy_version == "ds-routing-v1.4"

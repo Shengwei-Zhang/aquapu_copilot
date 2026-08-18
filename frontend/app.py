@@ -16,24 +16,48 @@ import streamlit as st
 from frontend.api_client import (
     confirm_experiment_import,
     confirm_lab_report,
+    create_literature_batch,
+    create_literature_job,
+    download_literature_workbook,
+    generate_literature_baselines,
     generate_recommendations,
     generate_report,
     get_documents,
     get_experiment,
     get_experiment_filter_options,
+    get_formal_literature_sample,
+    get_formal_literature_samples,
+    get_formal_property_analytics,
+    get_formal_property_options,
     get_health,
+    get_literature_analytics,
+    get_literature_baseline_options,
+    get_literature_batches,
+    get_literature_catalog,
+    get_literature_job,
+    get_literature_jobs,
+    get_literature_release_analytics,
+    get_literature_releases,
     get_model_metrics,
     get_models,
     get_property_analytics,
     get_report,
     get_reports,
     get_similar_experiments,
+    hybrid_search_literature,
+    import_literature_review,
     ingest_knowledge_document,
+    preflight_literature_review,
     preview_experiment_import,
     preview_knowledge_document,
     preview_lab_report,
     query_assistant,
+    release_literature_job,
+    run_literature_ai_final_review,
     search_experiments,
+    search_literature_facts,
+    start_literature_batch,
+    start_literature_job,
     train_property_model,
 )
 from frontend.runtime import apply_secrets_to_environment, start_local_backend
@@ -169,6 +193,241 @@ def _render_experiment_explorer(base_url: str, backend_available: bool) -> None:
     if not backend_available:
         st.info("Start the backend to search experiments.")
         return
+
+    source_options = ["Real literature data", "Synthetic demo data"]
+    if st.session_state.get("experiment_explorer_source") not in {
+        None,
+        *source_options,
+    }:
+        st.session_state.pop("experiment_explorer_source", None)
+    source_label = st.selectbox(
+        "Data type",
+        source_options,
+        key="experiment_explorer_source",
+    )
+    if source_label == "Real literature data":
+        show_legacy = st.checkbox(
+            "View legacy archive (31 incomplete records)",
+            help=(
+                "Historical projection retained for lineage. It is not part of the "
+                "formal release/entity dataset."
+            ),
+        )
+        if show_legacy:
+            _render_legacy_experiment_search(base_url, legacy=True)
+            return
+        _render_formal_literature_samples(base_url)
+        return
+    _render_legacy_experiment_search(base_url, legacy=False)
+
+
+def _formal_entity_rows(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def _display_value(value: Any) -> str:
+        return "" if value is None else str(value)
+
+    rows: list[dict[str, Any]] = []
+    for entity in entities:
+        payload = entity.get("payload") or {}
+        rows.append(
+            {
+                "entity_id": entity["entity_id"],
+                "field": entity.get("canonical_field_code")
+                or payload.get("canonical_property_code"),
+                "sample_id": entity.get("sample_id"),
+                "test_method_id": entity.get("test_method_id"),
+                "material": payload.get("material_name_raw")
+                or payload.get("material_name_canonical"),
+                "operation": payload.get("operation") or payload.get("action"),
+                "property": payload.get("property_name"),
+                # Streamlit/Arrow needs a stable dtype per display column. Formal
+                # entities legitimately mix numeric, qualitative, and missing raw
+                # values, so render them as verbatim strings without changing the
+                # underlying release payload.
+                "raw_value": _display_value(payload.get("raw_value")),
+                "raw_unit": _display_value(payload.get("raw_unit")),
+                "normalized_value": _display_value(payload.get("normalized_value")),
+                "normalized_unit": _display_value(payload.get("normalized_unit")),
+                "evidence_ids": ", ".join(entity.get("evidence_ids") or []),
+            }
+        )
+    return rows
+
+
+def _render_formal_literature_samples(base_url: str) -> None:
+    st.caption(
+        "Source of truth: active Literature V2 release/entity records. Entities are "
+        "attached to a Sample only through explicit sample, series, or Measurement→"
+        "TestMethod relationships; document-level context is shown as missing context."
+    )
+    with st.form("formal_literature_filters"):
+        columns = st.columns(3)
+        document_id = columns[0].text_input("Document ID", placeholder="All documents")
+        query = columns[1].text_input(
+            "Sample search", placeholder="Sample code, ID, role, or document"
+        )
+        availability_label = columns[2].selectbox(
+            "Data completeness",
+            [
+                "All Samples",
+                "Complete · all four entity groups",
+                "Quantitative-ready · Measurement + TestMethod",
+                "Has formal Measurement",
+                "Has FormulationFact",
+                "Has linked ProcedureStep",
+                "Has linked TestMethod",
+                "Needs attention · missing or unassigned data",
+                "Missing · no formal Measurement",
+                "Missing · Procedure unassigned",
+                "Missing · TestMethod unlinked",
+            ],
+        )
+        submitted = st.form_submit_button("Search formal Samples", type="primary")
+
+    availability_mapping = {
+        "Complete · all four entity groups": ("complete", None),
+        "Quantitative-ready · Measurement + TestMethod": (
+            "quantitative_ready",
+            None,
+        ),
+        "Has formal Measurement": ("has_measurement", None),
+        "Has FormulationFact": ("has_formulation", None),
+        "Has linked ProcedureStep": ("has_procedure", None),
+        "Has linked TestMethod": ("has_test_method", None),
+        "Needs attention · missing or unassigned data": ("needs_attention", None),
+        "Missing · no formal Measurement": (None, "no_formal_measurement"),
+        "Missing · Procedure unassigned": (None, "procedure_unassigned"),
+        "Missing · TestMethod unlinked": (None, "test_method_unlinked"),
+    }
+    availability, missing_status = availability_mapping.get(
+        availability_label, (None, None)
+    )
+    if submitted or "formal_sample_search_result" not in st.session_state:
+        try:
+            st.session_state["formal_sample_search_result"] = (
+                get_formal_literature_samples(
+                    base_url,
+                    {
+                        "limit": 500,
+                        "document_id": document_id.strip() or None,
+                        "query": query.strip() or None,
+                        "availability": availability,
+                        "missing_status": missing_status,
+                    },
+                )
+            )
+        except httpx.HTTPError as exc:
+            st.error(_http_error_message(exc))
+            return
+
+    result: dict[str, Any] = st.session_state["formal_sample_search_result"]
+    items: list[dict[str, Any]] = result["items"]
+    metric_columns = st.columns(4)
+    metric_columns[0].metric("Formal Samples", result["total"])
+    metric_columns[1].metric(
+        "With formal Measurement",
+        sum(item["measurement_count"] > 0 for item in items),
+    )
+    metric_columns[2].metric(
+        "All 4 groups present",
+        sum(item["all_entity_groups_present"] for item in items),
+    )
+    metric_columns[3].metric("Active releases", result["active_release_count"])
+
+    summary_rows = [
+        {
+            "document_id": item["document_id"],
+            "sample_code": item["sample_code"],
+            "sample_id": item["sample_id"],
+            "role": item["sample_role"],
+            "FormulationFacts": item["formulation_fact_count"],
+            "ProcedureSteps": item["procedure_step_count"],
+            "TestMethods": item["test_method_count"],
+            "Measurements": item["measurement_count"],
+            "formulation_status": item["formulation_status"],
+            "procedure_status": item["procedure_status"],
+            "test_method_status": item["test_method_status"],
+            "measurement_status": item["measurement_status"],
+            "missing": ", ".join(item["missing_statuses"]),
+        }
+        for item in items
+    ]
+    st.dataframe(summary_rows, width="stretch", hide_index=True)
+    st.download_button(
+        "Export formal Sample summary",
+        data=_summary_csv(summary_rows),
+        file_name="formal_literature_samples.csv",
+        mime="text/csv",
+        disabled=not summary_rows,
+    )
+    if not items:
+        st.info("No formal Samples match these filters.")
+        return
+
+    lookup = {
+        f"{item['document_id']} · {item['sample_code']} · {item['sample_id']}": item
+        for item in items
+    }
+    selected_label = st.selectbox(
+        "Formal Sample detail",
+        list(lookup),
+        key="formal_sample_detail_selector",
+    )
+    selected = lookup[selected_label]
+    try:
+        detail = get_formal_literature_sample(
+            base_url,
+            document_id=selected["document_id"],
+            sample_id=selected["sample_id"],
+        )
+    except httpx.HTTPError as exc:
+        st.error(_http_error_message(exc))
+        return
+
+    summary = detail["summary"]
+    if summary["missing_statuses"]:
+        st.warning(
+            "Missing or unassigned formal data: "
+            + ", ".join(summary["missing_statuses"])
+        )
+    else:
+        st.success("All four formal entity groups are explicitly linked to this Sample.")
+
+    sections = [
+        ("FormulationFacts", "formulation_facts"),
+        ("ProcedureSteps", "procedure_steps"),
+        ("TestMethods", "test_methods"),
+        ("Measurements", "measurements"),
+    ]
+    for title, key in sections:
+        entities = detail[key]
+        st.markdown(f"#### {title} ({len(entities)})")
+        if entities:
+            st.dataframe(
+                _formal_entity_rows(entities), width="stretch", hide_index=True
+            )
+        else:
+            status_key = {
+                "formulation_facts": "formulation_status",
+                "procedure_steps": "procedure_status",
+                "test_methods": "test_method_status",
+                "measurements": "measurement_status",
+            }[key]
+            st.info(f"No explicitly linked formal entity. Status: {summary[status_key]}")
+    with st.expander("Formal release provenance and raw entity payloads"):
+        st.json(detail)
+
+
+def _render_legacy_experiment_search(base_url: str, *, legacy: bool) -> None:
+    if legacy:
+        st.warning(
+            "Legacy data: these 31 sparse rows are an older projection from seven "
+            "documents. They are retained for lineage only and are not complete formal "
+            "literature experiments."
+        )
+        source_type = "gpt56_reviewed_literature"
+    else:
+        st.caption("Synthetic demo records; not reviewed literature facts.")
+        source_type = "synthetic"
     try:
         options = get_experiment_filter_options(base_url)
     except httpx.HTTPError as exc:
@@ -177,10 +436,6 @@ def _render_experiment_explorer(base_url: str, backend_available: bool) -> None:
 
     with st.form("experiment_filters"):
         filter_columns = st.columns(4)
-        source_label = filter_columns[0].selectbox(
-            "Data source",
-            ["All", "Synthetic demo", "GPT-5.6 literature"],
-        )
         family = filter_columns[0].selectbox(
             "Formulation family",
             ["All", *options["formulation_families"]],
@@ -245,13 +500,14 @@ def _render_experiment_explorer(base_url: str, backend_available: bool) -> None:
             )
         submitted = st.form_submit_button("Search experiments", type="primary")
 
-    if submitted or "experiment_search_result" not in st.session_state:
+    if (
+        submitted
+        or "experiment_search_result" not in st.session_state
+        or st.session_state.get("legacy_experiment_source") != source_type
+    ):
         parameters: dict[str, str | int | float | None] = {
             "limit": 500,
-            "source_type": {
-                "Synthetic demo": "synthetic",
-                "GPT-5.6 literature": "gpt56_reviewed_literature",
-            }.get(source_label),
+            "source_type": source_type,
             "formulation_family": None if family == "All" else family,
             "substrate": None if substrate == "All" else substrate,
             "data_quality_status": None if quality == "All" else quality,
@@ -267,6 +523,7 @@ def _render_experiment_explorer(base_url: str, backend_available: bool) -> None:
                 base_url,
                 parameters,
             )
+            st.session_state["legacy_experiment_source"] = source_type
         except httpx.HTTPError as exc:
             st.error(_http_error_message(exc))
             return
@@ -548,12 +805,12 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
     }
     source_label = st.selectbox(
         "Knowledge source",
-        ["Both", "Real literature (GPT-5.6 reviewed)", "Synthetic demo"],
+        ["Real literature data", "Synthetic demo data", "Both"],
     )
     source_mapping = {
         "Both": "all",
-        "Real literature (GPT-5.6 reviewed)": "real",
-        "Synthetic demo": "synthetic",
+        "Real literature data": "real",
+        "Synthetic demo data": "synthetic",
     }
     if st.button("Ask R&D Assistant", type="primary"):
         try:
@@ -680,8 +937,14 @@ def _render_model_card(card: dict[str, Any]) -> None:
         st.write(f"Features: {', '.join(card['feature_names'])}")
 
 
-def _render_property_analytics(base_url: str, backend_available: bool) -> None:
-    st.subheader("Property Analytics")
+def _render_synthetic_property_analytics(
+    base_url: str,
+    backend_available: bool,
+) -> None:
+    st.info(
+        "Synthetic demonstration mode: descriptive statistics and model training use "
+        "synthetic experiments only. Formal literature Measurements are not mixed in."
+    )
     st.write(
         "Inspect target coverage and associations, then compare a median baseline, "
         "ElasticNet, random forest, and extremely randomized trees."
@@ -823,6 +1086,194 @@ def _render_property_analytics(base_url: str, backend_available: bool) -> None:
         _render_model_card(card)
 
 
+def _render_formal_property_analytics(
+    base_url: str,
+    backend_available: bool,
+) -> None:
+    if not backend_available:
+        st.info("Start the backend to analyze formal literature Measurements.")
+        return
+
+    try:
+        inventory = get_formal_property_options(base_url)
+    except httpx.HTTPError as exc:
+        st.error(_http_error_message(exc))
+        return
+
+    analyzable = [
+        item
+        for item in inventory["properties"]
+        if item["numeric_measurement_count"] > 0 and item["units"]
+    ]
+    st.caption(
+        f"Active formal releases: {inventory['active_release_count']} · "
+        f"formal Measurements: {inventory['total_measurement_count']} · "
+        f"numeric properties: {len(analyzable)}"
+    )
+    if not analyzable:
+        st.info(
+            "No numeric formal Measurements are currently available. "
+            "Unresolved and qualitative records remain in their review sidecars."
+        )
+        return
+
+    property_labels = {
+        (
+            f"{item['label']} · {item['field_code']} "
+            f"({item['numeric_measurement_count']}/{item['total_measurement_count']} numeric)"
+        ): item
+        for item in analyzable
+    }
+    controls = st.columns(3)
+    selected_property_label = controls[0].selectbox(
+        "Formal property",
+        list(property_labels),
+        key="formal-property-field",
+    )
+    selected_property = property_labels[selected_property_label]
+    selected_unit = controls[1].selectbox(
+        "Unit partition",
+        selected_property["units"],
+        key=f"formal-property-unit-{selected_property['field_code']}",
+        help="Different units are analyzed separately and are never silently converted.",
+    )
+    grouping_labels = {
+        "Document": "document_id",
+        "Sample": "sample",
+        "Test method": "test_method_id",
+    }
+    grouping_label = controls[2].selectbox(
+        "Group comparison",
+        list(grouping_labels),
+        key="formal-property-grouping",
+    )
+
+    try:
+        analytics = get_formal_property_analytics(
+            base_url,
+            field_code=selected_property["field_code"],
+            unit=selected_unit,
+            group_by=grouping_labels[grouping_label],
+        )
+    except httpx.HTTPError as exc:
+        st.error(_http_error_message(exc))
+        return
+
+    statistics = analytics["statistics"]
+    metrics = st.columns(6)
+    metrics[0].metric("Included", analytics["available_count"])
+    metrics[1].metric("Non-numeric", analytics["non_numeric_count"])
+    metrics[2].metric("Other unit", analytics["other_unit_count"])
+    metrics[3].metric("Coverage", f"{analytics['coverage_pct']:.1f}%")
+    metrics[4].metric(
+        "Mean",
+        f"{statistics['mean']:.3g} {selected_unit}"
+        if statistics["mean"] is not None
+        else "—",
+    )
+    metrics[5].metric(
+        "Median",
+        f"{statistics['median']:.3g} {selected_unit}"
+        if statistics["median"] is not None
+        else "—",
+    )
+
+    charts = st.columns(2)
+    groups = analytics["grouped_comparisons"]
+    group_figure = go.Figure(
+        go.Bar(
+            x=[item["group"] for item in groups],
+            y=[item["mean"] for item in groups],
+            error_y={
+                "type": "data",
+                "array": [item["standard_deviation"] or 0 for item in groups],
+            },
+            text=[f"n={item['count']}" for item in groups],
+        )
+    )
+    group_figure.update_layout(
+        title=f"Formal mean ± SD by {grouping_label}",
+        xaxis_title=grouping_label,
+        yaxis_title=f"{analytics['field_label']} [{selected_unit}]",
+    )
+    charts[0].plotly_chart(group_figure, width="stretch")
+
+    correlations = analytics["correlations"][:15]
+    if correlations:
+        correlation_figure = go.Figure(
+            go.Bar(
+                x=[item["coefficient"] for item in reversed(correlations)],
+                y=[item["feature"] for item in reversed(correlations)],
+                orientation="h",
+                customdata=[
+                    item["sample_count"] for item in reversed(correlations)
+                ],
+                hovertemplate="ρ=%{x:.3f}<br>n=%{customdata}<extra></extra>",
+            )
+        )
+        correlation_figure.update_layout(
+            title="Cross-property Spearman associations",
+            xaxis_title="Spearman ρ (association, not causation)",
+            yaxis_title="Formal property and unit",
+        )
+        charts[1].plotly_chart(correlation_figure, width="stretch")
+    else:
+        charts[1].info(
+            "No cross-property correlation has at least three shared formal Samples."
+        )
+
+    st.markdown("#### Evidence-bound formal Measurements")
+    table_rows = []
+    for item in analytics["measurements"]:
+        table_rows.append(
+            {
+                "measurement_id": item["measurement_id"],
+                "document_id": item["document_id"],
+                "sample": item["sample_code"],
+                "sample_id": item["sample_id"],
+                "test_method_id": item["test_method_id"],
+                "value": item["numeric_value"],
+                "unit": item["display_unit"],
+                "raw_value": str(item["raw_value"]),
+                "raw_unit": item["raw_unit"] or "",
+                "value_source": item["value_source"],
+                "evidence_ids": ", ".join(item["evidence_ids"]),
+            }
+        )
+    st.dataframe(table_rows, width="stretch", hide_index=True)
+    st.caption(analytics["disclaimer"])
+    st.info(
+        "Predictive model training is intentionally disabled for formal literature "
+        "until coverage and sample sizes are sufficient. Use the explicit synthetic "
+        "demonstration mode for the current model benchmark."
+    )
+
+
+def _render_property_analytics(
+    base_url: str,
+    backend_available: bool,
+) -> None:
+    st.subheader("Property Analytics")
+    source = st.radio(
+        "Analytics data source",
+        ["Formal reviewed literature", "Synthetic demonstration data"],
+        horizontal=True,
+        key="property-analytics-source",
+        help=(
+            "Formal mode reads active release/entity Measurements. Synthetic mode "
+            "uses generated experiments and is never mixed with formal literature."
+        ),
+    )
+    if source == "Formal reviewed literature":
+        st.info(
+            "Source of truth: active formal Literature V2 release/entity data. "
+            "Qualitative, unresolved, and unit-incompatible values remain explicit."
+        )
+        _render_formal_property_analytics(base_url, backend_available)
+        return
+    _render_synthetic_property_analytics(base_url, backend_available)
+
+
 def _render_recommendation_candidate(candidate: dict[str, Any]) -> None:
     st.markdown(f"#### {candidate['candidate_id']} · {candidate['substrate_pair']}")
     metrics = st.columns(5)
@@ -849,7 +1300,7 @@ def _render_recommendation_candidate(candidate: dict[str, Any]) -> None:
         st.markdown("##### Formulation variables")
         st.dataframe(
             [
-                {"variable": key, "value": value}
+                {"variable": key, "value": str(value)}
                 for key, value in candidate["formulation_variables"].items()
             ],
             width="stretch",
@@ -859,7 +1310,7 @@ def _render_recommendation_candidate(candidate: dict[str, Any]) -> None:
         st.markdown("##### Process variables")
         st.dataframe(
             [
-                {"variable": key, "value": value}
+                {"variable": key, "value": str(value)}
                 for key, value in candidate["process_variables"].items()
             ],
             width="stretch",
@@ -886,20 +1337,201 @@ def _render_recommendation_candidate(candidate: dict[str, Any]) -> None:
             st.write(f"- {item}")
 
 
-def _render_next_experiment_designer(
+def _render_literature_baseline_candidate(candidate: dict[str, Any]) -> None:
+    st.markdown(
+        f"### {candidate['candidate_id']} · {candidate['sample_code']}"
+    )
+    st.caption(
+        f"{candidate['document_id']} · {candidate['sample_id']} · target "
+        f"{candidate['target_substrate_pair']}"
+    )
+    metrics = st.columns(5)
+    metrics[0].metric("Readiness", f"{candidate['readiness_score']:.0%}")
+    metrics[1].metric("Formulation", len(candidate["formulation_facts"]))
+    metrics[2].metric("Procedures", len(candidate["procedure_steps"]))
+    metrics[3].metric("Methods", len(candidate["test_methods"]))
+    metrics[4].metric("Measurements", len(candidate["measurements"]))
+    st.write(candidate["proposed_use"])
+    if candidate["missing_statuses"]:
+        st.warning("Missing formal data: " + ", ".join(candidate["missing_statuses"]))
+    for risk in candidate["risk_flags"]:
+        st.warning(risk)
+    with st.expander("Formal entities and verbatim evidence"):
+        sections = (
+            ("FormulationFacts", "formulation_facts"),
+            ("ProcedureSteps", "procedure_steps"),
+            ("TestMethods", "test_methods"),
+            ("Measurements", "measurements"),
+        )
+        for title, key in sections:
+            st.markdown(f"**{title} ({len(candidate[key])})**")
+            if candidate[key]:
+                st.dataframe(
+                    _formal_entity_rows(candidate[key]),
+                    width="stretch",
+                    hide_index=True,
+                )
+        canonical_count = len(candidate["evidence"])
+        raw_count = candidate.get("raw_evidence_anchor_count", canonical_count)
+        aliases_folded = candidate.get("evidence_aliases_folded", 0)
+        st.markdown(
+            f"**Evidence ({canonical_count} unique locators · {raw_count} raw anchors)**"
+        )
+        if aliases_folded:
+            st.caption(
+                f"Folded {aliases_folded} same-locator evidence aliases. The canonical "
+                "row retains every original Evidence ID for audit."
+            )
+        evidence_rows = [
+            {
+                "evidence_id": item["evidence_id"],
+                "alias_count": len(item.get("alias_evidence_ids", [])),
+                "alias_evidence_ids": ", ".join(item.get("alias_evidence_ids", [])),
+                "page_number": item.get("page_number"),
+                "table_id": item.get("table_id"),
+                "cell_ref": item.get("cell_ref"),
+                "source_quote": item["source_quote"],
+            }
+            for item in candidate["evidence"]
+        ]
+        st.dataframe(evidence_rows, width="stretch", hide_index=True)
+
+
+def _render_literature_next_experiment_designer(base_url: str) -> None:
+    st.info(
+        "Design basis: active formal release/entity data. Results are auditable "
+        "literature baselines; missing formulation, procedure, method, or Measurement "
+        "fields remain explicitly missing."
+    )
+    try:
+        form_options = get_literature_baseline_options(base_url)
+    except httpx.HTTPError:
+        form_options = {
+            "substrate_options": [
+                "PVC",
+                "textile",
+                "PET",
+                "leather",
+                "wood",
+                "steel",
+                "aluminum",
+                "glass",
+            ],
+            "search_suggestions": [],
+        }
+    substrate_options = form_options["substrate_options"]
+    suggestions = form_options["search_suggestions"]
+    all_samples_label = "All formal Samples"
+    suggestion_labels = [all_samples_label] + [item["label"] for item in suggestions]
+    query_by_label = {item["label"]: item["query"] for item in suggestions}
+    with st.form("literature_baseline_designer"):
+        columns = st.columns(2)
+        substrate_a = columns[0].selectbox(
+            "Target substrate A",
+            substrate_options,
+            index=substrate_options.index("PVC") if "PVC" in substrate_options else 0,
+            accept_new_options=True,
+            placeholder="Choose or type a substrate",
+            help=(
+                "Suggestions combine substrates observed in formal TestMethods with "
+                "common laboratory substrates."
+            ),
+            key="literature_target_substrate_a_v2",
+        )
+        substrate_b = columns[1].selectbox(
+            "Target substrate B",
+            substrate_options,
+            index=(
+                substrate_options.index("textile")
+                if "textile" in substrate_options
+                else min(1, len(substrate_options) - 1)
+            ),
+            accept_new_options=True,
+            placeholder="Choose or type a substrate",
+            help=(
+                "Choose a hint or enter a custom target material; custom values are "
+                "never treated as reported literature facts."
+            ),
+            key="literature_target_substrate_b_v2",
+        )
+        sample_selection = st.selectbox(
+            "Optional Sample or document search",
+            suggestion_labels,
+            index=0,
+            accept_new_options=True,
+            filter_mode="fuzzy",
+            placeholder="Choose or type a Sample/document query",
+            help=(
+                "Select a formal Sample or document, or type a Sample code, Sample ID, "
+                "role, or document ID."
+            ),
+            key="literature_sample_document_search_v2",
+        )
+        require_measurement = st.checkbox(
+            "Require at least one formal Measurement",
+            value=True,
+        )
+        submitted = st.form_submit_button(
+            "Find three evidence-backed starting points",
+            type="primary",
+        )
+    if submitted:
+        st.session_state.pop("literature_recommendation_result", None)
+        normalized_substrate_a = str(substrate_a or "").strip()
+        normalized_substrate_b = str(substrate_b or "").strip()
+        if not normalized_substrate_a or not normalized_substrate_b:
+            st.error("Please choose or type both target substrates before searching.")
+            return
+        sample_query = query_by_label.get(
+            str(sample_selection),
+            "" if sample_selection == all_samples_label else str(sample_selection or ""),
+        )
+        try:
+            with st.spinner("Ranking formal Samples and resolving evidence…"):
+                st.session_state["literature_recommendation_result"] = (
+                    generate_literature_baselines(
+                        base_url,
+                        {
+                            "substrate_a": normalized_substrate_a,
+                            "substrate_b": normalized_substrate_b,
+                            "sample_query": sample_query.strip() or None,
+                            "require_measurement": require_measurement,
+                            "limit": 3,
+                        },
+                    )
+                )
+        except httpx.HTTPError as exc:
+            st.error(_http_error_message(exc))
+    result = st.session_state.get("literature_recommendation_result")
+    if not result:
+        return
+    st.warning(result["disclaimer"])
+    st.caption(
+        f"Active formal Samples: {result['active_sample_count']} · "
+        f"eligible: {result['eligible_sample_count']} · {result['search_method']}"
+    )
+    if not result["candidates"]:
+        st.info("No formal Sample matches the selected evidence requirements.")
+        return
+    for candidate in result["candidates"]:
+        _render_literature_baseline_candidate(candidate)
+        st.divider()
+
+
+def _render_synthetic_next_experiment_designer(
     base_url: str,
     backend_available: bool,
 ) -> None:
-    st.subheader("Next Experiment Designer")
-    st.write(
-        "Generate three diverse candidates inside approved raw-material and process "
-        "bounds. Results are ranked hypotheses, not formulation instructions."
+    st.info(
+        "Model basis: synthetic demonstration experiments only. Formal reviewed "
+        "literature and legacy sparse projections are not used to train or rank these "
+        "candidates."
     )
     if not backend_available:
         st.info("Start the backend to generate candidates.")
         return
     try:
-        options = get_experiment_filter_options(base_url)
+        options = get_experiment_filter_options(base_url, source_type="synthetic")
     except httpx.HTTPError as exc:
         st.error(_http_error_message(exc))
         return
@@ -1054,12 +1686,37 @@ def _render_next_experiment_designer(
     if result:
         st.error(result["disclaimer"])
         st.caption(
+            f"Training source: {result['training_data_source']} "
+            f"({result['historical_experiment_count']} experiments) · "
             f"Generated {result['generated_candidates']} · "
             f"valid {result['valid_candidates']} · {result['search_method']}"
         )
         for candidate in result["selected_candidates"]:
             _render_recommendation_candidate(candidate)
             st.divider()
+
+
+def _render_next_experiment_designer(
+    base_url: str,
+    backend_available: bool,
+) -> None:
+    st.subheader("Next Experiment Designer")
+    st.write(
+        "Use formal reviewed literature as the default evidence base, or switch "
+        "explicitly to the synthetic model demonstration."
+    )
+    source = st.radio(
+        "Design data source",
+        ["Formal reviewed literature", "Synthetic demonstration model"],
+        horizontal=True,
+    )
+    if not backend_available:
+        st.info("Start the backend to generate candidates.")
+        return
+    if source == "Formal reviewed literature":
+        _render_literature_next_experiment_designer(base_url)
+    else:
+        _render_synthetic_next_experiment_designer(base_url, backend_available)
 
 
 def _render_report_center(base_url: str, backend_available: bool) -> None:
@@ -1179,6 +1836,666 @@ def _render_report_center(base_url: str, backend_available: bool) -> None:
             st.markdown(report["markdown_content"])
 
 
+def _render_literature_workspace(base_url: str, backend_available: bool) -> None:
+    """Upload, execute, monitor, search, and analyze Literature V2 packages."""
+
+    st.subheader("Literature extraction workspace")
+    st.write(
+        "Upload a native-text journal article, patent, or thesis. Every real DeepSeek run "
+        "requires an explicit cumulative call/token budget; OCR-required files fail closed."
+    )
+    upload, jobs, batches, review, catalog = st.tabs(
+        ["Upload & run", "Jobs", "Batches", "AI/human review & release", "Search & analytics"]
+    )
+
+    with upload:
+        source = st.file_uploader(
+            "Literature source",
+            type=["pdf", "docx", "txt", "md"],
+            key="literature_source_upload",
+            disabled=not backend_available,
+        )
+        metadata_columns = st.columns(3)
+        document_type = metadata_columns[0].selectbox(
+            "Document type",
+            ["journal_article", "patent", "master_thesis", "doctoral_thesis"],
+        )
+        language = metadata_columns[1].selectbox("Language", ["zh", "en", "mixed", "unknown"])
+        index_for_rag = metadata_columns[2].checkbox("Index for RAG", value=True)
+        default_title = Path(source.name).stem if source is not None else ""
+        title = st.text_input("Title", value=default_title, key=f"lit_title_{default_title}")
+        rights_confirmed = st.checkbox(
+            "I confirm this source may be processed for this research workspace.",
+            value=False,
+        )
+        if st.button(
+            "Register and run native-text preflight",
+            type="primary",
+            disabled=source is None or not backend_available or not rights_confirmed,
+        ):
+            assert source is not None
+            try:
+                created = create_literature_job(
+                    base_url,
+                    filename=source.name,
+                    content=source.getvalue(),
+                    title=title or Path(source.name).stem,
+                    document_type=document_type,
+                    language=language,
+                    rights_confirmed=rights_confirmed,
+                    index_for_rag=index_for_rag,
+                )
+                st.session_state["active_literature_job"] = created
+            except httpx.HTTPError as exc:
+                st.error(_http_error_message(exc))
+
+        active: dict[str, Any] | None = st.session_state.get("active_literature_job")
+        if active:
+            metrics = st.columns(5)
+            metrics[0].metric("Status", active["status"])
+            metrics[1].metric("Pages", active["page_count"])
+            metrics[2].metric("Blocks", active["block_count"])
+            metrics[3].metric("Tables", active["table_count"])
+            metrics[4].metric("OCR pages", active["ocr_required_page_count"])
+            st.caption(f"{active['document_id']} · SHA-256 {active['source_sha256']}")
+            if active["warnings"]:
+                st.warning("\n".join(active["warnings"]))
+            if active["status"] in {"ready", "failed", "completed_with_issues"}:
+                run_columns = st.columns(3)
+                mode = run_columns[0].selectbox(
+                    "Execution mode",
+                    ["mock-local", "deepseek"],
+                    key=f"lit_mode_{active['job_id']}",
+                )
+                target = run_columns[1].selectbox(
+                    "Stop after",
+                    [
+                        "stage2",
+                        "stage3a",
+                        "stage3b",
+                        "stage3c",
+                        "stage4a",
+                        "stage4b_ai",
+                    ],
+                    index=5,
+                    key=f"lit_target_{active['job_id']}",
+                )
+                confirm_real = run_columns[2].checkbox(
+                    "Confirm billed DeepSeek run",
+                    disabled=mode != "deepseek",
+                    key=f"lit_confirm_{active['job_id']}",
+                )
+                confirm_pipeline_ai = False
+                pipeline_ai_confidence = 0.8
+                if target == "stage4b_ai":
+                    confirm_pipeline_ai = st.checkbox(
+                        "Delegate final evidence-bound review to AI; "
+                        "uncertain rows stay unresolved.",
+                        disabled=mode != "deepseek",
+                        key=f"lit_pipeline_ai_delegate_{active['job_id']}",
+                    )
+                    pipeline_ai_confidence = float(
+                        st.number_input(
+                            "Pipeline AI final minimum confidence",
+                            min_value=0.5,
+                            max_value=1.0,
+                            value=0.8,
+                            step=0.05,
+                            key=f"lit_pipeline_ai_confidence_{active['job_id']}",
+                        )
+                    )
+                budget: dict[str, int] | None = None
+                if mode == "deepseek":
+                    budget_columns = st.columns(3)
+                    budget = {
+                        "max_billable_calls": int(
+                            budget_columns[0].number_input(
+                                "Max calls", min_value=1, value=80, step=1
+                            )
+                        ),
+                        "max_input_tokens": int(
+                            budget_columns[1].number_input(
+                                "Max input tokens", min_value=1, value=2_000_000, step=10_000
+                            )
+                        ),
+                        "max_output_tokens": int(
+                            budget_columns[2].number_input(
+                                "Max output tokens", min_value=1, value=500_000, step=10_000
+                            )
+                        ),
+                    }
+                if st.button(
+                    "Start pipeline",
+                    type="primary",
+                    disabled=(
+                        (mode == "deepseek" and not confirm_real)
+                        or (target == "stage4b_ai" and not confirm_pipeline_ai)
+                    ),
+                ):
+                    try:
+                        queued = start_literature_job(
+                            base_url,
+                            job_id=active["job_id"],
+                            mode=mode,
+                            target_stage=target,
+                            confirm_real_api=confirm_real,
+                            confirm_ai_final_review=confirm_pipeline_ai,
+                            ai_final_minimum_confidence=pipeline_ai_confidence,
+                            budget=budget,
+                        )
+                        st.session_state["active_literature_job"] = queued
+                        st.success("Job queued. Use the Jobs tab to refresh progress.")
+                    except httpx.HTTPError as exc:
+                        st.error(_http_error_message(exc))
+
+    with jobs:
+        if st.button("Refresh jobs", disabled=not backend_available):
+            st.session_state.pop("literature_jobs", None)
+        try:
+            inventory = get_literature_jobs(base_url) if backend_available else {"items": []}
+            st.session_state["literature_jobs"] = inventory
+        except httpx.HTTPError as exc:
+            st.error(_http_error_message(exc))
+            inventory = st.session_state.get("literature_jobs", {"items": []})
+        job_items = inventory.get("items", [])
+        if not job_items:
+            st.info("No literature jobs have been registered yet.")
+        else:
+            st.dataframe(
+                [
+                    {
+                        "job_id": item["job_id"],
+                        "document_id": item["document_id"],
+                        "title": item["title"],
+                        "type": item["document_type"],
+                        "status": item["status"],
+                        "target": item.get("target_stage"),
+                        "calls": item.get("usage", {}).get("billable_calls", 0),
+                        "input_tokens": item.get("usage", {}).get("input_tokens", 0),
+                        "updated_at": item["updated_at"],
+                    }
+                    for item in job_items
+                ],
+                width="stretch",
+                hide_index=True,
+            )
+            selected_job = st.selectbox(
+                "Job detail",
+                [item["job_id"] for item in job_items],
+                format_func=lambda value: next(
+                    f"{item['document_id']} · {item['status']}"
+                    for item in job_items
+                    if item["job_id"] == value
+                ),
+            )
+            try:
+                detail = get_literature_job(base_url, selected_job)
+                st.json(detail)
+                if detail.get("artifacts", {}).get("review_workbook"):
+                    workbook = download_literature_workbook(base_url, selected_job)
+                    st.download_button(
+                        "Download review workbook",
+                        data=workbook,
+                        file_name=f"{detail['document_id']}_review.xlsx",
+                        mime=(
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        ),
+                    )
+            except httpx.HTTPError as exc:
+                st.error(_http_error_message(exc))
+
+    with batches:
+        st.caption(
+            "Batch jobs run sequentially, keep per-document checkpoints, and continue after "
+            "ordinary document failures. DeepSeek batches require frozen per-document and "
+            "aggregate budgets."
+        )
+        try:
+            batch_jobs = get_literature_jobs(base_url) if backend_available else {"items": []}
+            batch_inventory = (
+                get_literature_batches(base_url) if backend_available else {"items": []}
+            )
+        except httpx.HTTPError as exc:
+            st.error(_http_error_message(exc))
+            batch_jobs = {"items": []}
+            batch_inventory = {"items": []}
+        eligible = [item for item in batch_jobs.get("items", []) if item["status"] == "ready"]
+        selected = st.multiselect(
+            "Ready documents",
+            [item["job_id"] for item in eligible],
+            format_func=lambda value: next(
+                f"{item['document_id']} · {item['title']}"
+                for item in eligible
+                if item["job_id"] == value
+            ),
+        )
+        controls = st.columns(3)
+        batch_mode = controls[0].selectbox(
+            "Batch mode", ["mock-local", "deepseek"], key="literature_batch_mode"
+        )
+        batch_target = controls[1].selectbox(
+            "Batch target",
+            ["stage2", "stage3a", "stage3b", "stage3c", "stage4a", "stage4b_ai"],
+            index=5,
+            key="literature_batch_target",
+        )
+        confirm_batch = controls[2].checkbox(
+            "Confirm billed batch",
+            disabled=batch_mode != "deepseek",
+            key="literature_batch_confirm",
+        )
+        confirm_batch_ai = False
+        batch_ai_confidence = 0.8
+        if batch_target == "stage4b_ai":
+            confirm_batch_ai = st.checkbox(
+                "Delegate each document's final evidence review to AI",
+                disabled=batch_mode != "deepseek",
+                key="literature_batch_ai_delegate",
+            )
+            batch_ai_confidence = float(
+                st.number_input(
+                    "Batch AI final minimum confidence",
+                    min_value=0.5,
+                    max_value=1.0,
+                    value=0.8,
+                    step=0.05,
+                    key="literature_batch_ai_confidence",
+                )
+            )
+        aggregate_budget = None
+        document_budgets: dict[str, dict[str, int]] = {}
+        if batch_mode == "deepseek":
+            budget_columns = st.columns(3)
+            per_calls = int(budget_columns[0].number_input("Calls/document", 1, 10_000, 80))
+            per_input = int(
+                budget_columns[1].number_input(
+                    "Input tokens/document", 1, 500_000_000, 2_000_000, step=10_000
+                )
+            )
+            per_output = int(
+                budget_columns[2].number_input(
+                    "Output tokens/document", 1, 100_000_000, 500_000, step=10_000
+                )
+            )
+            document_budgets = {
+                job_id: {
+                    "max_billable_calls": per_calls,
+                    "max_input_tokens": per_input,
+                    "max_output_tokens": per_output,
+                }
+                for job_id in selected
+            }
+            aggregate_budget = {
+                "max_billable_calls": per_calls * len(selected),
+                "max_input_tokens": per_input * len(selected),
+                "max_output_tokens": per_output * len(selected),
+            }
+        if st.button(
+            "Freeze and start batch",
+            type="primary",
+            disabled=(
+                not selected
+                or not backend_available
+                or (batch_mode == "deepseek" and not confirm_batch)
+                or (batch_target == "stage4b_ai" and not confirm_batch_ai)
+            ),
+        ):
+            try:
+                created_batch = create_literature_batch(
+                    base_url,
+                    job_ids=selected,
+                    mode=batch_mode,
+                    target_stage=batch_target,
+                    confirm_real_api=confirm_batch,
+                    confirm_ai_final_review=confirm_batch_ai,
+                    ai_final_minimum_confidence=batch_ai_confidence,
+                    aggregate_budget=aggregate_budget,
+                    document_budgets=document_budgets,
+                )
+                start_literature_batch(base_url, created_batch["batch_id"])
+                st.success(f"Batch {created_batch['batch_id']} queued.")
+            except httpx.HTTPError as exc:
+                st.error(_http_error_message(exc))
+        if batch_inventory.get("items"):
+            st.dataframe(
+                [
+                    {
+                        "batch_id": item["batch_id"],
+                        "status": item["status"],
+                        "documents": len(item["items"]),
+                        "target": item["request"]["target_stage"],
+                        "calls": item.get("aggregate_usage", {}).get("billable_calls", 0),
+                        "quality": item.get("quality_summary", {}),
+                    }
+                    for item in batch_inventory["items"]
+                ],
+                width="stretch",
+                hide_index=True,
+            )
+
+    with review:
+        st.caption(
+            "Native-text sources can use delegated AI final review. The AI verifies source-bound "
+            "evidence and excludes ambiguous rows; it is recorded as an LLM actor and never as "
+            "human_accepted. Human workbook import remains available as an alternative."
+        )
+        try:
+            review_jobs = get_literature_jobs(base_url) if backend_available else {"items": []}
+        except httpx.HTTPError as exc:
+            st.error(_http_error_message(exc))
+            review_jobs = {"items": []}
+        reviewable = [
+            item
+            for item in review_jobs.get("items", [])
+            if item.get("artifacts", {}).get("review_workbook")
+        ]
+        if not reviewable:
+            st.info("No Stage 4A workbook is ready for final review.")
+        else:
+            selected_review_job = st.selectbox(
+                "Review job",
+                [item["job_id"] for item in reviewable],
+                format_func=lambda value: next(
+                    f"{item['document_id']} · {item['title']}"
+                    for item in reviewable
+                    if item["job_id"] == value
+                ),
+            )
+            selected_review_record = next(
+                item for item in reviewable if item["job_id"] == selected_review_job
+            )
+            st.markdown("#### Delegated AI final review")
+            if not selected_review_record.get("native_text") or selected_review_record.get(
+                "ocr_blocking_page_count"
+            ):
+                st.warning(
+                    "This source is OCR-required/scanned and remains excluded from "
+                    "ingestion and AI review."
+                )
+            else:
+                ai_controls = st.columns(4)
+                ai_calls = int(
+                    ai_controls[0].number_input(
+                        "AI review max calls", min_value=1, value=80, step=1
+                    )
+                )
+                ai_input = int(
+                    ai_controls[1].number_input(
+                        "AI review input tokens",
+                        min_value=1,
+                        value=2_000_000,
+                        step=10_000,
+                    )
+                )
+                ai_output = int(
+                    ai_controls[2].number_input(
+                        "AI review output tokens",
+                        min_value=1,
+                        value=500_000,
+                        step=10_000,
+                    )
+                )
+                ai_confidence = float(
+                    ai_controls[3].number_input(
+                        "Minimum confidence",
+                        min_value=0.5,
+                        max_value=1.0,
+                        value=0.8,
+                        step=0.05,
+                    )
+                )
+                delegate_ai = st.checkbox(
+                    "Delegate final evidence review to AI; unresolved rows stay excluded.",
+                    key=f"delegate_ai_final_{selected_review_job}",
+                )
+                if st.button(
+                    "Run AI final review",
+                    type="primary",
+                    disabled=not delegate_ai,
+                ):
+                    try:
+                        ai_reviewed = run_literature_ai_final_review(
+                            base_url,
+                            job_id=selected_review_job,
+                            budget={
+                                "max_billable_calls": ai_calls,
+                                "max_input_tokens": ai_input,
+                                "max_output_tokens": ai_output,
+                            },
+                            minimum_confidence=ai_confidence,
+                        )
+                        st.session_state["literature_review_import"] = {
+                            "job_id": selected_review_job,
+                            "workbook_sha256": "ai-final",
+                            "result": ai_reviewed,
+                        }
+                        st.success(
+                            "AI final review completed. Ambiguous/invalid rows remain unresolved."
+                        )
+                        st.json(ai_reviewed)
+                    except httpx.HTTPError as exc:
+                        st.error(_http_error_message(exc))
+            st.divider()
+            st.markdown("#### Optional human workbook round-trip")
+            filled = st.file_uploader(
+                "Completed review workbook",
+                type=["xlsx"],
+                key=f"filled_review_{selected_review_job}",
+            )
+            if filled is not None:
+                filled_digest = hashlib.sha256(filled.getvalue()).hexdigest()
+                if st.button("Run read-only workbook preflight"):
+                    try:
+                        result = preflight_literature_review(
+                            base_url,
+                            job_id=selected_review_job,
+                            filename=filled.name,
+                            content=filled.getvalue(),
+                        )
+                        st.session_state["literature_review_preflight"] = {
+                            "job_id": selected_review_job,
+                            "workbook_sha256": filled_digest,
+                            "result": result,
+                        }
+                    except httpx.HTTPError as exc:
+                        st.error(_http_error_message(exc))
+                preflight_state = st.session_state.get("literature_review_preflight")
+                preflight = (
+                    preflight_state.get("result")
+                    if preflight_state
+                    and preflight_state.get("job_id") == selected_review_job
+                    and preflight_state.get("workbook_sha256") == filled_digest
+                    else None
+                )
+                if preflight is not None:
+                    st.json(preflight)
+                    if preflight.get("valid") and st.button(
+                        "Import explicit human decisions",
+                        type="primary",
+                    ):
+                        try:
+                            imported = import_literature_review(
+                                base_url,
+                                job_id=selected_review_job,
+                                filename=filled.name,
+                                content=filled.getvalue(),
+                            )
+                            st.session_state["literature_review_import"] = {
+                                "job_id": selected_review_job,
+                                "workbook_sha256": filled_digest,
+                                "result": imported,
+                            }
+                            st.success(
+                                "Human decisions imported into an append-only reviewed revision."
+                            )
+                        except httpx.HTTPError as exc:
+                            st.error(_http_error_message(exc))
+            imported_state = st.session_state.get("literature_review_import")
+            imported = (
+                imported_state.get("result")
+                if imported_state
+                and imported_state.get("job_id") == selected_review_job
+                else None
+            )
+            if imported is not None:
+                st.json(imported)
+                reviewer = st.text_input("Reviewer identity", key="literature_release_reviewer")
+                confirm_release = st.checkbox(
+                    "I confirm this reviewed package may be released to SQL and ChromaDB.",
+                    key="literature_confirm_release",
+                )
+                if st.button(
+                    "Publish reviewed package",
+                    disabled=not reviewer or not confirm_release,
+                    type="primary",
+                ):
+                    try:
+                        released = release_literature_job(
+                            base_url,
+                            job_id=selected_review_job,
+                            reviewer=reviewer,
+                            confirm_release=confirm_release,
+                        )
+                        st.success(f"Release {released['release_id']} completed.")
+                        st.json(released)
+                    except httpx.HTTPError as exc:
+                        st.error(_http_error_message(exc))
+        if backend_available:
+            try:
+                releases = get_literature_releases(base_url)
+                if releases.get("items"):
+                    st.markdown("#### Released reviewed packages")
+                    st.dataframe(releases["items"], width="stretch", hide_index=True)
+            except httpx.HTTPError as exc:
+                st.error(_http_error_message(exc))
+
+    with catalog:
+        search_mode = st.radio(
+            "Source",
+            ["Human-reviewed releases (SQL + ChromaDB)", "Active Stage 3C working artifacts"],
+            horizontal=True,
+            help=(
+                "Formal releases are the production data plane. Stage 3C artifacts include "
+                "unresolved, quarantined, and assessment records and are shown only for audit."
+            ),
+        )
+        formal_mode = search_mode.startswith("Human-reviewed")
+        try:
+            if backend_available and formal_mode:
+                release_data = get_literature_releases(base_url)
+                documents = [
+                    item
+                    for item in release_data.get("items", [])
+                    if item.get("status") == "released"
+                ]
+                analytics = get_literature_release_analytics(base_url)
+            elif backend_available:
+                catalog_data = get_literature_catalog(base_url)
+                documents = catalog_data.get("items", [])
+                analytics = get_literature_analytics(base_url)
+            else:
+                documents, analytics = [], {}
+        except httpx.HTTPError as exc:
+            st.error(_http_error_message(exc))
+            documents, analytics = [], {}
+        if analytics:
+            metric_columns = st.columns(5)
+            metric_columns[0].metric("Documents", analytics["document_count"])
+            metric_keys = (
+                ["sample", "formulation_fact", "test_method", "measurement"]
+                if formal_mode
+                else ["samples", "formulation_facts", "test_methods", "measurements"]
+            )
+            for index, key in enumerate(metric_keys, start=1):
+                metric_columns[index].metric(
+                    key.replace("_", " ").title(), analytics["entity_totals"].get(key, 0)
+                )
+            chart_data = analytics.get("measurement_fields") or analytics.get("formulation_fields")
+            if chart_data:
+                st.bar_chart(chart_data)
+        document_options = ["All", *[item["document_id"] for item in documents]]
+        search_columns = st.columns(3)
+        selected_document = search_columns[0].selectbox("Document", document_options)
+        entity_type = search_columns[1].selectbox(
+            "Entity",
+            [
+                "All",
+                "samples",
+                "formulation_facts",
+                "procedures",
+                "test_methods",
+                "measurements",
+                "derived_features",
+                "experiment_series",
+            ],
+        )
+        query = search_columns[2].text_input("Search source-derived fields")
+        st.caption(
+            (
+                "Production view: active human-reviewed or owner-delegated formal "
+                "releases indexed in SQL and ChromaDB."
+            )
+            if formal_mode
+            else (
+                "Audit view: active Stage 3C working artifacts may contain unresolved, "
+                "quarantined, or not-computable records and are not formal releases."
+            )
+        )
+        released_entity_type = {
+            "samples": "sample",
+            "formulation_facts": "formulation_fact",
+            "procedures": "procedure_step",
+            "test_methods": "test_method",
+            "measurements": "measurement",
+            "derived_features": "derived_feature",
+            "experiment_series": "experiment_series",
+        }.get(entity_type)
+        try:
+            facts = (
+                hybrid_search_literature(
+                    base_url,
+                    document_id=None if selected_document == "All" else selected_document,
+                    entity_type=released_entity_type,
+                    query=query,
+                    limit=200,
+                )
+                if formal_mode
+                else search_literature_facts(
+                    base_url,
+                    document_id=None if selected_document == "All" else selected_document,
+                    entity_type=None if entity_type == "All" else entity_type,
+                    query=query,
+                    limit=200,
+                )
+            )
+        except httpx.HTTPError as exc:
+            st.error(_http_error_message(exc))
+            facts = {"items": [], "total": 0}
+        st.caption(
+            f"{facts['total']} matching "
+            + ("formal entities" if formal_mode else "Stage 3C working records")
+        )
+        st.dataframe(
+            [
+                {
+                    "document_id": item["document_id"],
+                    "entity_type": item["entity_type"],
+                    "entity_id": item["entity_id"],
+                    "review_authority": item.get("review_authority"),
+                    "vector_score": item.get("vector_score"),
+                    "evidence_ids": item.get("evidence_ids", []),
+                    "data": json.dumps(
+                        item.get("data", item.get("payload", {})),
+                        ensure_ascii=False,
+                    ),
+                }
+                for item in facts["items"]
+            ],
+            width="stretch",
+            hide_index=True,
+        )
+
+
 st.set_page_config(page_title="AquaPU Copilot", page_icon="🧪", layout="wide")
 
 st.title("AquaPU Copilot")
@@ -1188,8 +2505,9 @@ st.caption(
 )
 
 st.warning(
-    "This Demo contains both synthetic records and locally supplied, GPT-5.6-reviewed "
-    "real literature. Select the data source explicitly. Outputs remain research "
+    "This Demo contains both synthetic records and locally supplied, human-reviewed "
+    "or owner-delegated AI-reviewed real literature. Select the data source explicitly. "
+    "Outputs remain research "
     "hypotheses—not industrial, safety, or production recommendations."
 )
 with st.sidebar:
@@ -1232,6 +2550,7 @@ embedding_status.write(f"Embeddings: `{active_embedding}`")
 (
     overview_tab,
     ingestion_tab,
+    literature_tab,
     explorer_tab,
     analytics_tab,
     designer_tab,
@@ -1241,6 +2560,7 @@ embedding_status.write(f"Embeddings: `{active_embedding}`")
     [
         "Overview",
         "Data Ingestion",
+        "Literature Extraction",
         "Experiment Explorer",
         "Property Analytics",
         "Next Experiment Designer",
@@ -1346,6 +2666,9 @@ with ingestion_tab:
 
     _render_lab_report_extraction(api_base_url, backend_available)
     _render_knowledge_ingestion(api_base_url, backend_available)
+
+with literature_tab:
+    _render_literature_workspace(api_base_url, backend_available)
 
 with explorer_tab:
     _render_experiment_explorer(api_base_url, backend_available)

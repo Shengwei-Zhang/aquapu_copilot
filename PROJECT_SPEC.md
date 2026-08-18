@@ -71,9 +71,14 @@ The current release includes:
 - GitHub Actions quality/container jobs, hardened non-root Docker services,
   architecture documentation, data/model cards, and a demo walkthrough.
 
-Autonomous full-corpus processing, OCR correction, automatic literature
-approval, and advanced chemistry calculations remain outside the implemented
-MVP.
+OCR correction and unsupervised database release remain outside the implemented
+MVP. New native-text sources can be processed through a unified, resumable
+production job API and Streamlit page. Real provider execution remains
+explicitly budgeted. Final review may be delegated to the evidence-bound AI
+reviewer; this authority is audited as `ai_final_delegated`, never as human
+approval, and unresolved rows remain excluded. `stage4b_ai` is an end-to-end
+native-text target with a shared cumulative budget, atomic review checkpoints,
+and a per-document run lock; it does not enable OCR or silent promotion.
 
 The two-document literature pilot additionally uses one project-root
 configuration source, one DeepSeek router, one evaluation snapshot, one human
@@ -112,6 +117,30 @@ and explicit real-API budgets.
 Stage 2 does not extract or persist formulations, procedures, measurements, or
 experiment entities. It does not resolve sample relations, calculate chemistry,
 write review workbooks or databases, or process the full corpus.
+
+## Milestone 11 status: unified production literature workspace
+
+The production-facing orchestration layer is implemented without creating a
+parallel extractor:
+
+- content-addressed upload registration for PDF/DOCX/TXT/Markdown;
+- explicit source-rights confirmation and frozen-Gold exclusion;
+- local parse/OCR preflight with OCR disabled;
+- persistent append-only-style JSON job state and atomic updates;
+- one process-wide execution queue and per-stage checkpoint/resume;
+- composition of the existing Stage 2, 3A, 3B, deterministic Stage 3C, and
+  Stage 4A services;
+- one cumulative fail-closed provider budget shared by all semantic stages;
+- atomic raw final-response capture before business validation;
+- optional automatic ChromaDB indexing for evidence-grounded RAG;
+- APIs and Streamlit controls for upload, explicit start, monitoring, workbook
+  download, formal-entity search, and aggregate analytics;
+- read-only discovery of active Stage 3C revisions, excluding stale revision
+  roots from the formal catalog.
+
+The workspace deliberately does not auto-accept unresolved/quarantined facts,
+does not perform OCR, and does not release reviewed data to the experiment
+database without a separate human decision.
 
 ## Acceptance criteria
 

@@ -1,5 +1,7 @@
 """Offline document ingestion and grounded-answer integration tests."""
 
+import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlmodel import Session
@@ -8,9 +10,15 @@ from backend.core.config import Settings
 from backend.domain.assistant import AssistantQueryRequest
 from backend.domain.documents import DocumentMetadata
 from backend.domain.enums import QueryRoute
+from backend.domain.models import (
+    LiteratureEntityRecord,
+    LiteratureEvidenceRecord,
+    LiteratureRelease,
+)
 from backend.llm.mock_client import MockLLMClient
 from backend.repositories.document_repository import DocumentRepository
 from backend.repositories.experiment_repository import ExperimentRepository
+from backend.repositories.literature_release_repository import LiteratureReleaseRepository
 from backend.services.demo_data import generate_demo_experiments
 from backend.services.demo_seed import seed_demo_experiments
 from backend.services.document_ingestion import ingest_knowledge_document
@@ -59,6 +67,42 @@ def test_offline_rag_ingests_retrieves_and_cites(
     assert answer.sources[0].quote
 
 
+def test_real_corpus_disclaimer_does_not_call_reviewed_evidence_synthetic(
+    db_session: Session,
+    tmp_path: Path,
+) -> None:
+    store = ChromaVectorStore(tmp_path / "chroma-real", MockLLMClient())
+    store.upsert_formal_entities(
+        document_id="LIT-REAL-1",
+        release_id="LREL-1",
+        entities=[
+            {
+                "entity_type": "formulation_fact",
+                "entity_id": "FACT-1",
+                "searchable_text": "polyurethane formulation polyol isocyanate",
+                "evidence_ids": ["EVD-1"],
+                "source_quote": "A polyurethane formulation used a polyol and isocyanate.",
+                "title": "Reviewed article",
+                "document_type": "journal_article",
+            }
+        ],
+    )
+
+    answer = answer_query(
+        AssistantQueryRequest(
+            question="What evidence is available about polyurethane formulations?",
+            route=QueryRoute.LITERATURE_RAG,
+            corpus_source="real",
+        ),
+        experiment_repository=ExperimentRepository(db_session),
+        vector_store=store,
+    )
+
+    assert answer.insufficient_evidence is False
+    assert "reviewed formal releases" in answer.conflicting_or_missing_evidence
+    assert "synthetic" not in answer.conflicting_or_missing_evidence
+
+
 def test_structured_and_out_of_scope_routes(
     db_session: Session,
     tmp_path: Path,
@@ -83,3 +127,83 @@ def test_structured_and_out_of_scope_routes(
     assert structured.experiment_evidence
     assert out_of_scope.route == QueryRoute.OUT_OF_SCOPE
     assert out_of_scope.insufficient_evidence is True
+
+
+def test_real_structured_route_uses_formal_release_entities(
+    db_session: Session,
+    tmp_path: Path,
+) -> None:
+    release = LiteratureRelease(
+        release_id="LREL-FORMAL-1",
+        document_id="LIT-FORMAL-1",
+        source_sha256="a" * 64,
+        package_sha256="b" * 64,
+        review_revision_id="review-r1",
+        review_artifact_path="review.json",
+        reviewer="reviewer",
+        status="released",
+        entity_count=2,
+        evidence_count=1,
+        manifest_json='{"review_authority":"human_roundtrip"}',
+        created_at=datetime.now(UTC),
+    )
+    entities = [
+        LiteratureEntityRecord(
+            release_id=release.release_id,
+            document_id=release.document_id,
+            entity_type="sample",
+            entity_id="SMP-FORMAL-1",
+            sample_id="SMP-FORMAL-1",
+            evidence_ids_json='["EVD-FORMAL-1"]',
+            searchable_text="WBPU/MLA-4",
+            payload_json=json.dumps({"sample_code": "WBPU/MLA-4"}),
+        ),
+        LiteratureEntityRecord(
+            release_id=release.release_id,
+            document_id=release.document_id,
+            entity_type="procedure_step",
+            entity_id="STEP-FORMAL-1",
+            sample_id="SMP-FORMAL-1",
+            evidence_ids_json='["EVD-FORMAL-1"]',
+            searchable_text="disperse the prepolymer in water",
+            payload_json=json.dumps(
+                {
+                    "sample_id": "SMP-FORMAL-1",
+                    "sequence": 1,
+                    "action": "Disperse the prepolymer in water.",
+                }
+            ),
+        ),
+    ]
+    evidence = [
+        LiteratureEvidenceRecord(
+            release_id=release.release_id,
+            document_id=release.document_id,
+            evidence_id="EVD-FORMAL-1",
+            page_number=4,
+            source_quote="The prepolymer was dispersed in water to prepare WBPU/MLA-4.",
+            locator_json='{"locator_type":"page"}',
+        )
+    ]
+    formal_repository = LiteratureReleaseRepository(db_session)
+    formal_repository.replace_release(release, entities, evidence)
+    store = ChromaVectorStore(tmp_path / "formal-structured", MockLLMClient())
+
+    answer = answer_query(
+        AssistantQueryRequest(
+            question="How was WBPU/MLA-4 synthesized?",
+            route=QueryRoute.STRUCTURED_DATA,
+            corpus_source="real",
+        ),
+        experiment_repository=ExperimentRepository(db_session),
+        formal_release_repository=formal_repository,
+        vector_store=store,
+    )
+
+    assert answer.insufficient_evidence is False
+    assert answer.experiment_evidence
+    assert {source.source_type for source in answer.sources} == {
+        "formal_release_entity"
+    }
+    assert answer.sources[0].source_id == "LIT-FORMAL-1"
+    assert "gpt56_reviewed_literature" not in answer.rendered_markdown

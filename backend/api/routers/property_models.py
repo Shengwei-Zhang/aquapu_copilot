@@ -9,6 +9,9 @@ from backend.api.dependencies import ensure_writes_allowed
 from backend.core.config import get_settings
 from backend.core.database import get_session
 from backend.domain.modeling import (
+    FormalPropertyAnalyticsResponse,
+    FormalPropertyGrouping,
+    FormalPropertyOptionsResponse,
     ModelCard,
     ModelListResponse,
     PropertyAnalyticsResponse,
@@ -16,7 +19,12 @@ from backend.domain.modeling import (
     TrainModelRequest,
 )
 from backend.repositories.experiment_repository import ExperimentRepository
+from backend.repositories.literature_release_repository import LiteratureReleaseRepository
 from backend.repositories.model_repository import ModelRepository
+from backend.services.formal_property_analytics import (
+    analyze_formal_property,
+    formal_property_options,
+)
 from backend.services.modeling_service import train_property_model
 from backend.services.property_analytics import analyze_property
 
@@ -32,6 +40,44 @@ GroupingField = Literal[
 
 
 @router.get(
+    "/analytics/formal-properties",
+    response_model=FormalPropertyOptionsResponse,
+)
+def get_formal_property_options(
+    session: SessionDependency,
+) -> FormalPropertyOptionsResponse:
+    """Return analyzable fields from active formal Literature V2 releases."""
+
+    return formal_property_options(LiteratureReleaseRepository(session))
+
+
+@router.get(
+    "/analytics/formal-properties/{field_code}",
+    response_model=FormalPropertyAnalyticsResponse,
+)
+def get_formal_property_analytics(
+    field_code: str,
+    session: SessionDependency,
+    unit: Annotated[str | None, Query()] = None,
+    group_by: Annotated[FormalPropertyGrouping, Query()] = "document_id",
+) -> FormalPropertyAnalyticsResponse:
+    """Analyze one formal field without mixing units or synthetic records."""
+
+    try:
+        return analyze_formal_property(
+            LiteratureReleaseRepository(session),
+            field_code=field_code,
+            unit=unit,
+            group_by=group_by,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+
+@router.get(
     "/analytics/properties/{target}",
     response_model=PropertyAnalyticsResponse,
 )
@@ -42,7 +88,7 @@ def get_property_analytics(
 ) -> PropertyAnalyticsResponse:
     """Return auditable descriptive and correlation analysis."""
 
-    details = ExperimentRepository(session).all_details()
+    details = ExperimentRepository(session).all_details(source_type="synthetic")
     return analyze_property(details, target, group_by)
 
 
@@ -55,7 +101,7 @@ def train_model(
     """Train and persist an exploratory model after baseline comparison."""
 
     try:
-        details = ExperimentRepository(session).all_details()
+        details = ExperimentRepository(session).all_details(source_type="synthetic")
         card, _ = train_property_model(
             details,
             request,

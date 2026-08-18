@@ -146,6 +146,28 @@ def test_unit_conversion_decimal() -> None:
     assert not bad.ok
 
 
+def test_percent_value_basis_families_are_not_interconverted() -> None:
+    assert not convert_unit(
+        raw_value="45", raw_unit="wt%", target_unit="fraction"
+    ).ok
+    assert not convert_unit(
+        raw_value="45", raw_unit="mol%", target_unit="fraction"
+    ).ok
+    assert not convert_unit(
+        raw_value="45", raw_unit="mol%", target_unit="wt%"
+    ).ok
+    mass_identity = convert_unit(
+        raw_value="45", raw_unit="wt%", target_unit="mass %"
+    )
+    assert mass_identity.ok
+    assert mass_identity.identity
+    molar_identity = convert_unit(
+        raw_value="45", raw_unit="mol%", target_unit="mole %"
+    )
+    assert molar_identity.ok
+    assert molar_identity.identity
+
+
 def test_slash_eda_mla_split() -> None:
     assert parse_slash_value("0.011/0.003") == (0.011, 0.003)
     row = {
@@ -302,6 +324,62 @@ def test_tr_excludes_unresolved_and_uses_ordered_steps() -> None:
     assert len(features) == 3
     assert all(f.calculation_status == CalculationStatus.COMPUTED for f in features)
     assert features[0].normalized_value == "prepolymerize"
+
+
+def test_tr_requires_explicit_or_procedure_level_sample_applicability() -> None:
+    sample = Sample(
+        sample_id="SMP-1",
+        document_id="DOC-1",
+        sample_code="WPU-A",
+        normalized_sample_code="wpu-a",
+        creation_basis="exact_sample_code",
+        identity_evidence_ids=["EV-1"],
+        evidence=[_anchor()],
+        schema_version=PU_SEMANTIC_SCHEMA_VERSION,
+        field_dictionary_version=PU_FIELD_DICTIONARY_VERSION,
+    )
+    steps = [
+        ProcedureStep(
+            step_id=f"STEP-{index}",
+            procedure_id="PROC-1",
+            sequence=index,
+            action=f"action-{index}",
+            evidence=_anchor(),
+            evidence_ids=["EV-1"],
+            operation=ProcedureOperation.OTHER,
+            canonical_field_code="process.synthesis_prepolymerization",
+            schema_version=PU_SEMANTIC_SCHEMA_VERSION,
+            field_dictionary_version=PU_FIELD_DICTIONARY_VERSION,
+        )
+        for index in range(1, 4)
+    ]
+    excluded = compute_process_tr_views(
+        document_id="DOC-1",
+        sample=sample,
+        steps=steps,
+        unresolved_procedure_candidate_ids=set(),
+        procedure_sample_ids_by_id={"PROC-1": {"SMP-OTHER"}},
+    )
+    assert all(
+        feature.calculation_status == CalculationStatus.NOT_COMPUTABLE
+        for feature in excluded
+    )
+
+    inherited = compute_process_tr_views(
+        document_id="DOC-1",
+        sample=sample,
+        steps=steps,
+        unresolved_procedure_candidate_ids=set(),
+        procedure_sample_ids_by_id={"PROC-1": {"SMP-1"}},
+    )
+    assert all(
+        feature.calculation_status == CalculationStatus.COMPUTED
+        for feature in inherited
+    )
+    assert all(
+        "procedure_sample_inheritance:PROC-1" in feature.calculation_warnings
+        for feature in inherited
+    )
 
 
 def test_raw_source_unchanged_after_normalization_copy() -> None:

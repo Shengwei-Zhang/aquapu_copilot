@@ -84,6 +84,30 @@ def resolve_route(context: TaskContext, policy: RoutingPolicy) -> RouteDecision:
                 _procedure_pro_high_profile(policy.profile(context.task_type)),
                 reasons or ["procedure_branch_default_pro_high"],
             ).model_copy(update={"complexity_score": score})
+    elif context.task_type == TaskType.LITERATURE_PU_EXTRACTION_COMPLETENESS_AUDIT:
+        audit_class = str(context.metadata.get("audit_route_class") or "complex")
+        base = policy.profile(context.task_type)
+        if audit_class == "clear":
+            decision = _decision(
+                context,
+                policy,
+                _flash_simple_profile(base),
+                ["completeness_clear_single_pack"],
+            )
+        elif audit_class == "cross_pack":
+            decision = _decision(
+                context,
+                policy,
+                _pro_medium_profile(base),
+                ["completeness_cross_pack_or_multi_header"],
+            )
+        else:
+            decision = _decision(
+                context,
+                policy,
+                _completeness_pro_high_profile(base),
+                ["completeness_explicit_complex_relation"],
+            )
     elif context.risk_level == RiskLevel.CRITICAL or complexity == TaskComplexity.CRITICAL:
         decision = _decision(
             context,
@@ -153,7 +177,58 @@ def resolve_route(context: TaskContext, policy: RoutingPolicy) -> RouteDecision:
             _pro_high_profile(policy.profile(context.task_type)),
             ["ambiguous_relationship"],
         )
-    return decision
+    return _apply_recovery_overrides(decision, context, policy)
+
+
+def _apply_recovery_overrides(
+    decision: RouteDecision,
+    context: TaskContext,
+    policy: RoutingPolicy,
+) -> RouteDecision:
+    """Bounded recovery may raise output reserve or lower thinking effort."""
+
+    metadata = context.metadata or {}
+    updates: dict[str, object] = {}
+    rationales = list(decision.rationale_codes)
+    effort = metadata.get("explicit_reasoning_effort")
+    if isinstance(effort, str) and effort in {"medium", "high", "max"}:
+        updates["reasoning_effort"] = effort
+        rationales.append(f"recovery_reasoning_effort_{effort}")
+    if metadata.get("explicit_thinking_mode") == "disabled":
+        updates["thinking_mode"] = ThinkingMode.DISABLED
+        updates["reasoning_effort"] = None
+        rationales.append("recovery_thinking_disabled")
+    max_out = metadata.get("max_output_tokens_override")
+    if isinstance(max_out, int) and max_out > 0 and decision.model_name:
+        model_config = policy.model_config_for(decision.model_name)
+        safety = max(
+            policy.safety_margin_tokens,
+            math.ceil(model_config.context_window * policy.safety_margin_fraction),
+        )
+        # Keep enough room for the estimated input.
+        ceiling = max(
+            1024,
+            model_config.context_window - safety - max(context.input_token_estimate, 1),
+        )
+        bounded = min(max_out, ceiling)
+        updates["max_output_tokens"] = bounded
+        updates["effective_input_limit"] = (
+            model_config.context_window - bounded - safety
+        )
+        rationales.append("recovery_output_reserve")
+    if metadata.get("strict_no_recovery"):
+        updates["max_retries"] = 0
+        rationales.append("strict_no_recovery")
+    if metadata.get("recovery_branch"):
+        rationales.append(f"recovery_{metadata['recovery_branch']}")
+        updates["route_override"] = True
+        updates["override_reason"] = str(metadata.get("recovery_branch"))
+    if not updates:
+        return decision
+    rationale_codes = list(dict.fromkeys([*rationales, *decision.rationale_codes]))
+    updates["rationale_codes"] = rationale_codes
+    updates["route_reason_codes"] = list(rationale_codes)
+    return decision.model_copy(update=updates)
 
 
 def procedure_branch_complexity_score(
@@ -357,9 +432,38 @@ def _pro_high_profile(base: RouteProfile) -> RouteProfile:
             "tier": ModelTier.PRO,
             "thinking": ThinkingMode.ENABLED,
             "reasoning_effort": "high",
-            "max_output_tokens": max(base.max_output_tokens, 12288),
+            # Reasoning tokens share the completion budget; keep headroom for JSON.
+            "max_output_tokens": max(base.max_output_tokens, 24576),
             "timeout_seconds": max(base.timeout_seconds, 240),
             "max_retries": 2,
+            "max_concurrency": 1,
+        }
+    )
+
+
+def _pro_medium_profile(base: RouteProfile) -> RouteProfile:
+    return base.model_copy(
+        update={
+            "tier": ModelTier.PRO,
+            "thinking": ThinkingMode.ENABLED,
+            "reasoning_effort": "medium",
+            "max_output_tokens": min(base.max_output_tokens, 8192),
+            "timeout_seconds": max(base.timeout_seconds, 180),
+            "max_retries": 1,
+            "max_concurrency": 1,
+        }
+    )
+
+
+def _completeness_pro_high_profile(base: RouteProfile) -> RouteProfile:
+    return base.model_copy(
+        update={
+            "tier": ModelTier.PRO,
+            "thinking": ThinkingMode.ENABLED,
+            "reasoning_effort": "high",
+            "max_output_tokens": min(base.max_output_tokens, 8192),
+            "timeout_seconds": max(base.timeout_seconds, 240),
+            "max_retries": 1,
             "max_concurrency": 1,
         }
     )

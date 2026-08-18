@@ -11,6 +11,7 @@ from backend.api.routers.assistant import router as assistant_router
 from backend.api.routers.documents import router as documents_router
 from backend.api.routers.experiments import router as experiments_router
 from backend.api.routers.extraction_reviews import router as extraction_reviews_router
+from backend.api.routers.literature import router as literature_router
 from backend.api.routers.pilot_literature import router as pilot_literature_router
 from backend.api.routers.property_models import router as property_models_router
 from backend.api.routers.recommendations import router as recommendations_router
@@ -50,6 +51,7 @@ def create_app() -> FastAPI:
     application.include_router(report_extraction_router, prefix="/api/v1")
     application.include_router(extraction_reviews_router, prefix="/api/v1")
     application.include_router(pilot_literature_router, prefix="/api/v1")
+    application.include_router(literature_router, prefix="/api/v1")
     return application
 
 

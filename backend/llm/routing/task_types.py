@@ -51,6 +51,10 @@ class TaskType(StrEnum):
     LITERATURE_CHEMISTRY_DERIVATION_AUDIT = (
         "literature_chemistry_derivation_audit"
     )
+    LITERATURE_EVIDENCE_BOUND_REVIEW = "literature_evidence_bound_review"
+    LITERATURE_EVIDENCE_BOUND_REVIEW_AMBIGUOUS = (
+        "literature_evidence_bound_review_ambiguous"
+    )
     FIGURE_CLASSIFICATION = "figure_classification"
     TABLE_SEMANTIC_CLASSIFICATION = "table_semantic_classification"
     SINGLE_TABLE_EXTRACTION = "single_table_extraction"

@@ -62,6 +62,7 @@ from backend.services.literature.stage4a_pipeline import (
     Stage4ABlockedError,
     Stage4APipelineService,
 )
+from backend.services.literature.stage4b1_pipeline import Stage4B1PipelineService
 
 
 def build_parser(settings: Settings) -> argparse.ArgumentParser:
@@ -325,6 +326,29 @@ def build_parser(settings: Settings) -> argparse.ArgumentParser:
         default="mock-local",
     )
     stage3c_report.add_argument("--json-output", action="store_true")
+    stage4b1 = corpus_commands.add_parser("stage4b1-one")
+    stage4b1.add_argument("--document-id", required=True)
+    stage4b1.add_argument(
+        "--resume",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+    )
+    stage4b1.add_argument("--allow-real-api", action="store_true")
+    stage4b1.add_argument("--skip-llm-review", action="store_true")
+    stage4b1.add_argument(
+        "--stop-after-stage3a",
+        action="store_true",
+        help="Complete and validate Stage 3A, write a zero-call downstream plan, then stop.",
+    )
+    stage4b1.add_argument(
+        "--deterministic-llm-review",
+        action="store_true",
+        help="Force offline deterministic suggestions (provider_calls=0)",
+    )
+    stage4b1.add_argument("--json-output", action="store_true")
+    stage4b1_resume = corpus_commands.add_parser("stage4b1-resume-check")
+    stage4b1_resume.add_argument("--document-id", required=True)
+    stage4b1_resume.add_argument("--json-output", action="store_true")
     review = literature_commands.add_parser("review")
     review_commands = review.add_subparsers(
         dest="review_command",
@@ -683,6 +707,39 @@ def _corpus_command(args: argparse.Namespace, settings: Settings) -> int:
                 for key, value in payload.items():
                     print(f"{key}={value}")
             return 0
+        if args.corpus_command == "stage4b1-one":
+            # Real API also requires AQUAPU_ALLOW_REAL_API in environment/settings.
+            stage4b1_report = Stage4B1PipelineService(settings).run(
+                document_id=args.document_id,
+                resume=args.resume,
+                allow_real_api=args.allow_real_api,
+                skip_llm_review=args.skip_llm_review,
+                use_real_llm_review=not args.deterministic_llm_review,
+                stop_after_stage3a=args.stop_after_stage3a,
+            )
+            payload = stage4b1_report.model_dump(mode="json")
+            if args.json_output:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+            else:
+                for key, value in payload.items():
+                    print(f"{key}={value}")
+            return 0 if stage4b1_report.status in {"completed", "partial"} else 1
+        if args.corpus_command == "stage4b1-resume-check":
+            stage4b1_report = Stage4B1PipelineService(settings).resume_check(
+                args.document_id
+            )
+            payload = stage4b1_report.model_dump(mode="json")
+            if args.json_output:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+            else:
+                for key, value in payload.items():
+                    print(f"{key}={value}")
+            ok = (
+                stage4b1_report.resumed
+                and (stage4b1_report.resume_new_billable_calls or 0) == 0
+                and stage4b1_report.status in {"completed", "partial"}
+            )
+            return 0 if ok else 1
     except (
         FileNotFoundError,
         OSError,
@@ -965,7 +1022,11 @@ def _artifact_command(
         rows = service.validate()
         output = settings.evaluation_path("artifact_manifest_validation.csv")
         with output.open("w", encoding="utf-8", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+            writer = csv.DictWriter(
+                handle,
+                fieldnames=list(rows[0]),
+                lineterminator="\n",
+            )
             writer.writeheader()
             writer.writerows(rows)
         print(f"manifest_validation={output}")

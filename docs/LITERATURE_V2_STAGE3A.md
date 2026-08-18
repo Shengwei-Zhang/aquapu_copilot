@@ -34,15 +34,15 @@ tables do not enter fact extraction.
 
 ## Contracts and versions
 
-- schema: `literature-stage3a-v1.0`
-- artifact: `corpus-v2-stage3a-v1.0`
+- schema: `literature-stage3a-v1.1`
+- artifact: `corpus-v2-stage3a-v1.2`
 - field dictionary: `pu-literature-fields-v1.0` (unchanged)
 - locator: `evidence-locator-v1.0`
-- sample/formulation prompt: `literature-pu-sample-formulation-extraction-v1`
-- procedure prompt: `literature-pu-procedure-extraction-v1`
-- test/measurement prompt: `literature-pu-test-measurement-extraction-v1`
-- completeness audit prompt: `literature-pu-extraction-completeness-audit-v1`
-- routing policy: `ds-routing-v1.3`
+- sample/formulation prompt: `literature-pu-sample-formulation-extraction-v2`
+- procedure prompt: `literature-pu-procedure-extraction-v2`
+- test/measurement prompt: `literature-pu-test-measurement-extraction-v2`
+- completeness audit prompt: `literature-pu-extraction-completeness-audit-v3`
+- routing policy: `ds-routing-v1.4`
 
 Candidate envelopes are a Stage 3A-only contract. Formal `Sample`,
 `FormulationFact`, `ProcedureStep`, `TestMethod`, and `Measurement` models are
@@ -102,17 +102,27 @@ Overlapping packs produce deterministic candidate IDs. Exact duplicates are
 marked; conflicting source values generate conflict issues and are never
 auto-overwritten by the latest model response.
 
-Completeness audit confirms primary-pack extractor coverage and data-table row
-consideration. At most one bounded repair is allowed per run; repair results
-re-enter the same evidence validation path. Model self-scores do not replace
-Python coverage statistics.
+Python first confirms primary-pack processing, candidate/evidence disposition,
+data-table row consideration, sample/method linkage, and ID/payload integrity.
+Only remaining semantic gaps enter completeness audit. Every request is a local
+projection containing the current pack, intersecting/origin/supporting
+candidates, necessary sample registry, current tables/issues, and direct
+adjacent context. Unrelated candidates, global issues, secondary content, and
+the repeated field dictionary are excluded. At most one bounded repair is
+allowed per run; repair results re-enter the same evidence validation path.
 
 ## Routes
 
 - Clear prose / simple formulation: Flash, thinking disabled
+- Large structured sample/formulation extraction: Pro, thinking medium
+  (JSON headroom; high reserved for inheritance / cross-pack / audit)
 - Multi-header tables, cross-context methods, sample deixis, bilingual
-  ambiguity: Pro, thinking high
-- Completeness audit: Pro, thinking enabled
+  ambiguity (non-formulation): Pro, thinking high
+- Clear local completeness gap: Flash, thinking disabled
+- Multi-header/cross-pack completeness gap: Pro, thinking medium
+- Explicit inheritance/relationship conflict: Pro, thinking high
+- `output_exhausted` recovery: skip identical Pro/high → Pro/medium retry →
+  one semantic pack split + deterministic merge (fail closed after caps)
 
 All calls go through `RoutedExecutor → DeepSeekRouter → DeepSeekClient`. Prompt,
 schema, routing, model, and thinking participate in the cache key. Schema repair
@@ -129,10 +139,17 @@ Stage 3A writes under `data/real_data/literature/04_stage3a/documents/`:
 - `usage_report.json`
 - `stage3a_report.json`
 - `stage3a_checkpoint.json`
+- `stage3a_batch_progress.json`
+- `stage3a_completeness_audit_progress.json`
+- `stage3a_checkpoint_revalidation.json`
 
 Checkpoint fingerprints include Stage 2 input artifact hashes and output
 SHA-256 digests. A matching completed checkpoint resumes with zero new billable
-calls. Corrupt checkpoint hashes block resume.
+calls. Completed extraction batches persist full candidate/issue payloads,
+record counts, payload hashes, and cache contracts via atomic replacement.
+Recovered payloads are revalidated; same-ID/different-payload checkpoint data
+fails closed. Completeness cache fingerprints are local, so unrelated candidate
+changes do not invalidate every pack.
 
 ## CLI and real pilot
 

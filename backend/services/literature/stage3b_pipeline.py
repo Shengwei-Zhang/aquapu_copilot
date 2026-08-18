@@ -49,6 +49,7 @@ from backend.domain.unified_extraction_schemas import (
     ExperimentSeries,
     FormulationFact,
     Measurement,
+    MissingReason,
     NormalizationStatus,
     ProcedureOperation,
     ProcedureStep,
@@ -1001,6 +1002,26 @@ class Stage3BPipelineService:
                 basis = ValueBasis(value_basis)
             except ValueError:
                 basis = ValueBasis.AS_REPORTED
+            raw_missing_reason = payload.get("missing_reason")
+            formulation_missing_reason = (
+                MissingReason(str(raw_missing_reason))
+                if raw_missing_reason in {item.value for item in MissingReason}
+                else None
+            )
+            if (
+                formulation_missing_reason is None
+                and payload.get("raw_value") is None
+                and payload.get("normalized_value") is None
+                and bool(
+                    payload.get("material_name_raw")
+                    or payload.get("material_name_canonical")
+                )
+                and bool(evidence_ids)
+            ):
+                # A material-presence statement is still a source formulation fact
+                # when the source omits its amount.  Preserve that distinction
+                # explicitly; never invent a numeric value to satisfy the schema.
+                formulation_missing_reason = MissingReason.NOT_REPORTED
             fact = FormulationFact(
                 fact_id=stable_id("FACT", row["candidate_id"]),
                 document_id=document_id,
@@ -1010,6 +1031,7 @@ class Stage3BPipelineService:
                 raw_value=payload.get("raw_value"),
                 raw_unit=payload.get("raw_unit"),
                 value_basis=basis,
+                missing_reason=formulation_missing_reason,
                 evidence_ids=evidence_ids,
                 normalization_status=NormalizationStatus.NOT_REQUESTED,
             )
@@ -1224,6 +1246,15 @@ class Stage3BPipelineService:
                 uncertainty = audit.uncertainty
             else:
                 raw_value = payload.get("raw_value")
+            missing_reason: MissingReason | None = None
+            raw_missing = payload.get("missing_reason")
+            if raw_value is None:
+                if raw_missing in {item.value for item in MissingReason}:
+                    missing_reason = MissingReason(str(raw_missing))
+                else:
+                    # Stage 3A may emit value-less measurement candidates; keep them
+                    # evidence-bound with an explicit missing reason instead of failing.
+                    missing_reason = MissingReason.NOT_REPORTED
             measurements.append(
                 Measurement(
                     measurement_id=stable_id("MEAS", row["candidate_id"]),
@@ -1233,6 +1264,7 @@ class Stage3BPipelineService:
                     property_name=str(payload.get("property_name_raw") or prop),
                     raw_value=raw_value,
                     raw_unit=payload.get("raw_unit"),
+                    missing_reason=missing_reason,
                     measurement_scope="sample",
                     evidence=anchor,
                     evidence_ids=evidence_ids,
@@ -1681,7 +1713,8 @@ class Stage3BPipelineService:
                     "path": file_path.name,
                     "sha256": hashlib.sha256(file_path.read_bytes()).hexdigest(),
                 }
-        path.write_text(
+        temporary = path.with_suffix(f"{path.suffix}.tmp")
+        temporary.write_text(
             json.dumps(
                 {"fingerprint": fingerprint, "completed": True, "artifacts": artifacts},
                 ensure_ascii=False,
@@ -1689,6 +1722,7 @@ class Stage3BPipelineService:
             ),
             encoding="utf-8",
         )
+        temporary.replace(path)
 
     def _checkpoint_outputs_valid(
         self, checkpoint: dict[str, Any], output_dir: Path
@@ -1806,11 +1840,15 @@ def validate_stage3b_artifact_set(output_dir: Path) -> dict[str, Any]:
         issues.append("schema_version mismatch")
     if report.get("artifact_version") != LITERATURE_V2_STAGE3B_ARTIFACT_VERSION:
         issues.append("artifact_version mismatch")
+    if report.get("status") != "resolved":
+        issues.append(f"Unexpected Stage 3B status: {report.get('status')}")
     if usage.get("fallback_calls", 0):
         issues.append("fallback_calls must be zero")
     if report.get("orphan_measurement_count", 0):
         issues.append("orphan_measurement_count must be zero")
-    if package_payload and package_payload.get("document"):
+    if not package_payload or not package_payload.get("document"):
+        issues.append("resolved_document_package must be a complete DocumentPackage")
+    else:
         try:
             package = document_package_from_canonical_payload(package_payload)
             issues.extend(validate_resolved_package(package))

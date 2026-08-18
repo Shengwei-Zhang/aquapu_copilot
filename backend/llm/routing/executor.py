@@ -9,8 +9,9 @@ import threading
 import time
 import uuid
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from datetime import UTC, datetime
-from math import ceil
+from math import ceil, floor
 from pathlib import Path
 from typing import Any, Protocol, TypeVar
 
@@ -18,6 +19,12 @@ from pydantic import BaseModel
 
 from backend.core.config import Settings
 from backend.llm.base import ProviderCallMetrics
+from backend.llm.empty_completion import (
+    EmptyCompletionClass,
+    EmptyCompletionError,
+    EmptyCompletionMeta,
+    sanitize_failure_record,
+)
 from backend.llm.routing.models import (
     ModelTier,
     ProviderProvenance,
@@ -33,6 +40,7 @@ from backend.llm.routing.router import DeepSeekRouter
 from backend.llm.routing.task_types import TaskType
 
 T = TypeVar("T", bound=BaseModel)
+REQUEST_PAYLOAD_HASH_VERSION = "request-payload-hash-v1"
 _LOG_LOCK = threading.Lock()
 ROUTING_USAGE_FIELDS = (
     "request_id",
@@ -88,6 +96,13 @@ class RoutedTextProvider(Protocol):
         """Return final content only; never expose reasoning content."""
 
 
+class RouteResolver(Protocol):
+    """Small router protocol used by scoped execution profiles."""
+
+    def route(self, context: TaskContext) -> RouteDecision:
+        """Return the frozen route for one semantic request."""
+
+
 class RoutedExecutor:
     def __init__(
         self,
@@ -95,10 +110,11 @@ class RoutedExecutor:
         provider: RoutedTextProvider,
         policy: RoutingPolicy,
         settings: Settings,
+        router: RouteResolver | None = None,
     ) -> None:
         self._provider = provider
         self._policy = policy
-        self._router = DeepSeekRouter(policy)
+        self._router: RouteResolver = router or DeepSeekRouter(policy)
         self._settings = settings
 
     @property
@@ -106,12 +122,35 @@ class RoutedExecutor:
         return self._policy
 
     @property
-    def router(self) -> DeepSeekRouter:
+    def router(self) -> RouteResolver:
         return self._router
 
     @property
     def last_call_metrics(self) -> ProviderCallMetrics | None:
         return self._provider.last_call_metrics
+
+    def resolve_cache_key(
+        self,
+        *,
+        context: TaskContext,
+        messages: list[dict[str, str]],
+        prompt_version: str,
+        schema_version: str,
+    ) -> str:
+        """Use the executor's production cache-key path without executing a call."""
+
+        decision = self._router.route(context)
+        return build_route_cache_key(
+            task_type=context.task_type,
+            document_id=context.document_id,
+            input_content_hash=_messages_hash(messages),
+            prompt_version=prompt_version,
+            schema_version=schema_version,
+            routing_policy_version=decision.routing_policy_version,
+            model_name=str(decision.model_name),
+            thinking_mode=decision.thinking_mode,
+            reasoning_effort=decision.reasoning_effort,
+        )
 
     def execute(
         self,
@@ -123,6 +162,8 @@ class RoutedExecutor:
         schema_version: str,
         allow_model_fallback: bool = False,
         bypass_cache: bool = False,
+        write_cache: bool = True,
+        parsed_result_validator: Callable[[T], None] | None = None,
     ) -> RoutedExecutionResult[T]:
         decision = self._router.route(context)
         decision = decision.model_copy(
@@ -146,46 +187,55 @@ class RoutedExecutor:
             decision,
             payload,
         )
-        content_hash = _messages_hash(messages)
-        cache_key = build_route_cache_key(
-            task_type=context.task_type,
-            document_id=context.document_id,
-            input_content_hash=content_hash,
+        cache_key = self.resolve_cache_key(
+            context=context,
+            messages=messages,
             prompt_version=prompt_version,
             schema_version=schema_version,
-            routing_policy_version=decision.routing_policy_version,
-            model_name=str(decision.model_name),
-            thinking_mode=decision.thinking_mode,
-            reasoning_effort=decision.reasoning_effort,
         )
         cache_path = self._settings.deepseek_routing_cache_dir / f"{cache_key}.json"
         if decision.cache_enabled and cache_path.exists() and not bypass_cache:
             cached = json.loads(cache_path.read_text(encoding="utf-8"))
-            parsed = response_model.model_validate(cached["parsed_result"])
-            cached_provenance = [
-                ProviderProvenance.model_validate(item).model_copy(
-                    update={"cache_hit": True, "billable": False}
+            cached_content = str(cached.get("content") or "")
+            if not cached_content.strip() or cached.get("invalid_empty_completion"):
+                # Never treat empty/invalid completions as successful cache hits.
+                cache_path.unlink(missing_ok=True)
+            else:
+                parsed = response_model.model_validate(cached["parsed_result"])
+                if parsed_result_validator is not None:
+                    parsed_result_validator(parsed)
+                cached_provenance = [
+                    ProviderProvenance.model_validate(item).model_copy(
+                        update={"cache_hit": True, "billable": False}
+                    )
+                    for item in cached.get("provider_provenance", [])
+                ]
+                result = RoutedExecutionResult[T](
+                    content=cached_content,
+                    parsed_result=parsed,
+                    route_decision=decision,
+                    model_name=decision.model_name,
+                    thinking_mode=decision.thinking_mode,
+                    reasoning_effort=decision.reasoning_effort,
+                    cache_hit=True,
+                    validation_status="validated",
+                    full_request_token_estimate=full_request_tokens,
+                    soft_limit_exceeded=soft_limit_exceeded,
+                    overrun_reason=("semantic_unit_preserved" if soft_limit_exceeded else None),
+                    provider_provenance=cached_provenance,
                 )
-                for item in cached.get("provider_provenance", [])
-            ]
-            result = RoutedExecutionResult[T](
-                content=str(cached["content"]),
-                parsed_result=parsed,
-                route_decision=decision,
-                model_name=decision.model_name,
-                thinking_mode=decision.thinking_mode,
-                reasoning_effort=decision.reasoning_effort,
-                cache_hit=True,
-                validation_status="validated",
-                full_request_token_estimate=full_request_tokens,
-                soft_limit_exceeded=soft_limit_exceeded,
-                overrun_reason=("semantic_unit_preserved" if soft_limit_exceeded else None),
-                provider_provenance=cached_provenance,
-            )
-            self._record(context, result, success=True)
-            return result
+                self._record(context, result, success=True)
+                return result
         started = time.perf_counter()
-        request_hash = _payload_hash(payload)
+        request_hash = canonical_request_payload_hash(payload)
+        bind_execution = getattr(self._provider, "bind_execution", None)
+        if callable(bind_execution):
+            bind_execution(
+                context=context,
+                decision=decision,
+                canonical_request_sha256=request_hash,
+                cache_key=cache_key,
+            )
         try:
             content = self._provider.generate_routed(
                 payload,
@@ -193,6 +243,16 @@ class RoutedExecutor:
                 timeout_seconds=decision.timeout_seconds,
                 max_retries=decision.max_retries,
             )
+            if not isinstance(content, str) or not content.strip():
+                raise EmptyCompletionError(
+                    "empty content rejected before JSON repair",
+                    meta=_meta_from_metrics(
+                        self._provider.last_call_metrics,
+                        request_hash=request_hash,
+                        decision=decision,
+                        full_request_tokens=full_request_tokens,
+                    ),
+                )
             primary_metrics = self._provider.last_call_metrics
             primary_provenance = _provider_provenance(
                 decision=decision,
@@ -210,11 +270,52 @@ class RoutedExecutor:
                 context=context,
                 schema_version=schema_version,
             )
+            if parsed_result_validator is not None:
+                parsed_result_validator(parsed)
             all_provenance = [primary_provenance, *repair_provenance]
             maximum_request_tokens = max(
                 item.full_request_token_estimate for item in all_provenance
             )
             any_soft_limit_exceeded = any(item.soft_limit_exceeded for item in all_provenance)
+        except EmptyCompletionError as exc:
+            metrics = self._provider.last_call_metrics
+            exc.meta = exc.meta.model_copy(
+                update={
+                    "request_hash": request_hash,
+                    "route_scenario": decision.task_type.value,
+                    "resolved_model": decision.model_name,
+                    "model_tier": decision.model_tier.value,
+                    "thinking_enabled": decision.thinking_mode == ThinkingMode.ENABLED,
+                    "thinking_level": decision.reasoning_effort,
+                    "input_token_estimate": context.input_token_estimate,
+                    "configured_max_output_tokens": decision.max_output_tokens,
+                    "recovery_branch": (context.metadata or {}).get("recovery_branch"),
+                }
+            )
+            self._write_provider_failure(context, exc.meta)
+            result = RoutedExecutionResult[T](
+                route_decision=decision,
+                model_name=decision.model_name,
+                thinking_mode=decision.thinking_mode,
+                reasoning_effort=decision.reasoning_effort,
+                latency_seconds=(
+                    metrics.latency_seconds
+                    if metrics is not None
+                    else time.perf_counter() - started
+                ),
+                input_tokens=metrics.prompt_tokens if metrics else None,
+                output_tokens=metrics.completion_tokens if metrics else None,
+                retry_count=metrics.retry_count if metrics else 0,
+                validation_status="failed",
+                error_type="EmptyCompletionError",
+                fallback_used=False,
+                provider_request_id=(metrics.provider_request_id if metrics else None),
+                full_request_token_estimate=full_request_tokens,
+                soft_limit_exceeded=soft_limit_exceeded,
+                overrun_reason=("semantic_unit_preserved" if soft_limit_exceeded else None),
+            )
+            self._record(context, result, success=False)
+            raise
         except Exception as exc:
             metrics = self._provider.last_call_metrics
             result = RoutedExecutionResult[T](
@@ -261,7 +362,7 @@ class RoutedExecutor:
             overrun_reason=("semantic_unit_preserved" if any_soft_limit_exceeded else None),
             provider_provenance=all_provenance,
         )
-        if decision.cache_enabled:
+        if write_cache and decision.cache_enabled and final_content.strip():
             self._write_cache(
                 cache_path,
                 final_content,
@@ -280,12 +381,17 @@ class RoutedExecutor:
         schema_version: str,
     ) -> tuple[T, str, list[ProviderProvenance]]:
         try:
+            if (context.metadata or {}).get("strict_no_recovery"):
+                return response_model.model_validate_json(content), content, []
             repaired = local_json_repair(content)
             return response_model.model_validate_json(repaired), repaired, []
-        except ValueError as exc:
+        except ValueError as first_exc:
             if context.task_type == TaskType.JSON_REPAIR:
                 raise
-            validation_error = str(exc)
+            if (context.metadata or {}).get("strict_no_recovery"):
+                raise
+            validation_error = str(first_exc)
+            original_exc: Exception = first_exc
         repair_context = TaskContext(
             task_type=TaskType.JSON_REPAIR,
             document_id=context.document_id,
@@ -326,24 +432,54 @@ class RoutedExecutor:
             repair_decision,
             repair_payload,
         )
+        repair_request_hash = _payload_hash(repair_payload)
+        bind_execution = getattr(self._provider, "bind_execution", None)
+        if callable(bind_execution):
+            bind_execution(
+                context=repair_context,
+                decision=repair_decision,
+                canonical_request_sha256=repair_request_hash,
+                cache_key=hashlib.sha256(
+                    f"inline-json-repair-v1:{repair_request_hash}".encode()
+                ).hexdigest(),
+            )
         repaired = self._provider.generate_routed(
             repair_payload,
             response_model,
             timeout_seconds=repair_decision.timeout_seconds,
             max_retries=0,
         )
-        normalized = local_json_repair(repaired)
+        if not isinstance(repaired, str) or not repaired.strip():
+            raise EmptyCompletionError(
+                "empty content rejected during JSON repair",
+                meta=_meta_from_metrics(
+                    self._provider.last_call_metrics,
+                    request_hash=_payload_hash(repair_payload),
+                    decision=repair_decision,
+                    full_request_tokens=repair_tokens,
+                ),
+            )
+        try:
+            normalized = local_json_repair(repaired)
+            parsed = response_model.model_validate_json(normalized)
+        except (ValueError, json.JSONDecodeError) as repair_exc:
+            # One final local salvage of the original payload before fail-closed.
+            try:
+                normalized = local_json_repair(content)
+                parsed = response_model.model_validate_json(normalized)
+            except (ValueError, json.JSONDecodeError):
+                raise repair_exc from original_exc
         provenance = _provider_provenance(
             decision=repair_decision,
             prompt_version="inline-json-repair-v1",
             schema_version=schema_version,
-            request_hash=_payload_hash(repair_payload),
-            response_content=repaired,
+            request_hash=repair_request_hash,
+            response_content=normalized,
             metrics=self._provider.last_call_metrics,
             full_request_tokens=repair_tokens,
             soft_limit_exceeded=soft_exceeded,
         )
-        return response_model.model_validate_json(normalized), normalized, [provenance]
+        return parsed, normalized, [provenance]
 
     def _write_cache(
         self,
@@ -352,6 +488,8 @@ class RoutedExecutor:
         parsed: BaseModel,
         provenance: list[ProviderProvenance],
     ) -> None:
+        if not content.strip():
+            return
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".tmp")
         temporary.write_text(
@@ -366,6 +504,34 @@ class RoutedExecutor:
             encoding="utf-8",
         )
         temporary.replace(path)
+
+    def _write_provider_failure(
+        self,
+        context: TaskContext,
+        meta: EmptyCompletionMeta,
+    ) -> None:
+        root = self._settings.deepseek_routing_cache_dir.parent / "provider_failures"
+        root.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+        path = root / f"{context.document_id or 'unknown'}_{context.task_type.value}_{stamp}.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "document_id": context.document_id,
+                    "task_type": context.task_type.value,
+                    "empty_completion": sanitize_failure_record(meta),
+                    "notes": [
+                        "invalid empty completion; not written to success cache",
+                        "reasoning_content never used as final JSON",
+                    ],
+                },
+                ensure_ascii=False,
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
 
     def _record(
         self,
@@ -422,6 +588,42 @@ class RoutedExecutor:
                 writer.writerow(row)
 
 
+def _meta_from_metrics(
+    metrics: ProviderCallMetrics | None,
+    *,
+    request_hash: str,
+    decision: RouteDecision,
+    full_request_tokens: int,
+) -> EmptyCompletionMeta:
+    klass = EmptyCompletionClass.MALFORMED_PROVIDER_RESPONSE
+    if metrics and metrics.empty_completion_class:
+        try:
+            klass = EmptyCompletionClass(metrics.empty_completion_class)
+        except ValueError:
+            klass = EmptyCompletionClass.MALFORMED_PROVIDER_RESPONSE
+    return EmptyCompletionMeta(
+        request_hash=request_hash,
+        provider="deepseek",
+        route_scenario=decision.task_type.value,
+        resolved_model=decision.model_name,
+        model_tier=decision.model_tier.value,
+        thinking_enabled=decision.thinking_mode == ThinkingMode.ENABLED,
+        thinking_level=decision.reasoning_effort,
+        input_token_estimate=full_request_tokens,
+        configured_max_output_tokens=decision.max_output_tokens,
+        provider_prompt_tokens=metrics.prompt_tokens if metrics else None,
+        provider_completion_tokens=metrics.completion_tokens if metrics else None,
+        finish_reason=metrics.finish_reason if metrics else None,
+        content_length=int(metrics.content_length or 0) if metrics else 0,
+        reasoning_content_length=int(metrics.reasoning_content_length or 0) if metrics else 0,
+        http_status=metrics.http_status if metrics else None,
+        attempt_number=metrics.retry_count if metrics else 0,
+        cache_hit=False,
+        latency_seconds=metrics.latency_seconds if metrics else None,
+        empty_completion_class=klass,
+    )
+
+
 def _with_response_schema(
     messages: list[dict[str, str]],
     response_model: type[BaseModel],
@@ -472,17 +674,45 @@ def estimate_serialized_request_tokens(payload: dict[str, Any]) -> int:
     return max(1, ceil(len(serialized) / 3))
 
 
+def request_token_contract(
+    decision: RouteDecision,
+    payload: dict[str, Any],
+    *,
+    planning_fraction: float = 0.85,
+) -> dict[str, int | bool]:
+    """Return the exact token gate metadata used by planning and execution."""
+
+    if decision.effective_input_limit is None:
+        raise ValueError(f"Route {decision.task_type.value} has no effective model input limit.")
+    if decision.model_context_window is None:
+        raise ValueError(f"Route {decision.task_type.value} has no model context limit.")
+    if not 0 < planning_fraction <= 1:
+        raise ValueError("planning_fraction must be in (0, 1]")
+    serialized_tokens = estimate_serialized_request_tokens(payload)
+    planning_target = floor(decision.effective_input_limit * planning_fraction)
+    return {
+        "serialized_request_token_count": serialized_tokens,
+        "model_context_limit": decision.model_context_window,
+        "configured_max_output_tokens": decision.max_output_tokens,
+        "effective_input_limit": decision.effective_input_limit,
+        "planning_target_limit": planning_target,
+        "headroom": decision.effective_input_limit - serialized_tokens,
+        "within_effective_limit": (serialized_tokens <= decision.effective_input_limit),
+        "within_planning_target": serialized_tokens <= planning_target,
+    }
+
+
 def validate_request_token_limits(
     decision: RouteDecision,
     payload: dict[str, Any],
 ) -> tuple[int, bool]:
-    if decision.effective_input_limit is None:
-        raise ValueError(f"Route {decision.task_type.value} has no effective model input limit.")
-    estimate = estimate_serialized_request_tokens(payload)
-    if estimate > decision.effective_input_limit:
+    contract = request_token_contract(decision, payload)
+    estimate = int(contract["serialized_request_token_count"])
+    effective_limit = int(contract["effective_input_limit"])
+    if not contract["within_effective_limit"]:
         raise ContextWindowExceeded(
             "Serialized request exceeds the routed model effective input limit: "
-            f"{estimate} > {decision.effective_input_limit}"
+            f"{estimate} > {effective_limit}"
         )
     soft_exceeded = (
         decision.soft_input_target_tokens is not None
@@ -560,17 +790,72 @@ def build_route_cache_key(
 
 
 def local_json_repair(content: str) -> str:
+    """Best-effort local salvage for fence/truncated/trailing-comma JSON."""
+
     value = content.strip()
     if value.startswith("```"):
         lines = value.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
         if lines and lines[-1].strip() == "```":
-            value = "\n".join(lines[1:-1])
-    start = value.find("{")
-    end = value.rfind("}")
-    if start >= 0 and end >= start:
-        value = value[start : end + 1]
+            lines = lines[:-1]
+        value = "\n".join(lines).strip()
+    start_obj = value.find("{")
+    start_arr = value.find("[")
+    if start_obj < 0 and start_arr < 0:
+        raise json.JSONDecodeError("No JSON object/array found", value, 0)
+    if start_obj < 0 or (0 <= start_arr < start_obj):
+        start = start_arr
+        closer = "]"
+    else:
+        start = start_obj
+        closer = "}"
+    value = value[start:]
+    end = value.rfind(closer)
+    if end >= 0:
+        candidate = value[: end + 1]
+        candidate = re.sub(r",\s*([}\]])", r"\1", candidate)
+        try:
+            json.loads(candidate)
+            return candidate
+        except json.JSONDecodeError:
+            value = candidate
+    # Truncation salvage: close open strings/brackets.
+    salvaged = _salvage_truncated_json(value)
+    json.loads(salvaged)
+    return salvaged
+
+
+def _salvage_truncated_json(value: str) -> str:
+    in_string = False
+    escape = False
+    stack: list[str] = []
+    for char in value:
+        if in_string:
+            if escape:
+                escape = False
+            elif char == "\\":
+                escape = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+            continue
+        if char in "{[":
+            stack.append("}" if char == "{" else "]")
+        elif char in "}]" and stack and stack[-1] == char:
+            stack.pop()
+    if in_string:
+        value += '"'
+    value = re.sub(r",\s*$", "", value.rstrip())
+    # Drop a trailing incomplete key/value fragment after the last comma/colon.
+    value = re.sub(r",\s*\"[^\"]*\"\s*:\s*(\"[^\"]*)?$", "", value)
+    value = re.sub(r",\s*\"[^\"]*$", "", value)
+    value = re.sub(r",\s*$", "", value)
+    while stack:
+        value += stack.pop()
     value = re.sub(r",\s*([}\]])", r"\1", value)
-    json.loads(value)
     return value
 
 
@@ -633,15 +918,27 @@ def _messages_hash(messages: list[dict[str, str]]) -> str:
     ).hexdigest()
 
 
+def canonical_request_payload_bytes(payload: Any) -> bytes:
+    """Return the one canonical byte representation used for provider identity."""
+
+    return json.dumps(
+        payload,
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+
+
+def canonical_request_payload_hash(payload: Any) -> str:
+    """Hash provider request bytes without whitespace or a trailing newline."""
+
+    return hashlib.sha256(canonical_request_payload_bytes(payload)).hexdigest()
+
+
 def _payload_hash(payload: dict[str, Any]) -> str:
-    return hashlib.sha256(
-        json.dumps(
-            payload,
-            sort_keys=True,
-            ensure_ascii=False,
-            separators=(",", ":"),
-        ).encode()
-    ).hexdigest()
+    """Backward-compatible private alias for the public request hash contract."""
+
+    return canonical_request_payload_hash(payload)
 
 
 def _read_usage(path: Path) -> list[dict[str, str]]:

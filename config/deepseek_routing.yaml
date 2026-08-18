@@ -1,4 +1,4 @@
-version: ds-routing-v1.3
+version: ds-routing-v1.4
 
 models:
   flash:
@@ -63,11 +63,13 @@ routes:
   literature_section_map:
     tier: flash
     thinking: disabled
-    max_output_tokens: 8192
-    timeout_seconds: 150
+    max_output_tokens: 16384
+    # Pro thinking/high escalation (patents/theses) needs a longer read window
+    # and enough completion budget for reasoning + JSON content.
+    timeout_seconds: 480
     max_retries: 2
     max_concurrency: 2
-    soft_input_target_tokens: 12000
+    soft_input_target_tokens: 8000
 
   literature_chunk_classification:
     tier: flash
@@ -98,14 +100,16 @@ routes:
     soft_input_target_tokens: 10000
 
   literature_pu_sample_formulation_extraction_complex:
+    # Large structured sample/formulation extraction: reserve JSON headroom.
+    # high thinking reserved for inheritance ambiguity / cross-pack / audit.
     tier: pro
     thinking: enabled
-    reasoning_effort: high
-    max_output_tokens: 16384
-    timeout_seconds: 240
+    reasoning_effort: medium
+    max_output_tokens: 24576
+    timeout_seconds: 300
     max_retries: 1
     max_concurrency: 1
-    soft_input_target_tokens: 10000
+    soft_input_target_tokens: 8000
 
   literature_pu_procedure_extraction:
     tier: pro
@@ -140,11 +144,12 @@ routes:
     tier: pro
     thinking: enabled
     reasoning_effort: high
-    max_output_tokens: 12288
+    # Keep output compact so pack-batched audits retain input headroom.
+    max_output_tokens: 8192
     timeout_seconds: 240
     max_retries: 1
     max_concurrency: 1
-    soft_input_target_tokens: 12000
+    soft_input_target_tokens: 8000
 
   literature_sample_relation_resolution:
     tier: flash
@@ -213,6 +218,25 @@ routes:
     max_retries: 1
     max_concurrency: 1
     soft_input_target_tokens: 10000
+
+  literature_evidence_bound_review:
+    tier: flash
+    thinking: disabled
+    max_output_tokens: 4096
+    timeout_seconds: 120
+    max_retries: 2
+    max_concurrency: 1
+    soft_input_target_tokens: 8000
+
+  literature_evidence_bound_review_ambiguous:
+    tier: pro
+    thinking: enabled
+    reasoning_effort: medium
+    max_output_tokens: 6000
+    timeout_seconds: 360
+    max_retries: 2
+    max_concurrency: 1
+    soft_input_target_tokens: 12000
 
   figure_classification:
     tier: flash

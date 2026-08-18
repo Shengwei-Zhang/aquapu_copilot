@@ -8,6 +8,10 @@ from pydantic import BaseModel
 T = TypeVar("T", bound=BaseModel)
 
 
+class NonBillableProviderPreflightError(RuntimeError):
+    """A local gate failed before any request reached the provider."""
+
+
 @dataclass(frozen=True)
 class ProviderCallMetrics:
     """Non-sensitive diagnostics for the most recent provider operation."""
@@ -23,6 +27,11 @@ class ProviderCallMetrics:
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     provider_request_id: str | None = None
+    finish_reason: str | None = None
+    content_length: int | None = None
+    reasoning_content_length: int | None = None
+    http_status: int | None = None
+    empty_completion_class: str | None = None
 
 
 class TextGenerationClient(Protocol):

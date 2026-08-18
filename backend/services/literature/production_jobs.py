@@ -1,0 +1,931 @@
+"""Persistent production job orchestration for Literature V2.
+
+The service deliberately composes the existing Stage 2--4 implementations.  It
+does not contain a second extraction pipeline and it never enables a real
+provider implicitly: a real run needs both the deployment gate and an explicit
+cumulative budget on the start request.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import threading
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
+
+from backend.core.config import Settings
+from backend.domain.literature_jobs import (
+    LiteratureAIFinalReviewRequest,
+    LiteratureExecutionMode,
+    LiteratureJobBudget,
+    LiteratureJobListResponse,
+    LiteratureJobRecord,
+    LiteratureJobStartRequest,
+    LiteratureJobStatus,
+    LiteratureStageState,
+    LiteratureTargetStage,
+)
+from backend.domain.literature_v2 import (
+    CorpusManifestEntry,
+    DocumentLanguage,
+    DocumentType,
+    ManifestStatus,
+    ParseOptions,
+)
+from backend.domain.single_document_pipeline import RealAPIBudget
+from backend.llm.budget import BudgetedRoutedProvider
+from backend.llm.deepseek_client import DeepSeekClient
+from backend.llm.mock_client import MockLLMClient
+from backend.llm.routing import create_routed_executor
+from backend.llm.routing.executor import RoutedExecutor
+from backend.llm.routing.models import RouteDecision, TaskContext, ThinkingMode
+from backend.llm.routing.policies import load_routing_policy
+from backend.llm.routing.router import DeepSeekRouter
+from backend.services.literature.ai_final_review import (
+    LiteratureAIFinalReviewService,
+    validate_ai_final_artifact_set,
+)
+from backend.services.literature.artifacts import write_v2_parsed_artifact
+from backend.services.literature.corpus_manifest import (
+    is_excluded_gold_hash,
+    load_literature_v2_config,
+    source_format_for_path,
+    stable_document_id,
+    write_manifest,
+)
+from backend.services.literature.parsers import parser_for_source
+from backend.services.literature.parsers.base import source_document_from_entry
+from backend.services.literature.provider_raw_capture import RawCapturingRoutedProvider
+from backend.services.literature.stage2_pipeline import (
+    Stage2PipelineService,
+    validate_stage2_artifact_set,
+)
+from backend.services.literature.stage3a_pipeline import (
+    Stage3APipelineService,
+    validate_stage3a_artifact_set,
+)
+from backend.services.literature.stage3b_pipeline import (
+    Stage3BPipelineService,
+    validate_stage3b_artifact_set,
+)
+from backend.services.literature.stage3c_pipeline import (
+    Stage3CPipelineService,
+    validate_stage3c_artifact_set,
+)
+from backend.services.literature.stage4a_pipeline import (
+    Stage4APipelineService,
+    validate_stage4a_artifact_set,
+)
+
+JOB_SCHEMA_VERSION = "literature-production-job-v1"
+_STORE_LOCK = threading.RLock()
+_EXECUTION_LOCK = threading.Lock()
+_STAGE_ORDER = tuple(LiteratureTargetStage)
+
+
+class LiteratureJobError(RuntimeError):
+    """Fail-closed production job error."""
+
+
+class _ProductionProfileRouter:
+    """Enforce the frozen production rule that Pro/high is never the default."""
+
+    def __init__(self, settings: Settings, profile: str) -> None:
+        self._router = DeepSeekRouter(load_routing_policy(settings))
+        self._profile = profile
+
+    def route(self, context: TaskContext) -> RouteDecision:
+        decision = self._router.route(context)
+        if decision.model_tier.value != "pro":
+            return decision
+        return decision.model_copy(
+            update={
+                "thinking_mode": ThinkingMode.DISABLED,
+                "reasoning_effort": None,
+                "routing_policy_version": (
+                    f"{decision.routing_policy_version}+{self._profile}"
+                ),
+                "rationale_codes": [
+                    *decision.rationale_codes,
+                    "production_profile_pro_thinking_disabled",
+                ],
+                "route_override": True,
+                "override_reason": self._profile,
+            }
+        )
+
+
+class LiteratureJobStore:
+    """Atomic JSON job store that survives API restarts."""
+
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+        self.root = settings.literature_job_root
+
+    def path(self, job_id: str) -> Path:
+        if not re.fullmatch(r"JOB-[A-F0-9]{20}", job_id):
+            raise LiteratureJobError("Invalid literature job ID")
+        return self.root / job_id / "job.json"
+
+    def write(self, record: LiteratureJobRecord) -> None:
+        with _STORE_LOCK:
+            path = self.path(record.job_id)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+            temporary.write_text(
+                record.model_dump_json(indent=2) + "\n",
+                encoding="utf-8",
+            )
+            os.replace(temporary, path)
+
+    def read(self, job_id: str) -> LiteratureJobRecord:
+        path = self.path(job_id)
+        if not path.is_file():
+            raise KeyError(job_id)
+        return LiteratureJobRecord.model_validate_json(path.read_text(encoding="utf-8"))
+
+    def list(self) -> LiteratureJobListResponse:
+        records: list[LiteratureJobRecord] = []
+        if self.root.is_dir():
+            for path in self.root.glob("JOB-*/job.json"):
+                try:
+                    records.append(
+                        LiteratureJobRecord.model_validate_json(path.read_text(encoding="utf-8"))
+                    )
+                except (OSError, ValueError):
+                    continue
+        records.sort(key=lambda item: item.created_at, reverse=True)
+        return LiteratureJobListResponse(total=len(records), items=records)
+
+    def update(self, job_id: str, **updates: Any) -> LiteratureJobRecord:
+        with _STORE_LOCK:
+            current = self.read(job_id)
+            updates["updated_at"] = datetime.now(UTC)
+            updated = current.model_copy(update=updates)
+            self.write(updated)
+            return updated
+
+
+class LiteratureProductionJobService:
+    """Register uploads, run the shared Literature V2 stages, and expose state."""
+
+    def __init__(self, settings: Settings | None = None) -> None:
+        self.settings = settings or Settings()
+        self.store = LiteratureJobStore(self.settings)
+        self.config = load_literature_v2_config(self.settings.literature_v2_config)
+
+    def create(
+        self,
+        *,
+        content: bytes,
+        filename: str,
+        title: str,
+        document_type: DocumentType,
+        language: DocumentLanguage,
+        rights_confirmed: bool,
+        document_id_override: str | None = None,
+    ) -> LiteratureJobRecord:
+        if not rights_confirmed:
+            raise LiteratureJobError("Source rights must be confirmed before processing")
+        if not content:
+            raise LiteratureJobError("Uploaded source is empty")
+        maximum = self.settings.literature_max_upload_size_mb * 1024 * 1024
+        if len(content) > maximum:
+            raise LiteratureJobError(
+                f"Uploaded source exceeds {self.settings.literature_max_upload_size_mb} MB"
+            )
+        safe_name = _safe_filename(filename)
+        source_format = source_format_for_path(Path(safe_name))
+        if Path(safe_name).suffix.casefold() not in {
+            suffix.casefold() for suffix in self.config.supported_extensions
+        }:
+            raise LiteratureJobError("Unsupported literature source format")
+        digest = hashlib.sha256(content).hexdigest()
+        if is_excluded_gold_hash(digest, self.config):
+            raise LiteratureJobError("Frozen Gold source bytes cannot enter production jobs")
+        document_id = stable_document_id(document_type, digest)
+        if document_id_override is not None:
+            _validate_document_id_override(document_id_override, document_type, digest)
+            document_id = document_id_override
+        job_id = f"JOB-{uuid.uuid4().hex[:20].upper()}"
+        source_dir = self.settings.literature_upload_root / document_id
+        source_dir.mkdir(parents=True, exist_ok=True)
+        stored_name = f"{digest[:16]}_{safe_name}"
+        source_path = source_dir / stored_name
+        if source_path.exists() and source_path.read_bytes() != content:
+            raise LiteratureJobError("Content-addressed upload collision")
+        if not source_path.exists():
+            _atomic_write_bytes(source_path, content)
+        relative_path = source_path.relative_to(self.settings.literature_v2_corpus_root).as_posix()
+        entry = CorpusManifestEntry(
+            document_id=document_id,
+            original_file_name=safe_name,
+            relative_path=relative_path,
+            sha256=digest,
+            file_size_bytes=len(content),
+            language=language,
+            document_type=document_type,
+            is_scanned=False,
+            gold_candidate=False,
+            status=ManifestStatus.VALID,
+            classification_confidence=1.0,
+            classification_reason="user_upload_with_explicit_rights_confirmation",
+            notes="Isolated production job source; OCR disabled.",
+            source_format=source_format,
+        )
+        manifest_path = self.settings.literature_job_root / job_id / "source_manifest.csv"
+        write_manifest(manifest_path, [entry])
+        initial = LiteratureJobRecord(
+            job_id=job_id,
+            document_id=document_id,
+            title=title.strip() or Path(safe_name).stem,
+            original_file_name=safe_name,
+            source_path=source_path.as_posix(),
+            source_sha256=digest,
+            manifest_path=manifest_path.as_posix(),
+            document_type=document_type,
+            language=language,
+            status=LiteratureJobStatus.PREFLIGHTING,
+            rights_confirmed=True,
+            stage_states=[LiteratureStageState(stage=stage) for stage in _STAGE_ORDER],
+        )
+        self.store.write(initial)
+        try:
+            artifact = self._parse(entry)
+        except Exception as exc:
+            failed = self.store.update(
+                job_id,
+                status=LiteratureJobStatus.FAILED,
+                errors=[f"preflight: {type(exc).__name__}: {exc}"],
+                completed_at=datetime.now(UTC),
+            )
+            return failed
+        # OCR is meaningful only for page-image PDFs.  TXT/DOCX quality rules may
+        # flag a short logical page as low-text, but that content is already native.
+        ocr_pages = (
+            artifact.summary.ocr_required_page_count
+            if entry.source_format.value == "pdf"
+            else 0
+        )
+        blocking_ocr_pages, page_exceptions = _classify_native_text_page_exceptions(
+            artifact,
+            is_pdf=entry.source_format.value == "pdf",
+        )
+        status = (
+            LiteratureJobStatus.OCR_REQUIRED
+            if blocking_ocr_pages
+            else LiteratureJobStatus.READY
+        )
+        warnings = list(artifact.warnings)
+        if blocking_ocr_pages:
+            warnings.append(
+                f"{blocking_ocr_pages} content page(s) require OCR; execution is blocked."
+            )
+        if page_exceptions:
+            warnings.append(
+                f"{len(page_exceptions)} sparse/native-quality page(s) received explicit "
+                "non-OCR dispositions; they cannot supply hidden image facts."
+            )
+        return self.store.update(
+            job_id,
+            status=status,
+            native_text=(blocking_ocr_pages == 0 and artifact.summary.block_count > 0),
+            page_count=artifact.summary.page_count,
+            block_count=artifact.summary.block_count,
+            table_count=artifact.summary.table_count,
+            ocr_required_page_count=ocr_pages,
+            ocr_blocking_page_count=blocking_ocr_pages,
+            native_text_page_exceptions=page_exceptions,
+            warnings=warnings,
+        )
+
+    def start(self, job_id: str, request: LiteratureJobStartRequest) -> LiteratureJobRecord:
+        current = self.store.read(job_id)
+        if current.status not in {
+            LiteratureJobStatus.READY,
+            LiteratureJobStatus.FAILED,
+            LiteratureJobStatus.COMPLETED,
+            LiteratureJobStatus.COMPLETED_WITH_ISSUES,
+        }:
+            raise LiteratureJobError(f"Job cannot start from status {current.status.value}")
+        if current.ocr_blocking_page_count:
+            raise LiteratureJobError("OCR-required sources are excluded from current capability")
+        if request.mode == LiteratureExecutionMode.DEEPSEEK:
+            if not self.settings.aquapu_allow_real_api:
+                raise LiteratureJobError("AQUAPU_ALLOW_REAL_API=true is required")
+            if not self.settings.deepseek_api_key:
+                raise LiteratureJobError("DEEPSEEK_API_KEY is required")
+        return self.store.update(
+            job_id,
+            status=LiteratureJobStatus.QUEUED,
+            execution_mode=request.mode,
+            target_stage=request.target_stage,
+            budget=request.budget,
+            routing_profile=request.routing_profile,
+            ai_final_review_delegated=request.confirm_ai_final_review,
+            ai_final_minimum_confidence=request.ai_final_minimum_confidence,
+            stage_states=_complete_stage_state_contract(current.stage_states),
+            errors=[],
+            completed_at=None,
+        )
+
+    def recover_interrupted(
+        self,
+        job_id: str,
+        request: LiteratureJobStartRequest,
+    ) -> LiteratureJobRecord:
+        """Requeue persisted work after a process restart when no stage lock exists."""
+
+        current = self.store.read(job_id)
+        if current.status not in {
+            LiteratureJobStatus.QUEUED,
+            LiteratureJobStatus.RUNNING,
+            LiteratureJobStatus.FAILED,
+            LiteratureJobStatus.COMPLETED_WITH_ISSUES,
+        }:
+            raise LiteratureJobError(f"Job cannot resume from status {current.status.value}")
+        locks = [
+            path
+            for root in (
+                self.settings.literature_v2_stage2_root,
+                self.settings.literature_v2_stage3a_root,
+                self.settings.literature_v2_stage3b_root,
+                self.settings.literature_v2_stage3c_root,
+                self.settings.literature_v2_stage4b_root,
+            )
+            if root.is_dir()
+            for path in root.glob(f"*/{current.document_id}/run.lock")
+        ]
+        if locks:
+            raise LiteratureJobError("An active stage run.lock prevents resume")
+        self.store.update(
+            job_id,
+            status=LiteratureJobStatus.FAILED,
+            warnings=[*current.warnings, "Recovered interrupted API worker from checkpoints."],
+        )
+        return self.start(job_id, request)
+
+    def run(self, job_id: str) -> LiteratureJobRecord:
+        """Run one queued job. A process-wide lock keeps provider concurrency at one."""
+
+        with _EXECUTION_LOCK:
+            record = self.store.read(job_id)
+            if record.status != LiteratureJobStatus.QUEUED:
+                raise LiteratureJobError("Only queued jobs can be executed")
+            self.store.update(
+                job_id,
+                status=LiteratureJobStatus.RUNNING,
+                started_at=datetime.now(UTC),
+            )
+            try:
+                completed = self._run_stages(job_id)
+            except Exception as exc:
+                current = self.store.read(job_id)
+                return self.store.update(
+                    job_id,
+                    status=LiteratureJobStatus.FAILED,
+                    errors=[*current.errors, f"{type(exc).__name__}: {exc}"],
+                    completed_at=datetime.now(UTC),
+                )
+            return self.store.update(
+                job_id,
+                status=(
+                    LiteratureJobStatus.COMPLETED_WITH_ISSUES
+                    if completed.warnings
+                    else LiteratureJobStatus.COMPLETED
+                ),
+                completed_at=datetime.now(UTC),
+            )
+
+    def _parse(self, entry: CorpusManifestEntry) -> Any:
+        source = source_document_from_entry(entry)
+        parser = parser_for_source(
+            source,
+            corpus_root=self.settings.literature_v2_corpus_root,
+            quality_config=self.config.page_quality,
+        )
+        artifact = parser.parse(
+            source,
+            options=ParseOptions(
+                enable_ocr=False,
+                preserve_native_text=True,
+                preserve_ocr_text=True,
+            ),
+        )
+        write_v2_parsed_artifact(
+            artifact,
+            parsed_root=self.settings.literature_v2_parsed_root,
+        )
+        return artifact
+
+    def _run_stages(self, job_id: str) -> LiteratureJobRecord:
+        record = self.store.read(job_id)
+        if record.execution_mode is None or record.target_stage is None:
+            raise LiteratureJobError("Queued job has no execution contract")
+        source_path = Path(record.source_path)
+        if not source_path.is_file():
+            raise LiteratureJobError("Frozen production source is missing")
+        if hashlib.sha256(source_path.read_bytes()).hexdigest() != record.source_sha256:
+            raise LiteratureJobError("Frozen production source SHA changed")
+        manifest_path = Path(record.manifest_path)
+        real = record.execution_mode == LiteratureExecutionMode.DEEPSEEK
+        executor = self._real_executor(job_id, record) if real else None
+        stage2_mode: Literal["real", "mock-local"] = "real" if real else "mock-local"
+        stage3_mode: Literal["real", "mock-local"] = "real" if real else "mock-local"
+        real_budget = _real_budget(record.budget) if real else None
+        stage2_dir = (
+            self.settings.literature_v2_stage2_root
+            / ("real" if real else "mock")
+            / record.document_id
+        )
+        stage3a_dir = self.settings.literature_v2_stage3a_root / stage3_mode / record.document_id
+        stage3b_dir = self.settings.literature_v2_stage3b_root / stage3_mode / record.document_id
+        stage3c_dir = (
+            self.settings.literature_v2_stage3c_root
+            / ("real" if real else "mock-local")
+            / record.document_id
+        )
+        stages = _STAGE_ORDER[: _STAGE_ORDER.index(record.target_stage) + 1]
+        for stage in stages:
+            self._mark_stage(job_id, stage, "running", started_at=datetime.now(UTC))
+            existing = self._validated_existing_artifact_dir(
+                document_id=record.document_id,
+                stage=stage,
+                real=real,
+            )
+            if existing is not None:
+                current = self.store.read(job_id)
+                artifacts = {**current.artifacts, stage.value: existing.as_posix()}
+                if stage == LiteratureTargetStage.STAGE4A:
+                    artifacts["review_workbook"] = (
+                        existing / "review_workbook.xlsx"
+                    ).as_posix()
+                elif stage == LiteratureTargetStage.STAGE4B_AI:
+                    artifacts["stage4b"] = existing.as_posix()
+                    artifacts["ai_final_review_authority"] = "ai_final_delegated"
+                self.store.update(job_id, artifacts=artifacts)
+                self._mark_stage(
+                    job_id,
+                    stage,
+                    "completed",
+                    artifact_dir=existing,
+                    validation_status="valid",
+                    completed_at=datetime.now(UTC),
+                )
+                continue
+            if stage == LiteratureTargetStage.STAGE2:
+                Stage2PipelineService(self.settings, executor=executor).run(
+                    manifest_path=manifest_path,
+                    document_id=record.document_id,
+                    mode=stage2_mode,
+                    stop_after="classification",
+                    resume=True,
+                    allow_real_api=real,
+                    budget=real_budget,
+                )
+                validation = validate_stage2_artifact_set(stage2_dir)
+                artifact_dir = stage2_dir
+            elif stage == LiteratureTargetStage.STAGE3A:
+                Stage3APipelineService(self.settings, executor=executor).run(
+                    document_id=record.document_id,
+                    mode=stage3_mode,
+                    resume=True,
+                    allow_real_api=real,
+                    budget=real_budget,
+                    stage2_dir=stage2_dir,
+                )
+                validation = validate_stage3a_artifact_set(stage3a_dir)
+                artifact_dir = stage3a_dir
+            elif stage == LiteratureTargetStage.STAGE3B:
+                Stage3BPipelineService(self.settings, executor=executor).run(
+                    document_id=record.document_id,
+                    mode=stage3_mode,
+                    resume=True,
+                    allow_real_api=real,
+                    budget=real_budget,
+                    stage2_dir=stage2_dir,
+                    stage3a_dir=stage3a_dir,
+                )
+                validation = validate_stage3b_artifact_set(stage3b_dir)
+                artifact_dir = stage3b_dir
+            elif stage == LiteratureTargetStage.STAGE3C:
+                Stage3CPipelineService(
+                    self.settings,
+                    strict_evidence_bound_derived=True,
+                ).run(
+                    document_id=record.document_id,
+                    mode=("deterministic" if real else "mock-local"),
+                    resume=True,
+                    stage3b_dir=stage3b_dir,
+                    stage3a_dir=stage3a_dir,
+                )
+                validation = validate_stage3c_artifact_set(stage3c_dir)
+                artifact_dir = stage3c_dir
+            elif stage == LiteratureTargetStage.STAGE4A:
+                exporter = Stage4APipelineService(self.settings)
+                report = exporter.export(
+                    document_id=record.document_id,
+                    mode=("real" if real else "mock-local"),
+                    stage3c_dir=stage3c_dir,
+                )
+                artifact_dir = exporter.output_dir(
+                    record.document_id,
+                    "real" if real else "mock-local",
+                )
+                validation = validate_stage4a_artifact_set(artifact_dir)
+                current = self.store.read(job_id)
+                self.store.update(
+                    job_id,
+                    artifacts={
+                        **current.artifacts,
+                        "review_workbook": report.workbook_path,
+                    },
+                )
+            else:
+                if not real or not record.ai_final_review_delegated:
+                    raise LiteratureJobError(
+                        "stage4b_ai requires an explicitly delegated DeepSeek run"
+                    )
+                if record.budget is None:
+                    raise LiteratureJobError("AI-final cumulative budget missing")
+                current_before_review = self.store.read(job_id)
+
+                def persist_review_usage(snapshot: dict[str, int]) -> None:
+                    self.store.update(job_id, usage=snapshot)
+
+                job_root = self.settings.literature_job_root / job_id
+                review_settings = self.settings.model_copy(
+                    update={
+                        "deepseek_routing_cache_dir": job_root / "cache",
+                        "deepseek_routing_usage_path": job_root / "routing_usage.csv",
+                    }
+                )
+                result = LiteratureAIFinalReviewService(review_settings).execute(
+                    job=current_before_review,
+                    request=LiteratureAIFinalReviewRequest(
+                        confirm_ai_final_review=True,
+                        budget=record.budget,
+                        minimum_confidence=record.ai_final_minimum_confidence,
+                    ),
+                    on_usage=persist_review_usage,
+                    initial_usage=current_before_review.usage,
+                    budget_is_cumulative=True,
+                )
+                artifact_dir = Path(result.artifact_dir)
+                validation = validate_ai_final_artifact_set(artifact_dir)
+                current = self.store.read(job_id)
+                warnings = list(current.warnings)
+                if result.unresolved_count:
+                    warnings.append(
+                        f"AI final review retained {result.unresolved_count} unresolved row(s)."
+                    )
+                self.store.update(
+                    job_id,
+                    warnings=list(dict.fromkeys(warnings)),
+                    artifacts={
+                        **current.artifacts,
+                        "stage4b": result.artifact_dir,
+                        "ai_final_review_authority": result.review_authority,
+                    },
+                )
+            if not bool(validation.get("valid")):
+                self._mark_stage(
+                    job_id,
+                    stage,
+                    "failed",
+                    artifact_dir=artifact_dir,
+                    validation_status=str(validation.get("status") or "invalid"),
+                    error="; ".join(str(item) for item in validation.get("issues") or []),
+                    completed_at=datetime.now(UTC),
+                )
+                raise LiteratureJobError(f"{stage.value} artifact validation failed")
+            self._mark_stage(
+                job_id,
+                stage,
+                "completed",
+                artifact_dir=artifact_dir,
+                validation_status="valid",
+                completed_at=datetime.now(UTC),
+            )
+            current = self.store.read(job_id)
+            self.store.update(
+                job_id,
+                artifacts={**current.artifacts, stage.value: artifact_dir.as_posix()},
+            )
+        return self.store.read(job_id)
+
+    def _validated_existing_artifact_dir(
+        self,
+        *,
+        document_id: str,
+        stage: LiteratureTargetStage,
+        real: bool,
+    ) -> Path | None:
+        """Resolve the authoritative active revision before resuming a stage.
+
+        Older production waves wrote append-only revisions plus an active pointer,
+        while the generic job runner originally validated only the document root.
+        Re-running those stages wastes provider calls and can read stale roots.  This
+        resolver accepts only a validator-clean directory contained by the document
+        root; malformed or escaping pointers fail closed.
+        """
+
+        mode = "real" if real else "mock"
+        roots: dict[LiteratureTargetStage, Path] = {
+            LiteratureTargetStage.STAGE2: self.settings.literature_v2_stage2_root
+            / mode
+            / document_id,
+            LiteratureTargetStage.STAGE3A: self.settings.literature_v2_stage3a_root
+            / ("real" if real else "mock-local")
+            / document_id,
+            LiteratureTargetStage.STAGE3B: self.settings.literature_v2_stage3b_root
+            / ("real" if real else "mock-local")
+            / document_id,
+            LiteratureTargetStage.STAGE3C: self.settings.literature_v2_stage3c_root
+            / ("real" if real else "mock-local")
+            / document_id,
+            LiteratureTargetStage.STAGE4A: self.settings.literature_v2_stage4a_root
+            / ("real" if real else "mock-local")
+            / document_id,
+            LiteratureTargetStage.STAGE4B_AI: self.settings.literature_v2_stage4b_root
+            / "real"
+            / document_id,
+        }
+        validators = {
+            LiteratureTargetStage.STAGE2: validate_stage2_artifact_set,
+            LiteratureTargetStage.STAGE3A: validate_stage3a_artifact_set,
+            LiteratureTargetStage.STAGE3B: validate_stage3b_artifact_set,
+            LiteratureTargetStage.STAGE3C: validate_stage3c_artifact_set,
+            LiteratureTargetStage.STAGE4A: validate_stage4a_artifact_set,
+            LiteratureTargetStage.STAGE4B_AI: validate_ai_final_artifact_set,
+        }
+        pointer_names = {
+            LiteratureTargetStage.STAGE2: ("stage2_active_revision.json",),
+            LiteratureTargetStage.STAGE3A: (
+                "stage3a_active_revision.json",
+                "revisions/stage3a_active_revision.json",
+            ),
+            LiteratureTargetStage.STAGE3B: ("stage3b_active_revision.json",),
+            LiteratureTargetStage.STAGE3C: ("stage3c_active_revision.json",),
+            LiteratureTargetStage.STAGE4A: ("stage4a_active_revision.json",),
+            LiteratureTargetStage.STAGE4B_AI: ("stage4b_active_revision.json",),
+        }
+        root_markers = {
+            LiteratureTargetStage.STAGE2: "stage2_report.json",
+            LiteratureTargetStage.STAGE3A: "stage3a_report.json",
+            LiteratureTargetStage.STAGE3B: "stage3b_report.json",
+            LiteratureTargetStage.STAGE3C: "stage3c_report.json",
+            LiteratureTargetStage.STAGE4A: "stage4a_report.json",
+            LiteratureTargetStage.STAGE4B_AI: "ai_final_review_report.json",
+        }
+        root = roots[stage].resolve()
+        validator = validators[stage]
+        for relative_pointer in pointer_names[stage]:
+            pointer = root / relative_pointer
+            if not pointer.is_file():
+                continue
+            try:
+                payload = json.loads(pointer.read_text(encoding="utf-8"))
+            except (OSError, ValueError, TypeError) as exc:
+                raise LiteratureJobError(
+                    f"Invalid {stage.value} active revision pointer"
+                ) from exc
+            value = next(
+                (
+                    payload.get(key)
+                    for key in (
+                        "active_artifacts",
+                        "active_artifact_dir",
+                        "relative_path",
+                        "artifact_dir",
+                    )
+                    if payload.get(key)
+                ),
+                None,
+            )
+            revision = payload.get("active_revision") or payload.get("revision")
+            candidates: list[Path] = []
+            if value:
+                candidate = Path(str(value))
+                if candidate.is_absolute():
+                    candidates.append(candidate)
+                else:
+                    project_candidate = self.settings.project_root / candidate
+                    candidates.append(
+                        project_candidate if project_candidate.exists() else root / candidate
+                    )
+            if revision:
+                candidates.extend(
+                    root / "revisions" / str(revision) / suffix
+                    for suffix in ("active_artifacts", "active_artifacts_revision2", "")
+                )
+            for candidate in candidates:
+                resolved = candidate.resolve()
+                if not resolved.is_relative_to(root):
+                    raise LiteratureJobError(
+                        f"{stage.value} active revision pointer escapes document root"
+                    )
+                validation = validator(resolved)
+                if validation.get("valid"):
+                    return resolved
+            return None
+        if not (root / root_markers[stage]).is_file():
+            return None
+        validation = validator(root)
+        return root if validation.get("valid") else None
+
+    def _real_executor(self, job_id: str, record: LiteratureJobRecord) -> Any:
+        if record.budget is None:
+            raise LiteratureJobError("Real execution budget missing")
+        job_root = self.settings.literature_job_root / job_id
+        routed_settings = self.settings.model_copy(
+            update={
+                "llm_provider": "deepseek",
+                "deepseek_routing_cache_dir": job_root / "cache",
+                "deepseek_routing_usage_path": job_root / "routing_usage.csv",
+                "deepseek_allow_model_fallback": False,
+            }
+        )
+        deepseek = DeepSeekClient(routed_settings, MockLLMClient())
+        capturing = RawCapturingRoutedProvider(
+            deepseek,
+            capture_root=job_root / "raw_provider_responses",
+            forbidden_secrets=(str(routed_settings.deepseek_api_key or ""),),
+        )
+        def persist_usage(usage: dict[str, int]) -> None:
+            self.store.update(job_id, usage=usage)
+
+        budgeted = BudgetedRoutedProvider(
+            capturing,
+            _real_budget(record.budget),
+            # A budget gate must never silently rewrite max_tokens after the
+            # executor has frozen the request identity.  If the remaining output
+            # budget cannot preserve the request, fail before any provider call.
+            preserve_max_output_tokens=True,
+            initial_usage=record.usage,
+            on_snapshot=persist_usage,
+        )
+        if record.routing_profile:
+            return RoutedExecutor(
+                provider=budgeted,
+                policy=load_routing_policy(routed_settings),
+                settings=routed_settings,
+                router=_ProductionProfileRouter(
+                    routed_settings,
+                    record.routing_profile,
+                ),
+            )
+        return create_routed_executor(routed_settings, provider=budgeted)
+
+    def _mark_stage(
+        self,
+        job_id: str,
+        stage: LiteratureTargetStage,
+        status: str,
+        *,
+        artifact_dir: Path | None = None,
+        validation_status: str | None = None,
+        error: str | None = None,
+        started_at: datetime | None = None,
+        completed_at: datetime | None = None,
+    ) -> None:
+        current = self.store.read(job_id)
+        states = []
+        for item in current.stage_states:
+            if item.stage != stage:
+                states.append(item)
+                continue
+            states.append(
+                item.model_copy(
+                    update={
+                        "status": status,
+                        "artifact_dir": (
+                            artifact_dir.as_posix() if artifact_dir else item.artifact_dir
+                        ),
+                        "validation_status": validation_status,
+                        "error": error,
+                        "started_at": started_at or item.started_at,
+                        "completed_at": completed_at,
+                    }
+                )
+            )
+        self.store.update(job_id, stage_states=states)
+
+
+def _real_budget(value: LiteratureJobBudget | None) -> RealAPIBudget:
+    if value is None:
+        raise LiteratureJobError("Real execution budget missing")
+    return RealAPIBudget(**value.model_dump())
+
+
+def _complete_stage_state_contract(
+    states: list[LiteratureStageState],
+) -> list[LiteratureStageState]:
+    """Add newly introduced stages without rewriting persisted stage history."""
+
+    by_stage = {item.stage: item for item in states}
+    return [by_stage.get(stage, LiteratureStageState(stage=stage)) for stage in _STAGE_ORDER]
+
+
+def _safe_filename(filename: str) -> str:
+    name = Path(filename or "upload").name
+    safe = re.sub(r"[^A-Za-z0-9._\-\u4e00-\u9fff]", "_", name)
+    if not safe or safe in {".", ".."}:
+        raise LiteratureJobError("Invalid uploaded filename")
+    return safe
+
+
+def _validate_document_id_override(
+    document_id: str,
+    document_type: DocumentType,
+    digest: str,
+) -> None:
+    """Accept a legacy corpus ID only when its hash suffix and type family are exact."""
+
+    if not re.fullmatch(r"(?:LIT|PAT|THS)-[A-F0-9]{12}", document_id):
+        raise LiteratureJobError("Invalid document ID override")
+    if document_id.split("-", 1)[1] != digest[:12].upper():
+        raise LiteratureJobError("Document ID override does not match source SHA")
+    prefix = document_id.split("-", 1)[0]
+    allowed = {
+        DocumentType.PATENT: {"PAT"},
+        DocumentType.MASTER_THESIS: {"THS", "LIT"},
+        DocumentType.DOCTORAL_THESIS: {"THS", "LIT"},
+        DocumentType.JOURNAL_ARTICLE: {"LIT"},
+    }.get(document_type, {"LIT"})
+    if prefix not in allowed:
+        raise LiteratureJobError("Document ID override is incompatible with document type")
+
+
+def _classify_native_text_page_exceptions(
+    artifact: Any,
+    *,
+    is_pdf: bool,
+) -> tuple[int, list[dict[str, Any]]]:
+    """Separate real OCR blockers from deterministic sparse-page false positives.
+
+    This never recovers image content. Sparse boilerplate/blank pages are excluded,
+    while native table-of-contents text remains usable with an explicit quality waiver.
+    """
+
+    if not is_pdf:
+        return 0, []
+    blocking = 0
+    exceptions: list[dict[str, Any]] = []
+    for page in artifact.pages:
+        if not page.ocr_decision.required:
+            continue
+        issues = {
+            getattr(issue.issue_type, "value", str(issue.issue_type))
+            for issue in page.quality_issues
+        }
+        text = (page.cleaned_text or "").strip()
+        if issues == {"low_language_content"} and page.native_char_count >= 80:
+            exceptions.append(
+                {
+                    "source_page_id": page.source_page_id,
+                    "page_index": page.page_index,
+                    "disposition": "native_text_quality_false_positive",
+                    "native_char_count": page.native_char_count,
+                }
+            )
+        elif page.native_char_count < 80 and _is_sparse_nonsemantic_page(text):
+            exceptions.append(
+                {
+                    "source_page_id": page.source_page_id,
+                    "page_index": page.page_index,
+                    "disposition": "excluded_sparse_or_figure_only_page_no_ocr",
+                    "native_char_count": page.native_char_count,
+                }
+            )
+        else:
+            blocking += 1
+    return blocking, exceptions
+
+
+def _is_sparse_nonsemantic_page(text: str) -> bool:
+    compact = re.sub(r"\s+", "", text)
+    compact = re.sub(r"(?:CN)?\d{6,}[A-Z]?", "", compact, flags=re.IGNORECASE)
+    for token in (
+        "西安工程大学硕士学位论文",
+        "说明书附图",
+        "说明书",
+        "附图",
+        "图",
+        "页",
+        "/",
+    ):
+        compact = compact.replace(token, "")
+    compact = re.sub(r"[0-9.\-]", "", compact)
+    return not compact
+
+
+def _atomic_write_bytes(path: Path, content: bytes) -> None:
+    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    temporary.write_bytes(content)
+    os.replace(temporary, path)

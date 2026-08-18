@@ -245,8 +245,18 @@ def compute_process_tr_views(
     sample: Sample,
     steps: list[ProcedureStep],
     unresolved_procedure_candidate_ids: set[str],
+    procedure_sample_ids_by_id: dict[str, set[str]] | None = None,
 ) -> list[DerivedFeature]:
     """Build Tr1/Tr2/Tr3 ordered views from validated ProcedureSteps only."""
+
+    def applies_to_sample(step: ProcedureStep) -> bool:
+        if procedure_sample_ids_by_id is None:
+            return True
+        if step.applies_to_sample_ids:
+            return sample.sample_id in step.applies_to_sample_ids
+        return sample.sample_id in procedure_sample_ids_by_id.get(
+            step.procedure_id, set()
+        )
 
     usable = [
         step
@@ -257,6 +267,9 @@ def compute_process_tr_views(
         )
         # Exclude steps that were never promoted from Stage 3B unresolved candidates.
         and not step.step_id.startswith("STEP-UNRES")
+        # A process view is valid only when the step applies explicitly to the
+        # sample or inherits applicability from its enclosing procedure.
+        and applies_to_sample(step)
     ]
     # Also filter by lineage hint in calculation warnings path: steps linked via
     # unresolved Stage 3B candidates are identified by caller passing empty usable set.
@@ -295,6 +308,11 @@ def compute_process_tr_views(
             )
             continue
         step = usable[index]
+        applicability_warning = (
+            "explicit_step_sample_applicability"
+            if step.applies_to_sample_ids
+            else f"procedure_sample_inheritance:{step.procedure_id}"
+        )
         features.append(
             DerivedFeature(
                 feature_id=stable_id("DER", document_id, sample.sample_id, code),
@@ -308,6 +326,7 @@ def compute_process_tr_views(
                 calculation_warnings=[
                     "ordered_procedure_view_only",
                     "unresolved_stage3b_procedures_excluded",
+                    applicability_warning,
                 ],
             )
         )
@@ -321,6 +340,7 @@ def compute_all_derived_features(
     facts: list[FormulationFact],
     steps: list[ProcedureStep],
     unresolved_procedure_candidate_ids: set[str],
+    procedure_sample_ids_by_id: dict[str, set[str]] | None = None,
 ) -> list[DerivedFeature]:
     features: list[DerivedFeature] = []
     for sample in samples:
@@ -343,6 +363,7 @@ def compute_all_derived_features(
                 sample=sample,
                 steps=steps,
                 unresolved_procedure_candidate_ids=unresolved_procedure_candidate_ids,
+                procedure_sample_ids_by_id=procedure_sample_ids_by_id,
             )
         )
     return features

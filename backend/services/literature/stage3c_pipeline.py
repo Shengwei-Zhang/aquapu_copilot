@@ -68,7 +68,7 @@ from backend.services.literature.stage3c_slash import (
 )
 from backend.services.literature.stage3c_units import convert_unit, decimal_to_number
 
-Stage3CMode = Literal["dry-run", "mock-local", "real"]
+Stage3CMode = Literal["dry-run", "mock-local", "real", "deterministic"]
 Stage3CResponseT = TypeVar("Stage3CResponseT", bound=BaseModel)
 
 UNIT_PROMPT_VERSION = "literature-pu-unit-basis-normalization-v1"
@@ -135,13 +135,18 @@ class _State:
 
 class Stage3CPipelineService:
     def __init__(
-        self, settings: Settings, executor: RoutedExecutor | None = None
+        self,
+        settings: Settings,
+        executor: RoutedExecutor | None = None,
+        *,
+        strict_evidence_bound_derived: bool = False,
     ) -> None:
         self.settings = settings
         self._executor_override = executor
         self._usage: Stage3CUsageReport | None = None
         self._provider_runs: list[Any] = []
         self._budgeted_provider: BudgetedRoutedProvider | None = None
+        self._strict_evidence_bound_derived = strict_evidence_bound_derived
 
     def run(
         self,
@@ -154,7 +159,7 @@ class Stage3CPipelineService:
         stage3b_dir: Path | None = None,
         stage3a_dir: Path | None = None,
     ) -> Stage3CRunResult:
-        stage_mode = "real" if mode == "real" else "mock-local"
+        stage_mode = "real" if mode in {"real", "deterministic"} else "mock-local"
         stage3b_dir = stage3b_dir or (
             self.settings.literature_v2_stage3b_root / stage_mode / document_id
         )
@@ -185,6 +190,7 @@ class Stage3CPipelineService:
             "dry-run": ArtifactExecutionProvenance.LOCAL_DETERMINISTIC,
             "mock-local": ArtifactExecutionProvenance.MOCK_LOCAL,
             "real": ArtifactExecutionProvenance.DEEPSEEK,
+            "deterministic": ArtifactExecutionProvenance.LOCAL_DETERMINISTIC,
         }[mode]
         metadata = Stage3CArtifactMetadata(
             document_id=document_id,
@@ -292,6 +298,12 @@ class Stage3CPipelineService:
                 steps=steps,
                 unresolved_procedure_candidate_ids=unresolved_proc_ids,
             )
+            derived_assessment = list(derived)
+            if self._strict_evidence_bound_derived:
+                derived = _strict_evidence_bound_derived_features(
+                    derived=derived,
+                    package=package,
+                )
             self._chemistry_audit(
                 document_id=document_id,
                 mode=mode,
@@ -412,6 +424,14 @@ class Stage3CPipelineService:
                 / "slash_expression_disposition.jsonl",
                 "normalization_records": output_dir / "normalization_records.jsonl",
                 "derived_features": output_dir / "derived_features.jsonl",
+                **(
+                    {
+                        "derived_feature_assessment": output_dir
+                        / "derived_feature_assessment.jsonl"
+                    }
+                    if self._strict_evidence_bound_derived
+                    else {}
+                ),
                 "normalization_issues": output_dir / "normalization_issues.jsonl",
                 "normalized_document_package": output_dir
                 / "normalized_document_package.json",
@@ -429,6 +449,11 @@ class Stage3CPipelineService:
                 derived,
                 paths,
             )
+            if self._strict_evidence_bound_derived:
+                _write_jsonl_file(
+                    output_dir / "derived_feature_assessment.jsonl",
+                    [item.model_dump(mode="json") for item in derived_assessment],
+                )
             self._write_checkpoint(checkpoint_path, fingerprint, paths)
             return result
         except Exception as exc:
@@ -473,7 +498,10 @@ class Stage3CPipelineService:
         rows: list[dict[str, Any]],
     ) -> SlashExpressionClassificationResponse:
         if mode == "mock-local" or executor is None:
-            self._require_usage().mock_calls += 1
+            if mode == "mock-local":
+                self._require_usage().mock_calls += 1
+            elif mode != "deterministic":
+                raise Stage3CBlockedError("Missing Stage 3C executor.")
             return SlashExpressionClassificationResponse(
                 proposals=[classify_slash_deterministic(row) for row in rows]
             )
@@ -514,7 +542,10 @@ class Stage3CPipelineService:
         package: DocumentPackage,
     ) -> UnitBasisNormalizationResponse:
         if mode == "mock-local" or executor is None:
-            self._require_usage().mock_calls += 1
+            if mode == "mock-local":
+                self._require_usage().mock_calls += 1
+            elif mode != "deterministic":
+                raise Stage3CBlockedError("Missing Stage 3C executor.")
             proposals = [
                 UnitBasisProposal(
                     entity_id=fact.fact_id,
@@ -524,7 +555,11 @@ class Stage3CPipelineService:
                     if fact.value_basis == ValueBasis.MOLAR
                     else fact.value_basis,
                     convertible=True,
-                    reason="mock molar/identity normalization",
+                    reason=(
+                        "mock molar/identity normalization"
+                        if mode == "mock-local"
+                        else "deterministic allowlist identity normalization"
+                    ),
                     evidence_ids=list(fact.evidence_ids),
                 )
                 for fact in package.formulation_facts
@@ -581,9 +616,13 @@ class Stage3CPipelineService:
         derived_count: int,
     ) -> ChemistryDerivationAuditResponse:
         if mode == "mock-local" or executor is None:
-            self._require_usage().mock_calls += 1
+            if mode == "mock-local":
+                self._require_usage().mock_calls += 1
+            elif mode != "deterministic":
+                raise Stage3CBlockedError("Missing Stage 3C executor.")
+            label = "mock" if mode == "mock-local" else "deterministic trace"
             return ChemistryDerivationAuditResponse(
-                notes=[f"mock chemistry audit for {derived_count} derived features"]
+                notes=[f"{label} audit for {derived_count} derived features"]
             )
         routed = self._execute(
             executor,
@@ -694,7 +733,8 @@ class Stage3CPipelineService:
         return self._usage
 
     def _output_dir(self, document_id: str, mode: Stage3CMode) -> Path:
-        return self.settings.literature_v2_stage3c_root / mode / document_id
+        directory = "real" if mode == "deterministic" else mode
+        return self.settings.literature_v2_stage3c_root / directory / document_id
 
     def _fingerprint(
         self,
@@ -729,7 +769,8 @@ class Stage3CPipelineService:
                     "path": artifact.name,
                     "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
                 }
-        path.write_text(
+        temporary = path.with_suffix(f"{path.suffix}.tmp")
+        temporary.write_text(
             json.dumps(
                 {"fingerprint": fingerprint, "completed": True, "artifacts": meta},
                 ensure_ascii=False,
@@ -737,6 +778,7 @@ class Stage3CPipelineService:
             ),
             encoding="utf-8",
         )
+        temporary.replace(path)
 
     def _checkpoint_outputs_valid(
         self, checkpoint: dict[str, Any], output_dir: Path
@@ -1138,6 +1180,61 @@ def _count_by_code(features: list[Any]) -> dict[str, int]:
         code = feature.canonical_field_code
         counts[code] = counts.get(code, 0) + 1
     return counts
+
+
+def _strict_evidence_bound_derived_features(
+    *,
+    derived: list[Any],
+    package: DocumentPackage,
+) -> list[Any]:
+    """Keep only computed features with sample-specific, evidence-backed inputs."""
+
+    facts = {fact.fact_id: fact for fact in package.formulation_facts}
+    steps = {
+        step.step_id: step
+        for procedure in package.procedures
+        for step in procedure.steps
+    }
+    evidence_ids = {anchor.evidence_id for anchor in package.evidence_anchors}
+    retained: list[Any] = []
+    for feature in derived:
+        if feature.calculation_status != CalculationStatus.COMPUTED:
+            continue
+        input_fact_ids = list(feature.input_fact_ids)
+        input_step_ids = list(feature.input_procedure_step_ids)
+        if not feature.formula_version or not (input_fact_ids or input_step_ids):
+            continue
+        if any(input_id not in facts for input_id in input_fact_ids):
+            continue
+        if any(input_id not in steps for input_id in input_step_ids):
+            continue
+        if any(facts[input_id].sample_id != feature.sample_id for input_id in input_fact_ids):
+            continue
+        if any(
+            not facts[input_id].evidence_ids
+            or not set(facts[input_id].evidence_ids) <= evidence_ids
+            for input_id in input_fact_ids
+        ):
+            continue
+        if any(
+            feature.sample_id not in steps[input_id].applies_to_sample_ids
+            or not steps[input_id].evidence_ids
+            or not set(steps[input_id].evidence_ids) <= evidence_ids
+            for input_id in input_step_ids
+        ):
+            continue
+        retained.append(feature)
+    return retained
+
+
+def _write_jsonl_file(path: Path, rows: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(f"{path.suffix}.tmp")
+    temporary.write_text(
+        "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    temporary.replace(path)
 
 
 def _parsed(

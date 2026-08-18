@@ -88,12 +88,21 @@ def _preflight_pdf(path: Path) -> FileIntegrityReport:
             issues.append(f"Unreadable PDF pages: {unreadable_pages}")
     finally:
         document.close()  # type: ignore[no-untyped-call]
+    # Missing %%EOF alone is common in otherwise readable native-text PDFs.
+    # Keep those recoverable when xref/pages open; hard-fail only for structural damage.
+    eof_only = issues == ["PDF EOF marker is missing"]
+    xref_ok = bool(checks.get("pdf_xref_readable"))
+    pages_ok = bool(checks.get("pdf_pages_readable"))
+    if not issues:
+        status = FileIntegrityStatus.VALID
+    elif eof_only and xref_ok and pages_ok:
+        status = FileIntegrityStatus.RECOVERABLE
+    else:
+        status = FileIntegrityStatus.CORRUPT_OR_TRUNCATED
     return FileIntegrityReport(
         path=path.as_posix(),
         source_format=SourceFormat.PDF,
-        status=(
-            FileIntegrityStatus.VALID if not issues else FileIntegrityStatus.CORRUPT_OR_TRUNCATED
-        ),
+        status=status,
         checks=checks,
         issues=issues,
     )

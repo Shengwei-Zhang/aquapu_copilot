@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, TypeVar
@@ -51,7 +52,7 @@ from backend.llm.budget import BudgetedRoutedProvider
 from backend.llm.deepseek_client import DeepSeekClient
 from backend.llm.mock_client import MockLLMClient
 from backend.llm.routing import create_routed_executor
-from backend.llm.routing.executor import RoutedExecutor
+from backend.llm.routing.executor import ContextWindowExceeded, RoutedExecutor
 from backend.llm.routing.models import (
     ProviderProvenance,
     RiskLevel,
@@ -80,22 +81,32 @@ from backend.services.literature.parsers.base import (
     sha256_file,
     source_document_from_entry,
 )
+from backend.services.literature.run_lock import RunLock
 from backend.services.literature.stage2_chunking import (
     build_structure_aware_chunks,
     estimate_tokens,
     evidence_id_for_source,
+)
+from backend.services.literature.stage2_section_map_recovery import (
+    SECTION_MAP_RECOVERY_POLICY_VERSION,
+    ProviderBlockedError,
+    SectionMapRecoveryExhausted,
+    run_section_map_batch_with_recovery,
 )
 
 Stage2Mode = Literal["dry-run", "mock-local", "real"]
 Stage2ResponseT = TypeVar("Stage2ResponseT", bound=BaseModel)
 
 PROFILE_PROMPT_VERSION = "literature-document-profile-v1"
-SECTION_MAP_PROMPT_VERSION = "literature-section-map-v1"
+SECTION_MAP_PROMPT_VERSION = "literature-section-map-v1.1"
 CHUNK_CLASSIFICATION_PROMPT_VERSION = "literature-chunk-classification-v2"
 TABLE_SEMANTICS_PROMPT_VERSION = "literature-table-semantics-v1"
+TABLE_SEMANTICS_CONTEXT_PLANNING_LIMIT = 35_000
+TABLE_SEMANTICS_PAYLOAD_PLANNING_LIMIT = 25_000
 STAGE2_PROMPT_VERSIONS = {
     "document_profile": PROFILE_PROMPT_VERSION,
     "section_map": SECTION_MAP_PROMPT_VERSION,
+    "section_map_recovery": SECTION_MAP_RECOVERY_POLICY_VERSION,
     "chunk_classification": CHUNK_CLASSIFICATION_PROMPT_VERSION,
     "table_semantics": TABLE_SEMANTICS_PROMPT_VERSION,
 }
@@ -171,6 +182,33 @@ class Stage2PipelineService:
         entry, source_path = self._source_entry(manifest_path, document_id)
         output_dir = self._output_dir(document_id, mode)
         output_dir.mkdir(parents=True, exist_ok=True)
+        run_id = f"stage2-{uuid.uuid4().hex[:16]}"
+        with RunLock(output_dir / "run.lock", run_id):
+            return self._run_locked(
+                entry=entry,
+                source_path=source_path,
+                output_dir=output_dir,
+                document_id=document_id,
+                mode=mode,
+                stop_after=stop_after,
+                resume=resume,
+                allow_real_api=allow_real_api,
+                budget=budget,
+            )
+
+    def _run_locked(
+        self,
+        *,
+        entry: CorpusManifestEntry,
+        source_path: Path,
+        output_dir: Path,
+        document_id: str,
+        mode: Stage2Mode,
+        stop_after: Literal["profile", "classification"],
+        resume: bool,
+        allow_real_api: bool,
+        budget: RealAPIBudget | None,
+    ) -> Stage2RunResult:
         preflight = self._preflight(entry, source_path)
         provenance = {
             "dry-run": ArtifactExecutionProvenance.LOCAL_DETERMINISTIC,
@@ -189,16 +227,44 @@ class Stage2PipelineService:
         fingerprint = self._fingerprint(entry, metadata)
         checkpoint_path = output_dir / "stage2_checkpoint.json"
         checkpoint = self._load_checkpoint(checkpoint_path)
+        fingerprint_ok = bool(
+            checkpoint and checkpoint.get("fingerprint") == fingerprint
+        )
+        routing_drift_ok = bool(
+            resume
+            and checkpoint
+            and not fingerprint_ok
+            and self._checkpoint_resume_compatible_routing_drift(
+                checkpoint=checkpoint,
+                entry=entry,
+                metadata=metadata,
+                output_dir=output_dir,
+            )
+        )
         if (
             resume
             and checkpoint
-            and checkpoint.get("fingerprint") == fingerprint
+            and checkpoint.get("status") != "failed"
+            and checkpoint.get("completed_stage") != "interrupted"
+            and (fingerprint_ok or routing_drift_ok)
             and self._checkpoint_outputs_valid(checkpoint, output_dir)
             and _STAGE_ORDER.get(str(checkpoint.get("completed_stage")), -1)
             >= _STAGE_ORDER[stop_after]
         ):
             resumed = self._load_completed_result(output_dir, stop_after)
             if resumed is not None:
+                if routing_drift_ok:
+                    # Refresh fingerprint so later resumes stay zero-billable.
+                    self._write_checkpoint(
+                        checkpoint_path,
+                        fingerprint,
+                        str(checkpoint.get("completed_stage") or stop_after),
+                        {
+                            key: output_dir / str(meta.get("path"))
+                            for key, meta in (checkpoint.get("artifacts") or {}).items()
+                            if isinstance(meta, dict) and meta.get("path")
+                        },
+                    )
                 return resumed
 
         if preflight.status not in {
@@ -233,6 +299,7 @@ class Stage2PipelineService:
             profile = self._profile_document(artifact, entry, executor, mode)
             section_map = self._map_sections(artifact, executor, mode)
         except Exception as exc:
+            self._write_interrupted_checkpoint(checkpoint_path, fingerprint)
             return self._failed_result(output_dir, metadata, preflight, exc)
         if stop_after == "profile":
             for stale_name in (
@@ -553,66 +620,152 @@ class Stage2PipelineService:
         if executor is None:
             return _mock_section_map(artifact)
         sections: list[SectionMapEntry] = []
+        recovery_audit: list[dict[str, Any]] = []
         soft_target = (
             executor.policy.profile(TaskType.LITERATURE_SECTION_MAP).soft_input_target_tokens
             or 12000
         )
+        # Patents/theses escalate to Pro thinking; smaller batches leave completion
+        # budget for JSON content after long reasoning.
+        if _structurally_ambiguous(artifact):
+            # Thesis/patent Pro-high reasoning needs more JSON headroom per batch.
+            soft_target = min(soft_target, 3000)
+        profile = executor.policy.profile(TaskType.LITERATURE_SECTION_MAP)
+        model_name = executor.policy.pro_model
+        model_context = executor.policy.model_config_for(model_name).context_window
+        document_id = artifact.source_document.document_id
+        progress_path = (
+            self._output_dir(document_id, mode) / "section_map_batch_progress.json"
+        )
+        progress = self._load_section_map_batch_progress(progress_path)
         for blocks, _ in _block_context_batches(artifact, soft_target):
-            remaining = blocks
+            batch_key = hashlib.sha256(
+                ",".join(block.block_id for block in blocks).encode("utf-8")
+            ).hexdigest()[:16]
+            completed = progress.get("completed_batches") or {}
+            if batch_key in completed:
+                saved = completed[batch_key].get("sections") or []
+                sections.extend(
+                    SectionMapEntry.model_validate(row) for row in saved
+                )
+                continue
+            remaining = list(blocks)
             batch_sections: list[SectionMapEntry] = []
-            for attempt in range(3):
-                context = "\n\n".join(_block_context_line(block) for block in remaining)
-                response = self._execute(
-                    executor,
-                    context=TaskContext(
+            for completeness_attempt in range(3):
+                batch_audit: list[dict[str, Any]] = []
+
+                def _execute_batch(
+                    *,
+                    context: TaskContext,
+                    user_payload: dict[str, Any],
+                    _executor: RoutedExecutor = executor,
+                    _mode: Stage2Mode = mode,
+                ) -> RoutedExecutionResult[Any]:
+                    return self._execute(
+                        _executor,
+                        context=context,
+                        prompt_name="section_map",
+                        user_payload=user_payload,
+                        response_model=SectionMapResponse,
+                        prompt_version=SECTION_MAP_PROMPT_VERSION,
+                        mode=_mode,
+                    )
+
+                def _build_context(
+                    batch: list[SourceBlock],
+                    metadata: dict[str, Any],
+                    *,
+                    _attempt: int = completeness_attempt,
+                ) -> TaskContext:
+                    context_text = "\n\n".join(_block_context_line(block) for block in batch)
+                    return TaskContext(
                         task_type=TaskType.LITERATURE_SECTION_MAP,
-                        document_id=artifact.source_document.document_id,
+                        document_id=document_id,
                         document_type=artifact.source_document.document_type.value,
                         language=artifact.source_document.language.value,
-                        input_token_estimate=estimate_tokens(context),
-                        page_count=len({block.page_index for block in remaining}),
+                        input_token_estimate=estimate_tokens(context_text),
+                        page_count=len({block.page_index for block in batch}),
                         table_count=len(artifact.tables),
                         has_ambiguous_fields=_structurally_ambiguous(artifact),
-                        has_validation_failures=attempt > 0,
-                    ),
-                    prompt_name="section_map",
-                    user_payload=(
-                        {
-                            "document_id": artifact.source_document.document_id,
-                            "blocks": context,
-                        }
-                        if attempt == 0
-                        else {
-                            "document_id": artifact.source_document.document_id,
-                            "required_block_ids": [block.block_id for block in remaining],
-                            "repair_attempt": attempt,
-                            "blocks": context,
-                        }
-                    ),
-                    response_model=SectionMapResponse,
-                    prompt_version=SECTION_MAP_PROMPT_VERSION,
-                    mode=mode,
-                )
-                partial_map = _normalize_section_evidence(_parsed(response, SectionMapResponse))
-                missing = _validate_partial_section_map(
-                    partial_map,
-                    remaining,
-                    artifact,
-                )
+                        has_validation_failures=_attempt > 0
+                        or metadata.get("recovery_branch") not in {None, "normal"},
+                        metadata=dict(metadata),
+                    )
+
+                def _build_payload(
+                    batch: list[SourceBlock],
+                    metadata: dict[str, Any],
+                    *,
+                    _attempt: int = completeness_attempt,
+                ) -> dict[str, Any]:
+                    context_text = "\n\n".join(_block_context_line(block) for block in batch)
+                    payload: dict[str, Any] = {
+                        "document_id": document_id,
+                        "blocks": context_text,
+                        "recovery_branch": metadata.get("recovery_branch", "normal"),
+                    }
+                    if _attempt > 0:
+                        payload["required_block_ids"] = [block.block_id for block in batch]
+                        payload["repair_attempt"] = _attempt
+                    return payload
+
+                try:
+                    partial_map = run_section_map_batch_with_recovery(
+                        document_id=document_id,
+                        blocks=remaining,
+                        artifact=artifact,
+                        execute=_execute_batch,
+                        parse=lambda result: _normalize_section_evidence(
+                            _parsed(result, SectionMapResponse)
+                        ),
+                        validate_partial=_validate_partial_section_map,
+                        build_context=_build_context,
+                        build_payload=_build_payload,
+                        base_max_output=profile.max_output_tokens,
+                        model_context_window=model_context,
+                        audit=batch_audit,
+                    )
+                except ProviderBlockedError:
+                    recovery_audit.extend(batch_audit)
+                    self._write_section_map_recovery_audit(
+                        artifact.source_document.document_id,
+                        mode,
+                        recovery_audit,
+                    )
+                    raise
+                except SectionMapRecoveryExhausted:
+                    recovery_audit.extend(batch_audit)
+                    self._write_section_map_recovery_audit(
+                        artifact.source_document.document_id,
+                        mode,
+                        recovery_audit,
+                    )
+                    raise
+                recovery_audit.extend(batch_audit)
                 batch_sections.extend(partial_map.sections)
+                missing = _validate_partial_section_map(partial_map, remaining, artifact)
                 if not missing:
                     break
                 remaining = [block for block in remaining if block.block_id in missing]
             else:
+                self._write_section_map_recovery_audit(document_id, mode, recovery_audit)
                 raise ValueError("Section-map repair did not cover all supplied blocks")
             batch_map = SectionMapResponse(
-                document_id=artifact.source_document.document_id,
+                document_id=document_id,
                 sections=batch_sections,
             )
             _validate_section_subset(batch_map, blocks, artifact)
             sections.extend(batch_sections)
+            progress.setdefault("completed_batches", {})[batch_key] = {
+                "block_ids": [block.block_id for block in blocks],
+                "sections": [
+                    section.model_dump(mode="json") for section in batch_sections
+                ],
+            }
+            self._write_section_map_batch_progress(progress_path, progress)
+        self._write_section_map_recovery_audit(document_id, mode, recovery_audit)
         section_map = SectionMapResponse(
-            document_id=artifact.source_document.document_id,
+            document_id=document_id,
             sections=[
                 section.model_copy(
                     update={
@@ -629,6 +782,46 @@ class Stage2PipelineService:
         )
         _validate_section_map(section_map, artifact)
         return section_map
+
+    def _load_section_map_batch_progress(self, path: Path) -> dict[str, Any]:
+        if not path.is_file():
+            return {
+                "version": "stage2-section-map-batch-progress-v1",
+                "completed_batches": {},
+            }
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        payload.setdefault("version", "stage2-section-map-batch-progress-v1")
+        payload.setdefault("completed_batches", {})
+        return payload
+
+    def _write_section_map_batch_progress(
+        self, path: Path, progress: dict[str, Any]
+    ) -> None:
+        write_json(path, progress)
+
+    def _write_section_map_recovery_audit(
+        self,
+        document_id: str,
+        mode: Stage2Mode,
+        audit: list[dict[str, Any]],
+    ) -> None:
+        if not audit:
+            return
+        path = self._output_dir(document_id, mode) / "section_map_recovery_audit.json"
+        write_json(
+            path,
+            {
+                "document_id": document_id,
+                "recovery_policy_version": SECTION_MAP_RECOVERY_POLICY_VERSION,
+                "prompt_version": SECTION_MAP_PROMPT_VERSION,
+                "attempts": audit,
+            },
+        )
 
     def _classify_tables(
         self,
@@ -651,11 +844,52 @@ class Stage2PipelineService:
             (False, simple_tables),
             (True, complex_tables),
         ):
-            for offset in range(0, len(tables), maximum):
+            for batch in _table_semantics_batches(
+                tables,
+                # Complex/native-layout tables carry substantially more cell
+                # metadata in the serialized payload than the compact context
+                # estimator sees.  Keep them one-per-request so the canonical
+                # provider payload stays below the 45k planning ceiling.
+                maximum=1 if ambiguous else maximum,
+                # Leave deterministic headroom for the system prompt, response
+                # schema, routing wrapper, and JSON serialization so the full
+                # provider request remains below the 45k planning ceiling.
+                max_context_tokens=min(
+                    self.config.stage2_chunking.max_context_pack_tokens,
+                    TABLE_SEMANTICS_CONTEXT_PLANNING_LIMIT,
+                ),
+            ):
+                if len(batch) == 1 and estimate_tokens(
+                    json.dumps(
+                        _table_semantics_payload(batch[0]),
+                        ensure_ascii=False,
+                        sort_keys=True,
+                    )
+                ) > TABLE_SEMANTICS_PAYLOAD_PLANNING_LIMIT:
+                    results.append(
+                        _unresolved_table_semantics(
+                            batch[0],
+                            "Full table payload plus the frozen response contract would "
+                            "exceed the 45k serialized-request planning ceiling; all "
+                            "physical cells remain available for targeted review.",
+                        )
+                    )
+                    continue
+                if len(batch) == 1 and estimate_tokens(_table_context_text(batch[0])) > (
+                    self.config.stage2_chunking.max_context_pack_tokens
+                ):
+                    results.append(
+                        _unresolved_table_semantics(
+                            batch[0],
+                            "Table context exceeds the bounded semantic-request limit; "
+                            "physical cells remain available for targeted review.",
+                        )
+                    )
+                    continue
                 results.extend(
                     self._classify_table_batch(
                         artifact,
-                        tables[offset : offset + maximum],
+                        batch,
                         executor,
                         mode,
                         ambiguous=ambiguous,
@@ -706,6 +940,12 @@ class Stage2PipelineService:
                 routed,
                 TableSemanticClassificationBatch,
             )
+        # A provider can return a schema-valid but incomplete table batch.  Missing
+        # targets are a local uncertainty, not grounds to discard every independent
+        # table in the document.  Complete only the missing targets with an explicit
+        # review-required disposition; unknown IDs and duplicates remain corrupt.
+        response = _complete_missing_table_semantics(batch, response)
+        response = _quarantine_invalid_table_semantics(batch, response)
         _validate_table_semantics_batch(batch, response)
         return response.results
 
@@ -740,43 +980,15 @@ class Stage2PipelineService:
                     results=[_mock_chunk_classification(chunk) for chunk in batch]
                 )
             else:
-                ambiguous = any(SectionRole.AMBIGUOUS in chunk.section_roles for chunk in batch)
-                task_type = (
-                    TaskType.LITERATURE_CHUNK_CLASSIFICATION_AMBIGUOUS
-                    if ambiguous
-                    else TaskType.LITERATURE_CHUNK_CLASSIFICATION
-                )
-                routed = self._execute(
-                    executor,
-                    context=TaskContext(
-                        task_type=task_type,
-                        complexity=(TaskComplexity.COMPLEX if ambiguous else TaskComplexity.SIMPLE),
-                        document_id=batch[0].document_id,
-                        input_token_estimate=sum(chunk.token_estimate for chunk in batch),
-                        has_ambiguous_fields=ambiguous,
-                        has_cross_table_context=any(chunk.source_table_ids for chunk in batch),
-                        risk_level=RiskLevel.MEDIUM if ambiguous else RiskLevel.LOW,
-                    ),
-                    prompt_name="chunk_classification",
-                    user_payload={
-                        "chunks": [
-                            {
-                                "chunk_id": chunk.chunk_id,
-                                "text": chunk.text,
-                                "section_roles": [role.value for role in chunk.section_roles],
-                                "evidence_ids": chunk.evidence_ids,
-                                "table_cells": [
-                                    item.model_dump(mode="json") for item in chunk.table_cells
-                                ],
-                            }
-                            for chunk in batch
-                        ]
-                    },
-                    response_model=ChunkClassificationBatch,
-                    prompt_version=CHUNK_CLASSIFICATION_PROMPT_VERSION,
+                response = self._classify_chunk_batch_with_split(
+                    batch=batch,
+                    executor=executor,
                     mode=mode,
                 )
-                response = _parsed(routed, ChunkClassificationBatch)
+            response = _quarantine_invalid_chunk_classification_evidence(
+                batch,
+                response,
+            )
             self._runtime_warnings.extend(_validate_classification_batch(batch, response))
             response_by_id = {result.chunk_id: result for result in response.results}
             results.extend(
@@ -788,6 +1000,70 @@ class Stage2PipelineService:
             )
         by_chunk = {result.chunk_id: result for result in results}
         return [by_chunk[chunk.chunk_id] for chunk in chunks]
+
+    def _classify_chunk_batch_with_split(
+        self,
+        *,
+        batch: list[StructureAwareChunk],
+        executor: RoutedExecutor,
+        mode: Stage2Mode,
+    ) -> ChunkClassificationBatch:
+        """Classify a bounded payload, splitting on the executor's real token gate."""
+
+        ambiguous = any(SectionRole.AMBIGUOUS in chunk.section_roles for chunk in batch)
+        task_type = (
+            TaskType.LITERATURE_CHUNK_CLASSIFICATION_AMBIGUOUS
+            if ambiguous
+            else TaskType.LITERATURE_CHUNK_CLASSIFICATION
+        )
+        user_payload = {"chunks": [_chunk_classification_payload(chunk) for chunk in batch]}
+        try:
+            routed = self._execute(
+                executor,
+                context=TaskContext(
+                    task_type=task_type,
+                    complexity=(
+                        TaskComplexity.COMPLEX if ambiguous else TaskComplexity.SIMPLE
+                    ),
+                    document_id=batch[0].document_id,
+                    input_token_estimate=estimate_tokens(
+                        json.dumps(user_payload, ensure_ascii=False)
+                    ),
+                    has_ambiguous_fields=ambiguous,
+                    has_cross_table_context=any(chunk.source_table_ids for chunk in batch),
+                    risk_level=RiskLevel.MEDIUM if ambiguous else RiskLevel.LOW,
+                    metadata={"recovery_branch": "chunk_payload_bounded"},
+                ),
+                prompt_name="chunk_classification",
+                user_payload=user_payload,
+                response_model=ChunkClassificationBatch,
+                prompt_version=CHUNK_CLASSIFICATION_PROMPT_VERSION,
+                mode=mode,
+            )
+        except ContextWindowExceeded:
+            if len(batch) == 1:
+                chunk = batch[0]
+                self._runtime_warnings.append(
+                    "Chunk classification retained as explicit unresolved because "
+                    f"the single complete chunk exceeds the routed context gate: "
+                    f"{chunk.chunk_id}."
+                )
+                return ChunkClassificationBatch(
+                    results=[_unresolved_oversized_chunk_classification(chunk)]
+                )
+            midpoint = max(1, len(batch) // 2)
+            left = self._classify_chunk_batch_with_split(
+                batch=batch[:midpoint],
+                executor=executor,
+                mode=mode,
+            )
+            right = self._classify_chunk_batch_with_split(
+                batch=batch[midpoint:],
+                executor=executor,
+                mode=mode,
+            )
+            return ChunkClassificationBatch(results=[*left.results, *right.results])
+        return _parsed(routed, ChunkClassificationBatch)
 
     def _execute(
         self,
@@ -992,6 +1268,36 @@ class Stage2PipelineService:
             ).encode()
         ).hexdigest()
 
+    def _checkpoint_resume_compatible_routing_drift(
+        self,
+        *,
+        checkpoint: dict[str, Any],
+        entry: CorpusManifestEntry,
+        metadata: Stage2ArtifactMetadata,
+        output_dir: Path,
+    ) -> bool:
+        """Allow resume when only routing_policy_version changed (no re-bill)."""
+
+        del checkpoint
+        report_path = output_dir / "stage2_report.json"
+        if not report_path.is_file():
+            return False
+        try:
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        if not isinstance(report, dict):
+            return False
+        if str(report.get("source_hash") or "") != entry.sha256:
+            return False
+        if str(report.get("schema_version") or "") != metadata.schema_version:
+            return False
+        if report.get("prompt_versions") != metadata.prompt_versions:
+            return False
+        # Routing version may differ after policy bumps that do not invalidate
+        # already-validated Stage 2 artifacts.
+        return report.get("status") in {"classified", "profiled", "completed"}
+
     def _load_checkpoint(self, path: Path) -> dict[str, Any] | None:
         if not path.is_file():
             return None
@@ -1013,6 +1319,7 @@ class Stage2PipelineService:
             {
                 "fingerprint": fingerprint,
                 "completed_stage": completed_stage,
+                "status": "ok",
                 "artifacts": {
                     key: {
                         "path": value.name,
@@ -1023,11 +1330,28 @@ class Stage2PipelineService:
             },
         )
 
+    def _write_interrupted_checkpoint(self, path: Path, fingerprint: str) -> None:
+        """Mark incomplete work so resume cannot treat it as a successful checkpoint."""
+
+        write_json(
+            path,
+            {
+                "fingerprint": fingerprint,
+                "completed_stage": "interrupted",
+                "status": "failed",
+                "artifacts": {},
+            },
+        )
+
     def _checkpoint_outputs_valid(
         self,
         checkpoint: dict[str, Any],
         output_dir: Path,
     ) -> bool:
+        if checkpoint.get("status") in {"failed", "interrupted"}:
+            return False
+        if checkpoint.get("completed_stage") == "interrupted":
+            return False
         artifacts = checkpoint.get("artifacts")
         if not isinstance(artifacts, dict) or not artifacts:
             return False
@@ -1041,6 +1365,18 @@ class Stage2PipelineService:
             path = output_dir / filename
             if not path.is_file() or sha256_file(path) != expected_hash:
                 return False
+            # Partial/empty section maps must never validate as resume-ready.
+            if filename == "section_map.jsonl":
+                try:
+                    rows = [
+                        line
+                        for line in path.read_text(encoding="utf-8").splitlines()
+                        if line.strip()
+                    ]
+                except OSError:
+                    return False
+                if not rows:
+                    return False
         return True
 
     def _output_dir(self, document_id: str, mode: Stage2Mode) -> Path:
@@ -1580,6 +1916,114 @@ def _validate_table_semantics_batch(
             raise ValueError(f"Table {result.table_id} without physical cells requires review")
 
 
+def _complete_missing_table_semantics(
+    tables: list[SourceTable],
+    response: TableSemanticClassificationBatch,
+) -> TableSemanticClassificationBatch:
+    """Conservatively account for omitted table targets without inventing semantics."""
+
+    expected = {table.table_id for table in tables}
+    actual = [result.table_id for result in response.results]
+    unknown = sorted(set(actual) - expected)
+    if unknown:
+        raise ValueError(f"Table semantics contain unknown IDs: {', '.join(unknown)}")
+    if len(actual) != len(set(actual)):
+        raise ValueError("Table semantics contain duplicate table IDs")
+    by_id = {result.table_id: result for result in response.results}
+    for table in tables:
+        if table.table_id in by_id:
+            continue
+        unresolved = _unresolved_table_semantics(
+            table,
+            "Provider omitted this table from a schema-valid batch; "
+            "semantic classification remains explicitly unresolved.",
+        )
+        by_id[table.table_id] = unresolved
+    return TableSemanticClassificationBatch(
+        results=[by_id[table.table_id] for table in tables]
+    )
+
+
+def _quarantine_invalid_table_semantics(
+    tables: list[SourceTable],
+    response: TableSemanticClassificationBatch,
+) -> TableSemanticClassificationBatch:
+    """Keep independent tables moving when a result cites out-of-pack provenance."""
+
+    by_id = {table.table_id: table for table in tables}
+    normalized: list[TableSemanticClassification] = []
+    for result in response.results:
+        table = by_id.get(result.table_id)
+        if table is None:
+            normalized.append(result)
+            continue
+        try:
+            _validate_table_semantics_batch(
+                [table],
+                TableSemanticClassificationBatch(results=[result]),
+            )
+        except ValueError as exc:
+            message = str(exc)
+            if "cite unknown evidence" not in message and "reference unknown cells" not in message:
+                raise
+            normalized.append(
+                _unresolved_table_semantics(
+                    table,
+                    "Provider table semantics referenced provenance outside the frozen "
+                    "table pack; the raw suggestion remains lineage only.",
+                )
+            )
+        else:
+            normalized.append(result)
+    return TableSemanticClassificationBatch(results=normalized)
+
+
+def _unresolved_table_semantics(
+    table: SourceTable,
+    reason: str,
+) -> TableSemanticClassification:
+    return _mock_table_semantics(table).model_copy(
+        update={
+            "candidate_type": TableCandidateType.UNCERTAIN,
+            "purposes": [TablePurpose.UNRELATED],
+            "review_required": True,
+            "review_issues": [reason],
+            "confidence": 0.0,
+            "reason": "Explicit unresolved table-semantic disposition.",
+        }
+    )
+
+
+def _table_semantics_batches(
+    tables: list[SourceTable],
+    *,
+    maximum: int,
+    max_context_tokens: int,
+) -> list[list[SourceTable]]:
+    """Pack independent tables by both target count and serialized context size."""
+
+    batches: list[list[SourceTable]] = []
+    current: list[SourceTable] = []
+    current_tokens = 0
+    for table in tables:
+        tokens = estimate_tokens(_table_context_text(table))
+        if current and (
+            len(current) >= maximum or current_tokens + tokens > max_context_tokens
+        ):
+            batches.append(current)
+            current = []
+            current_tokens = 0
+        current.append(table)
+        current_tokens += tokens
+        if len(current) >= maximum or tokens > max_context_tokens:
+            batches.append(current)
+            current = []
+            current_tokens = 0
+    if current:
+        batches.append(current)
+    return batches
+
+
 def _mock_profile(
     artifact: ParsedDocumentArtifact,
     entry: CorpusManifestEntry,
@@ -1783,6 +2227,52 @@ def _mock_chunk_classification(
     )
 
 
+def _unresolved_oversized_chunk_classification(
+    chunk: StructureAwareChunk,
+) -> ChunkClassification:
+    """Retain one indivisible oversized chunk without inventing a classification."""
+
+    return ChunkClassification(
+        chunk_id=chunk.chunk_id,
+        relevant=True,
+        categories=[ChunkCategory.AMBIGUOUS],
+        sample_names=[],
+        requires_previous_context=False,
+        requires_next_context=False,
+        requires_table_context=bool(chunk.source_table_ids),
+        secondary_mention=False,
+        confidence=0.0,
+        reason=(
+            "Explicit unresolved: the complete indivisible chunk exceeds the model "
+            "context gate; its text, locator, and evidence remain available for review."
+        ),
+        evidence_ids=chunk.evidence_ids,
+    )
+
+
+def _unresolved_out_of_pack_chunk_classification(
+    chunk: StructureAwareChunk,
+) -> ChunkClassification:
+    """Isolate one provider result whose evidence escaped its frozen chunk pack."""
+
+    return ChunkClassification(
+        chunk_id=chunk.chunk_id,
+        relevant=True,
+        categories=[ChunkCategory.AMBIGUOUS],
+        sample_names=[],
+        requires_previous_context=False,
+        requires_next_context=False,
+        requires_table_context=bool(chunk.source_table_ids),
+        secondary_mention=False,
+        confidence=0.0,
+        reason=(
+            "Explicit unresolved: the provider classification cited evidence outside "
+            "this chunk's frozen evidence pack; the raw suggestion remains lineage only."
+        ),
+        evidence_ids=chunk.evidence_ids,
+    )
+
+
 def _is_pure_reference_chunk(chunk: StructureAwareChunk) -> bool:
     roles = set(chunk.section_roles)
     return bool(roles) and roles <= {
@@ -1888,10 +2378,40 @@ def _validate_section_subset(
         raise ValueError("Section-map batch references unknown evidence IDs")
 
 
+def _dedupe_section_block_assignments(
+    section_map: SectionMapResponse,
+) -> SectionMapResponse:
+    """Keep first assignment of each block_id; drop empties. Models often overlap sections."""
+
+    seen: set[str] = set()
+    cleaned: list[SectionMapEntry] = []
+    for section in section_map.sections:
+        unique_ids: list[str] = []
+        for block_id in section.source_block_ids:
+            if block_id in seen:
+                continue
+            seen.add(block_id)
+            unique_ids.append(block_id)
+        if not unique_ids:
+            continue
+        cleaned.append(
+            section.model_copy(
+                update={
+                    "source_block_ids": unique_ids,
+                    "evidence_ids": [
+                        evidence_id_for_source(block_id) for block_id in unique_ids
+                    ],
+                }
+            )
+        )
+    return section_map.model_copy(update={"sections": cleaned})
+
+
 def _normalize_section_evidence(
     section_map: SectionMapResponse,
 ) -> SectionMapResponse:
-    return section_map.model_copy(
+    deduped = _dedupe_section_block_assignments(section_map)
+    return deduped.model_copy(
         update={
             "sections": [
                 section.model_copy(
@@ -1902,7 +2422,7 @@ def _normalize_section_evidence(
                         ]
                     }
                 )
-                for section in section_map.sections
+                for section in deduped.sections
             ]
         }
     )
@@ -1958,6 +2478,32 @@ def _validate_classification_batch(
     return warnings
 
 
+def _quarantine_invalid_chunk_classification_evidence(
+    batch: list[StructureAwareChunk],
+    response: ChunkClassificationBatch,
+) -> ChunkClassificationBatch:
+    """Conservatively isolate only results that cite out-of-pack evidence.
+
+    Target coverage and duplicate/unknown target validation remain fail closed in
+    ``_validate_classification_batch``.  This compatibility path never borrows
+    evidence from a neighbouring chunk: the affected record becomes an explicit
+    ambiguous disposition bound only to the original chunk evidence.
+    """
+
+    by_id = {chunk.chunk_id: chunk for chunk in batch}
+    normalized: list[ChunkClassification] = []
+    for result in response.results:
+        chunk = by_id.get(result.chunk_id)
+        if chunk is None:
+            normalized.append(result)
+            continue
+        if set(result.evidence_ids) - set(chunk.evidence_ids):
+            normalized.append(_unresolved_out_of_pack_chunk_classification(chunk))
+        else:
+            normalized.append(result)
+    return ChunkClassificationBatch(results=normalized)
+
+
 def validate_chunk_classification_batch(
     chunks: list[StructureAwareChunk],
     response: ChunkClassificationBatch,
@@ -1970,6 +2516,28 @@ def validate_chunk_classification_batch(
     """
 
     return _validate_classification_batch(chunks, response)
+
+
+def _chunk_classification_payload(chunk: StructureAwareChunk) -> dict[str, Any]:
+    """Keep cell evidence/provenance without duplicating full locator objects."""
+
+    return {
+        "chunk_id": chunk.chunk_id,
+        "text": chunk.text,
+        "section_roles": [role.value for role in chunk.section_roles],
+        "evidence_ids": chunk.evidence_ids,
+        "table_cells": [
+            {
+                "source_table_id": item.source_table_id,
+                "source_cell_id": item.source_cell_id,
+                "row_index": item.row_index,
+                "column_index": item.column_index,
+                "header_path": item.header_path,
+                "evidence_id": item.evidence_id,
+            }
+            for item in chunk.table_cells
+        ],
+    }
 
 
 def _classification_batches(

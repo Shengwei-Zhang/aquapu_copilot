@@ -11,7 +11,7 @@ def test_native_versions_are_read_from_artifact_content() -> None:
     baseline = artifacts["source.baseline_report"]
 
     assert current.native_schema_version.endswith("v3.1.1")
-    assert current.native_routing_policy_version == "ds-routing-v1.3"
+    assert current.native_routing_policy_version == "ds-routing-v1.4"
     assert current.metadata_source == "content:json"
     assert current.metadata_verified is True
     assert baseline.native_schema_version.endswith("v3.1")

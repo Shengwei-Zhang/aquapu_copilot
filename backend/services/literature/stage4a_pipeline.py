@@ -86,6 +86,12 @@ def validate_stage4a_artifact_set(output_dir: Path) -> dict[str, Any]:
     report_path = output_dir / "stage4a_report.json"
     if report_path.is_file():
         report = json.loads(report_path.read_text(encoding="utf-8"))
+        if report.get("workbook_profile") == "patent-stage4a-review-v1":
+            from backend.services.literature.patent_stage4a_workbook import (
+                validate_patent_stage4a,
+            )
+
+            return validate_patent_stage4a(output_dir)
         if report.get("schema_version") != LITERATURE_V2_STAGE4A_SCHEMA_VERSION:
             issues.append("schema_version_mismatch")
         if report.get("artifact_version") != LITERATURE_V2_STAGE4A_ARTIFACT_VERSION:

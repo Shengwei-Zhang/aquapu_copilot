@@ -35,6 +35,9 @@ data/evaluation/*
 !data/evaluation/deepseek_route_validation_v1_3.md
 !data/evaluation/routing_policy_v1_3.md
 data/real_data/
+# Raw provider final-content captures are local evidence artifacts and may contain
+# licensed source excerpts. They must never be committed.
+data/real_data/literature/**/raw_provider_responses/
 # Literature V2 local corpus, proposals, parsed/OCR artifacts, and reports.
 # Synthetic test fixtures remain under tests/fixtures/literature_v2/.
 data/real_data/literature/01_manifest/

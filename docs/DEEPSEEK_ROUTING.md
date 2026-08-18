@@ -2,7 +2,11 @@
 
 AquaPU R&D Copilot uses one policy-backed routing entry point:
 `backend.llm.routing.router.DeepSeekRouter`. The policy is versioned in
-`config/deepseek_routing.yaml`; the current policy is `ds-routing-v1.3`.
+`config/deepseek_routing.yaml`; the current policy is `ds-routing-v1.4`.
+
+v1.4 notes: large structured sample/formulation extraction uses Pro /
+thinking=medium so final JSON retains output headroom. High thinking remains
+for inheritance ambiguity, cross-pack reconciliation, and completeness audit.
 
 ## Route classes
 

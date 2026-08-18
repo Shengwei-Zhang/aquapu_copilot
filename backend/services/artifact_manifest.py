@@ -18,7 +18,9 @@ from backend.domain.audit_schemas import (
     ArtifactManifestEntry,
 )
 from backend.domain.literature_v2 import V2ArtifactValidationReport
+from backend.services.literature.ai_final_review import validate_ai_final_artifact_set
 from backend.services.literature.artifacts import validate_v2_artifact_directory
+from backend.services.literature.review_roundtrip import validate_stage4b_artifact_set
 from backend.services.literature.stage2_pipeline import validate_stage2_artifact_set
 from backend.services.literature.stage3a_pipeline import validate_stage3a_artifact_set
 from backend.services.literature.stage3b_pipeline import validate_stage3b_artifact_set
@@ -386,6 +388,42 @@ class ArtifactManifestService:
                 f"children={len(stage4a_reports)}",
             )
         )
+        stage4b_reports = self._validate_stage4b_children()
+        rows.extend(
+            self._validation_row(
+                "v2_stage4b_artifact_status",
+                path.as_posix(),
+                bool(report["valid"]),
+                "issues=" + " | ".join(str(item) for item in report["issues"]),
+            )
+            for path, report in stage4b_reports
+        )
+        rows.append(
+            self._validation_row(
+                "v2_stage4b_children_all_acceptable",
+                None,
+                all(bool(report["valid"]) for _, report in stage4b_reports),
+                f"children={len(stage4b_reports)}",
+            )
+        )
+        release_reports = self._validate_literature_releases()
+        rows.extend(
+            self._validation_row(
+                "literature_release_artifact_status",
+                path.as_posix(),
+                bool(report["valid"]),
+                "issues=" + " | ".join(str(item) for item in report["issues"]),
+            )
+            for path, report in release_reports
+        )
+        rows.append(
+            self._validation_row(
+                "literature_releases_all_acceptable",
+                None,
+                all(bool(report["valid"]) for _, report in release_reports),
+                f"releases={len(release_reports)}",
+            )
+        )
         rows.append(self._attestation_validation_row())
         return rows
 
@@ -459,29 +497,150 @@ class ArtifactManifestService:
         root = self.settings.literature_v2_stage3c_root
         if not root.is_dir():
             return []
-        return [
-            (document_dir, validate_stage3c_artifact_set(document_dir))
-            for provider_dir in sorted(root.iterdir())
-            if provider_dir.is_dir()
-            for document_dir in sorted(provider_dir.iterdir())
-            if document_dir.is_dir()
-            and document_dir.name != "cache"
-            and (document_dir / "stage3c_report.json").is_file()
-        ]
+        reports: list[tuple[Path, dict[str, Any]]] = []
+        for provider_dir in sorted(root.iterdir()):
+            if not provider_dir.is_dir():
+                continue
+            for document_dir in sorted(provider_dir.iterdir()):
+                if not document_dir.is_dir() or document_dir.name == "cache":
+                    continue
+                active_dir = self._active_revision_dir(
+                    document_dir,
+                    pointer_name="stage3c_active_revision.json",
+                    required_report="stage3c_report.json",
+                )
+                if active_dir is not None:
+                    reports.append((active_dir, validate_stage3c_artifact_set(active_dir)))
+        return reports
 
     def _validate_stage4a_children(self) -> list[tuple[Path, dict[str, Any]]]:
         root = self.settings.literature_v2_stage4a_root
         if not root.is_dir():
             return []
-        return [
-            (document_dir, validate_stage4a_artifact_set(document_dir))
-            for provider_dir in sorted(root.iterdir())
-            if provider_dir.is_dir()
-            for document_dir in sorted(provider_dir.iterdir())
-            if document_dir.is_dir()
-            and document_dir.name != "cache"
-            and (document_dir / "stage4a_report.json").is_file()
-        ]
+        reports: list[tuple[Path, dict[str, Any]]] = []
+        for provider_dir in sorted(root.iterdir()):
+            if not provider_dir.is_dir():
+                continue
+            for document_dir in sorted(provider_dir.iterdir()):
+                if not document_dir.is_dir() or document_dir.name == "cache":
+                    continue
+                active_dir = self._active_revision_dir(
+                    document_dir,
+                    pointer_name="stage4a_active_revision.json",
+                    required_report="stage4a_report.json",
+                )
+                if active_dir is not None:
+                    reports.append((active_dir, validate_stage4a_artifact_set(active_dir)))
+        return reports
+
+    def _validate_stage4b_children(self) -> list[tuple[Path, dict[str, Any]]]:
+        root = self.settings.literature_v2_stage4b_root
+        if not root.is_dir():
+            return []
+        reports: list[tuple[Path, dict[str, Any]]] = []
+        for provider_dir in sorted(root.iterdir()):
+            if not provider_dir.is_dir():
+                continue
+            for document_dir in sorted(provider_dir.iterdir()):
+                if not document_dir.is_dir() or document_dir.name == "cache":
+                    continue
+                active_dir = self._active_revision_dir(
+                    document_dir,
+                    pointer_name="stage4b_active_revision.json",
+                    required_report=(
+                        "ai_final_review_report.json"
+                        if self._active_pointer_has_authority(
+                            document_dir,
+                            pointer_name="stage4b_active_revision.json",
+                            authority="ai_final_delegated",
+                        )
+                        else "review_report.json"
+                    ),
+                )
+                if active_dir is not None:
+                    validation = (
+                        validate_ai_final_artifact_set(active_dir)
+                        if (active_dir / "ai_final_review_report.json").is_file()
+                        else validate_stage4b_artifact_set(active_dir)
+                    )
+                    reports.append((active_dir, validation))
+        return reports
+
+    @staticmethod
+    def _active_pointer_has_authority(
+        document_dir: Path,
+        *,
+        pointer_name: str,
+        authority: str,
+    ) -> bool:
+        path = document_dir / pointer_name
+        if not path.is_file():
+            return False
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            return bool(payload.get("review_authority") == authority)
+        except (OSError, ValueError, TypeError):
+            return False
+
+    def _validate_literature_releases(self) -> list[tuple[Path, dict[str, Any]]]:
+        root = self.settings.literature_release_root
+        if not root.is_dir():
+            return []
+        reports: list[tuple[Path, dict[str, Any]]] = []
+        for path in sorted(root.glob("*/*/release_manifest.json")):
+            issues: list[str] = []
+            try:
+                payload = json.loads(path.read_text(encoding="utf-8"))
+                package_path = Path(str(payload["reviewed_artifact_path"]))
+                if not package_path.is_absolute():
+                    package_path = self.settings.project_root / package_path
+                if not package_path.is_file():
+                    issues.append("reviewed_artifact_missing")
+                elif self._checksum(package_path) != payload.get("package_sha256"):
+                    issues.append("reviewed_artifact_hash_mismatch")
+                if payload.get("version") != "literature-release-v1":
+                    issues.append("release_version_mismatch")
+                if int(payload.get("formal_measurement_orphan", -1)) != 0:
+                    issues.append("formal_measurement_orphan_nonzero")
+            except (KeyError, OSError, ValueError, TypeError) as exc:
+                issues.append(str(exc))
+            reports.append(
+                (
+                    path.parent,
+                    {
+                        "valid": not issues,
+                        "status": "valid" if not issues else "corrupt",
+                        "issues": issues,
+                    },
+                )
+            )
+        return reports
+
+    @staticmethod
+    def _active_revision_dir(
+        document_dir: Path,
+        *,
+        pointer_name: str,
+        required_report: str,
+    ) -> Path | None:
+        """Resolve an append-only active revision pointer without escaping its document."""
+
+        pointer_path = document_dir / pointer_name
+        if not pointer_path.is_file():
+            return document_dir if (document_dir / required_report).is_file() else None
+        try:
+            pointer = json.loads(pointer_path.read_text(encoding="utf-8"))
+            relative_path = Path(str(pointer["relative_path"]))
+            if relative_path.is_absolute():
+                return None
+            target = (document_dir / relative_path).resolve()
+            if not target.is_relative_to(document_dir.resolve()):
+                return None
+            if not (target / required_report).is_file():
+                return None
+            return target
+        except (KeyError, OSError, ValueError, TypeError):
+            return None
 
     def _specs(self) -> tuple[ArtifactSpec, ...]:
         document_ids = self.settings.pilot_document_ids

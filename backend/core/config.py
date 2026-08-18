@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     review_output_dir: Path = Path("data/review")
     evaluation_output_dir: Path = Path("data/evaluation")
     gold_dir: Path = Path("evaluation/gold")
-    current_routing_policy_version: str = "ds-routing-v1.3"
+    current_routing_policy_version: str = "ds-routing-v1.4"
     current_extraction_schema_version: str = "unified-literature-pilot-finalization-v3.1.1"
     human_review_required_document_count: int = Field(default=2, ge=1)
     human_review_p0_expected_min: int = Field(default=42, ge=1)
@@ -77,12 +77,18 @@ class Settings(BaseSettings):
     literature_v2_stage3c_root: Path = Path("data/real_data/literature/07_stage3c/documents")
     literature_v2_stage4a_root: Path = Path("data/real_data/literature/08_stage4a/documents")
     literature_v2_stage4a2_root: Path = Path("data/real_data/literature/09_stage4a2/documents")
+    literature_v2_stage4b_root: Path = Path("data/real_data/literature/10_stage4b1/documents")
+    literature_release_root: Path = Path("data/real_data/literature/13_releases")
+    literature_job_root: Path = Path("data/real_data/literature/12_jobs")
+    literature_upload_root: Path = Path("data/real_data/literature/12_uploads")
+    literature_max_upload_size_mb: int = Field(default=250, ge=1, le=2048)
     literature_v2_reports_root: Path = Path("data/real_data/literature/06_reports")
     literature_v2_dry_run_reports_root: Path = Path("data/real_data/literature/06_reports/dry_run")
 
     app_env: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
     public_demo: bool = False
+    api_access_token: str | None = Field(default=None, repr=False)
     single_process_mode: bool = False
     bootstrap_demo_data: bool = False
     internal_api_host: str = "127.0.0.1"
@@ -109,7 +115,7 @@ class Settings(BaseSettings):
     deepseek_flash_model: str = "deepseek-v4-flash"
     deepseek_pro_model: str = "deepseek-v4-pro"
     deepseek_routing_config: Path = Path("config/deepseek_routing.yaml")
-    deepseek_routing_policy_version: str = "ds-routing-v1.3"
+    deepseek_routing_policy_version: str = "ds-routing-v1.4"
     deepseek_connect_timeout_seconds: float = 20.0
     deepseek_flash_read_timeout_seconds: float = 120.0
     deepseek_pro_read_timeout_seconds: float = 240.0
@@ -186,6 +192,10 @@ class Settings(BaseSettings):
             "literature_v2_stage3c_root",
             "literature_v2_stage4a_root",
             "literature_v2_stage4a2_root",
+            "literature_v2_stage4b_root",
+            "literature_release_root",
+            "literature_job_root",
+            "literature_upload_root",
             "literature_v2_reports_root",
             "literature_v2_dry_run_reports_root",
             "llm_cache_dir",

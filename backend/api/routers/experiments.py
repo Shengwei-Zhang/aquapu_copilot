@@ -111,10 +111,13 @@ def list_experiments(
 
 
 @router.get("/options", response_model=ExperimentFilterOptions)
-def get_filter_options(session: SessionDependency) -> ExperimentFilterOptions:
+def get_filter_options(
+    session: SessionDependency,
+    source_type: str | None = None,
+) -> ExperimentFilterOptions:
     """Return available experiment filters and observed ranges."""
 
-    return ExperimentRepository(session).filter_options()
+    return ExperimentRepository(session).filter_options(source_type=source_type)
 
 
 @router.get("/{experiment_id}/similar", response_model=SimilarExperimentsResponse)

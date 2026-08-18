@@ -171,3 +171,89 @@ def test_cache_retains_original_provider_provenance(tmp_path: Path) -> None:
         second.provider_provenance[0].resolved_model_name
         == first.provider_provenance[0].resolved_model_name
     )
+
+
+def test_write_cache_false_keeps_valid_response_out_of_success_cache(
+    tmp_path: Path,
+) -> None:
+    provider = _Provider()
+    executor = _executor(tmp_path, provider)
+    result = executor.execute(
+        context=TaskContext(
+            task_type=TaskType.LITERATURE_DOCUMENT_PROFILE,
+            document_id="TOKENS",
+            input_token_estimate=10,
+        ),
+        messages=[
+            {"role": "system", "content": "Use supplied context only."},
+            {"role": "user", "content": "capture before validation"},
+        ],
+        response_model=_Response,
+        prompt_version="token-policy-test-v1",
+        schema_version="token-policy-schema-v1",
+        bypass_cache=True,
+        write_cache=False,
+    )
+
+    assert result.parsed_result == _Response(value="ok")
+    assert not list((tmp_path / "cache").glob("*.json"))
+
+
+def test_parsed_result_validator_rejects_before_success_cache(
+    tmp_path: Path,
+) -> None:
+    provider = _Provider()
+    executor = _executor(tmp_path, provider)
+
+    def reject(_: _Response) -> None:
+        raise ValueError("outside local projection")
+
+    with pytest.raises(ValueError, match="outside local projection"):
+        executor.execute(
+            context=TaskContext(
+                task_type=TaskType.LITERATURE_DOCUMENT_PROFILE,
+                document_id="TOKENS",
+                input_token_estimate=10,
+            ),
+            messages=[
+                {"role": "system", "content": "Use supplied context only."},
+                {"role": "user", "content": "strict request"},
+            ],
+            response_model=_Response,
+            prompt_version="token-policy-test-v1",
+            schema_version="token-policy-schema-v1",
+            parsed_result_validator=reject,
+        )
+
+    assert provider.calls == 1
+    assert list((tmp_path / "cache").glob("*.json")) == []
+
+
+def test_production_cache_key_is_stable_and_sensitive_to_contract(
+    tmp_path: Path,
+) -> None:
+    executor = _executor(tmp_path, _Provider())
+    context = TaskContext(
+        task_type=TaskType.LITERATURE_DOCUMENT_PROFILE,
+        document_id="CACHE-IDENTITY",
+        input_token_estimate=10,
+    )
+    messages = [{"role": "user", "content": "target-a"}]
+
+    def key(
+        *,
+        prompt: str = "prompt-v1",
+        schema: str = "schema-v1",
+        rows: list[dict[str, str]] = messages,
+    ) -> str:
+        return executor.resolve_cache_key(
+            context=context,
+            messages=rows,
+            prompt_version=prompt,
+            schema_version=schema,
+        )
+
+    assert key() == key()
+    assert key() != key(rows=[{"role": "user", "content": "target-b"}])
+    assert key() != key(prompt="prompt-v2")
+    assert key() != key(schema="schema-v2")

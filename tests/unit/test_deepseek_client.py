@@ -1,12 +1,15 @@
 """DeepSeek provider behavior without network access."""
 
 import json
+import time
+from typing import Any
 
 import httpx
 import pytest
 from pydantic import BaseModel
 
 from backend.core.config import Settings
+from backend.core.exceptions import ProviderRequestError
 from backend.llm.deepseek_client import DeepSeekClient
 from backend.llm.mock_client import MockLLMClient
 
@@ -77,3 +80,34 @@ def test_deepseek_retries_transient_statuses(
     assert client.generate_text("system", "question") == "ok"
     assert calls == 2
     assert sleeps == [2.0]
+
+
+def test_routed_request_has_hard_wall_clock_deadline() -> None:
+    class HangingClient:
+        def post(self, *_args: object, **_kwargs: object) -> Any:
+            time.sleep(1)
+            raise AssertionError("wall-clock deadline did not interrupt hanging read")
+
+    settings = Settings(
+        _env_file=None,
+        llm_provider="deepseek",
+        llm_model="test-model",
+        deepseek_api_key="test-key",
+    )
+    client = DeepSeekClient(
+        settings,
+        MockLLMClient(),
+        http_client=HangingClient(),  # type: ignore[arg-type]
+    )
+    started = time.monotonic()
+    with pytest.raises(ProviderRequestError, match="hard wall-clock deadline"):
+        client.generate_routed(
+            {
+                "model": "test-model",
+                "messages": [{"role": "user", "content": "bounded"}],
+            },
+            Result,
+            timeout_seconds=0.05,
+            max_retries=0,
+        )
+    assert time.monotonic() - started < 0.5

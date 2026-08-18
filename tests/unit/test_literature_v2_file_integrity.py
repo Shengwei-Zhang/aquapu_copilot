@@ -40,6 +40,25 @@ def test_truncated_pdf_is_corrupt(tmp_path: Path) -> None:
     assert not report.checks["pdf_eof_marker"]
 
 
+def test_readable_pdf_missing_eof_is_recoverable(tmp_path: Path) -> None:
+    path = tmp_path / "missing-eof.pdf"
+    document = pymupdf.open()
+    document.new_page().insert_text((72, 72), "synthetic")
+    document.save(path)
+    document.close()
+    raw = path.read_bytes().rstrip()
+    if raw.endswith(b"%%EOF"):
+        path.write_bytes(raw[: -len(b"%%EOF")])
+
+    report = preflight_source_file(path, SourceFormat.PDF)
+
+    assert report.status == FileIntegrityStatus.RECOVERABLE
+    assert report.checks["pdf_eof_marker"] is False
+    assert report.checks["pdf_xref_readable"] is True
+    assert report.checks["pdf_pages_readable"] is True
+    assert report.issues == ["PDF EOF marker is missing"]
+
+
 def test_docx_preflight_checks_central_directory_crc_and_document_xml(
     tmp_path: Path,
 ) -> None:

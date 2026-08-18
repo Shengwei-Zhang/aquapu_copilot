@@ -505,6 +505,17 @@ class ProfileFieldResolution(BaseModel):
 
     @model_validator(mode="after")
     def require_evidence_or_unresolved(self) -> ProfileFieldResolution:
+        # An empty collection with no evidence cannot prove absence.  Preserve
+        # the provider statement as an explicit unresolved field instead of
+        # triggering a semantic JSON-repair call that may invent evidence.
+        if self.value == [] and not self.evidence_ids:
+            self.value = None
+            self.unresolved = True
+        # A provider may express the same absence as JSON null while leaving
+        # the boolean at its schema default.  Treat that representation as
+        # unresolved too; it cannot promote a fact and needs no LLM repair.
+        if self.value is None and not self.evidence_ids:
+            self.unresolved = True
         if self.value is None and not self.unresolved:
             raise ValueError("Null profile fields must be explicitly unresolved")
         if self.value is not None and not self.evidence_ids:
@@ -528,6 +539,27 @@ class Stage2DocumentProfile(BaseModel):
     likely_experimental_regions: ProfileFieldResolution
     ambiguous_section_titles: ProfileFieldResolution
     schema_version: str = LITERATURE_V2_STAGE2_SCHEMA_VERSION
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_scalar_list_fields(cls, value: object) -> object:
+        """Wrap scalar strings for profile fields whose contract is a string list."""
+
+        if not isinstance(value, dict):
+            return value
+        normalized = dict(value)
+        for name in (
+            "authors_or_inventors",
+            "likely_experimental_regions",
+            "ambiguous_section_titles",
+        ):
+            field = normalized.get(name)
+            if not isinstance(field, dict):
+                continue
+            field_value = field.get("value")
+            if isinstance(field_value, str):
+                normalized[name] = {**field, "value": [field_value]}
+        return normalized
 
     @model_validator(mode="after")
     def validate_field_types(self) -> Stage2DocumentProfile:

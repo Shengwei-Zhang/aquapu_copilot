@@ -29,6 +29,7 @@ from backend.domain.unified_extraction_schemas import (
     Measurement,
     MissingReason,
     ProcedureStep,
+    ReviewState,
     Sample,
     SynthesisProcedure,
     TestMethod,
@@ -420,7 +421,13 @@ def _apply_correction_to_fact(
         payload["canonical_field_code"] = decision.corrected_field_code
     if decision.replacement_evidence_ids:
         payload["evidence_ids"] = decision.replacement_evidence_ids
-    payload["review_status"] = HumanReviewState.MODIFIED
+    payload["review_status"] = (
+        HumanReviewState.MODIFIED
+        if decision.provenance == "human_reviewer"
+        else HumanReviewState.NOT_REVIEWED
+    )
+    # FormulationFact has the historical human review field only.  AI
+    # authority is carried by the append-only decision/audit sidecar.
     return FormulationFact.model_validate(payload)
 
 
@@ -441,7 +448,15 @@ def _apply_correction_to_measurement(
         payload["canonical_property_code"] = decision.corrected_field_code
     if decision.replacement_evidence_ids:
         payload["evidence_ids"] = decision.replacement_evidence_ids
-    payload["human_review_status"] = HumanReviewState.MODIFIED
+    payload["human_review_status"] = (
+        HumanReviewState.MODIFIED
+        if decision.provenance == "human_reviewer"
+        else HumanReviewState.NOT_REVIEWED
+    )
+    if decision.provenance == "ai_final_reviewer":
+        payload["review_state"] = ReviewState.MODIFIED
+        payload["llm_audit_status"] = "ai_final_corrected"
+        payload["review_basis"] = "ai_final_evidence_bound_v1"
     return Measurement.model_validate(payload)
 
 
@@ -485,23 +500,44 @@ def build_reviewed_package(
         if decision.review_decision == ReviewDecisionValue.ACCEPT:
             if entity_type == "sample":
                 sample = copy.deepcopy(entity)
-                sample.human_review_status = HumanReviewState.APPROVED
+                if decision.provenance == "human_reviewer":
+                    sample.human_review_status = HumanReviewState.APPROVED
+                else:
+                    sample.review_state = ReviewState.APPROVED
+                    sample.llm_audit_status = "ai_final_approved"
+                    sample.review_basis = "ai_final_evidence_bound_v1"
                 accepted_samples.append(sample)
             elif entity_type == "formulation_fact":
                 fact = copy.deepcopy(entity)
-                fact.review_status = HumanReviewState.APPROVED
+                if decision.provenance == "human_reviewer":
+                    fact.review_status = HumanReviewState.APPROVED
                 accepted_facts.append(fact)
             elif entity_type == "procedure_step":
                 step = copy.deepcopy(entity)
-                step.human_review_status = HumanReviewState.APPROVED
+                if decision.provenance == "human_reviewer":
+                    step.human_review_status = HumanReviewState.APPROVED
+                else:
+                    step.review_state = ReviewState.APPROVED
+                    step.llm_audit_status = "ai_final_approved"
+                    step.review_basis = "ai_final_evidence_bound_v1"
                 accepted_steps.append(step)
             elif entity_type == "test_method":
                 method = copy.deepcopy(entity)
-                method.human_review_status = HumanReviewState.APPROVED
+                if decision.provenance == "human_reviewer":
+                    method.human_review_status = HumanReviewState.APPROVED
+                else:
+                    method.review_state = ReviewState.APPROVED
+                    method.llm_audit_status = "ai_final_approved"
+                    method.review_basis = "ai_final_evidence_bound_v1"
                 accepted_methods.append(method)
             elif entity_type == "measurement":
                 measurement = copy.deepcopy(entity)
-                measurement.human_review_status = HumanReviewState.APPROVED
+                if decision.provenance == "human_reviewer":
+                    measurement.human_review_status = HumanReviewState.APPROVED
+                else:
+                    measurement.review_state = ReviewState.APPROVED
+                    measurement.llm_audit_status = "ai_final_approved"
+                    measurement.review_basis = "ai_final_evidence_bound_v1"
                 accepted_measurements.append(measurement)
         elif decision.review_decision == ReviewDecisionValue.CORRECT:
             changed_input_ids.add(entity_id)
@@ -514,19 +550,34 @@ def build_reviewed_package(
                 if decision.corrected_value is not None:
                     sample.sample_code = str(decision.corrected_value)
                     sample.normalized_sample_code = str(decision.corrected_value)
-                sample.human_review_status = HumanReviewState.MODIFIED
+                if decision.provenance == "human_reviewer":
+                    sample.human_review_status = HumanReviewState.MODIFIED
+                else:
+                    sample.review_state = ReviewState.MODIFIED
+                    sample.llm_audit_status = "ai_final_corrected"
+                    sample.review_basis = "ai_final_evidence_bound_v1"
                 accepted_samples.append(sample)
             elif entity_type == "procedure_step":
                 step = copy.deepcopy(entity)
                 if decision.corrected_value is not None:
                     step.action = str(decision.corrected_value)
-                step.human_review_status = HumanReviewState.MODIFIED
+                if decision.provenance == "human_reviewer":
+                    step.human_review_status = HumanReviewState.MODIFIED
+                else:
+                    step.review_state = ReviewState.MODIFIED
+                    step.llm_audit_status = "ai_final_corrected"
+                    step.review_basis = "ai_final_evidence_bound_v1"
                 accepted_steps.append(step)
             elif entity_type == "test_method":
                 method = copy.deepcopy(entity)
                 if decision.corrected_value is not None:
                     method.property_name = str(decision.corrected_value)
-                method.human_review_status = HumanReviewState.MODIFIED
+                if decision.provenance == "human_reviewer":
+                    method.human_review_status = HumanReviewState.MODIFIED
+                else:
+                    method.review_state = ReviewState.MODIFIED
+                    method.llm_audit_status = "ai_final_corrected"
+                    method.review_basis = "ai_final_evidence_bound_v1"
                 accepted_methods.append(method)
 
     # Recompute derived features from approved/corrected inputs only.
@@ -577,7 +628,8 @@ def build_reviewed_package(
             continue
         if decision.review_decision == ReviewDecisionValue.ACCEPT:
             item = copy.deepcopy(feature)
-            item.review_status = HumanReviewState.APPROVED
+            if decision.provenance == "human_reviewer":
+                item.review_status = HumanReviewState.APPROVED
             accepted_derived.append(item)
         else:
             # Correct derived: never keep old computed value; recompute or mark stale.
@@ -598,7 +650,11 @@ def build_reviewed_package(
                         formula_version=feature.formula_version,
                         missing_reason=MissingReason.AMBIGUOUS,
                         calculation_warnings=["stale_due_to_derived_correction"],
-                        review_status=HumanReviewState.MODIFIED,
+                        review_status=(
+                            HumanReviewState.MODIFIED
+                            if decision.provenance == "human_reviewer"
+                            else HumanReviewState.NOT_REVIEWED
+                        ),
                     )
                 )
 
@@ -608,6 +664,20 @@ def build_reviewed_package(
     reviewed.test_methods = accepted_methods
     reviewed.measurements = accepted_measurements
     reviewed.derived_features = accepted_derived
+    accepted_sample_ids = {item.sample_id for item in accepted_samples}
+    reviewed.experiment_series = [
+        series.model_copy(
+            update={
+                "sample_ids": [
+                    sample_id
+                    for sample_id in series.sample_ids
+                    if sample_id in accepted_sample_ids
+                ]
+            }
+        )
+        for series in package.experiment_series
+        if any(sample_id in accepted_sample_ids for sample_id in series.sample_ids)
+    ]
     new_procedures: list[SynthesisProcedure] = []
     for procedure in package.procedures:
         cloned = copy.deepcopy(procedure)

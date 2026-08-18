@@ -1,7 +1,7 @@
 """Schemas for property analytics and baseline modeling."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -53,6 +53,67 @@ class PropertyAnalyticsResponse(BaseModel):
     grouped_comparisons: list[GroupComparison]
     correlations: list[CorrelationResult]
     synthetic_data_warning: str
+
+
+FormalPropertyGrouping = Literal["document_id", "sample", "test_method_id"]
+
+
+class FormalPropertyOption(BaseModel):
+    """One formal Measurement field available for descriptive analysis."""
+
+    field_code: str
+    label: str
+    total_measurement_count: int = Field(ge=0)
+    numeric_measurement_count: int = Field(ge=0)
+    units: list[str] = Field(default_factory=list)
+
+
+class FormalPropertyOptionsResponse(BaseModel):
+    """Inventory of analyzable properties from active formal releases."""
+
+    data_source: Literal["formal_reviewed_literature"] = "formal_reviewed_literature"
+    active_release_count: int = Field(ge=0)
+    total_measurement_count: int = Field(ge=0)
+    properties: list[FormalPropertyOption] = Field(default_factory=list)
+
+
+class FormalMeasurementAnalyticsRow(BaseModel):
+    """Traceable formal Measurement included in one analysis."""
+
+    measurement_id: str
+    document_id: str
+    sample_id: str
+    sample_code: str
+    test_method_id: str
+    field_code: str
+    numeric_value: float
+    display_unit: str
+    raw_value: Any = None
+    raw_unit: str | None = None
+    normalized_value: Any = None
+    normalized_unit: str | None = None
+    value_source: str
+    evidence_ids: list[str] = Field(default_factory=list)
+
+
+class FormalPropertyAnalyticsResponse(BaseModel):
+    """Evidence-bound descriptive analysis for one formal field and unit."""
+
+    data_source: Literal["formal_reviewed_literature"] = "formal_reviewed_literature"
+    field_code: str
+    field_label: str
+    selected_unit: str
+    total_measurement_count: int = Field(ge=0)
+    available_count: int = Field(ge=0)
+    non_numeric_count: int = Field(ge=0)
+    other_unit_count: int = Field(ge=0)
+    coverage_pct: float = Field(ge=0, le=100)
+    statistics: DescriptiveStatistics
+    grouped_by: FormalPropertyGrouping
+    grouped_comparisons: list[GroupComparison] = Field(default_factory=list)
+    correlations: list[CorrelationResult] = Field(default_factory=list)
+    measurements: list[FormalMeasurementAnalyticsRow] = Field(default_factory=list)
+    disclaimer: str
 
 
 class TrainModelRequest(BaseModel):

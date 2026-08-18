@@ -1,6 +1,6 @@
 # DeepSeek Routing Policy v1.3
 
-- Policy version: `ds-routing-v1.3`
+- Policy version: `ds-routing-v1.4`
 - Model context windows are configured explicitly; complete serialized requests
   are checked against reserved output and the configured safety margin.
 - Procedure Branch default: `deepseek-v4-pro`, thinking enabled, `high`
