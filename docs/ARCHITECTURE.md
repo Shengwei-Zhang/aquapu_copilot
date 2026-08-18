@@ -30,6 +30,27 @@ The frontend never accesses persistence directly. API requests and responses use
 explicit Pydantic schemas. Repositories isolate SQLite operations; services own
 business logic; routers translate transport errors.
 
+### Service and artifact organization
+
+- `backend/services/literature/stage*_pipeline.py` contains the reusable active
+  Stage 2--4 pipeline boundaries.
+- `backend/services/literature/release.py` and the review services form the
+  active publish/review path. They must not depend on document-specific replay
+  modules.
+- `backend/services/artifact_io.py` owns deterministic JSON/JSONL rendering,
+  SHA-256 file identity, and atomic artifact replacement. Active pipeline code
+  must use this contract instead of defining local serialization helpers.
+- Document-, wave-, and revision-named modules under
+  `backend/services/literature/` are frozen execution lineage. They remain
+  importable for audit and deterministic replay, but are not a second runtime
+  architecture and should not receive new shared infrastructure logic.
+
+This boundary deliberately separates reusable product code from append-only
+scientific lineage. Removing historical modules merely because they resemble
+one another would break provenance; shared behavior should instead move into a
+small reusable service and the lineage modules can migrate only when replay
+hashes are explicitly verified.
+
 On Streamlit Community Cloud, `frontend/runtime.py` starts the same FastAPI
 application on loopback and the existing typed HTTP client calls it locally.
 This preserves the API boundary while exposing only one Streamlit URL.

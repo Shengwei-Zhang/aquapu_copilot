@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
@@ -20,6 +19,7 @@ from backend.domain.unified_extraction_schemas import (
     EvidenceAnchor,
     ProcedureStep,
 )
+from backend.services.artifact_io import read_jsonl
 from backend.services.literature.stage3b_validation import stable_id
 
 
@@ -505,13 +505,9 @@ def immutable_payload(row: Mapping[str, Any]) -> dict[str, str]:
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
-    if not path.is_file():
-        return []
-    rows: list[dict[str, Any]] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            rows.append(json.loads(line))
-    return rows
+    """Load an optional Stage 4A sidecar through the shared JSONL contract."""
+
+    return read_jsonl(path, missing_ok=True)
 
 
 def collect_summary_counts(

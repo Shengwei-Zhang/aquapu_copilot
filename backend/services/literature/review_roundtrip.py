@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
-import tempfile
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -34,6 +32,18 @@ from backend.domain.unified_extraction_schemas import (
     canonical_document_package_payload,
     document_package_from_canonical_payload,
 )
+from backend.services.artifact_io import (
+    atomic_write_bytes as _atomic_bytes,
+)
+from backend.services.artifact_io import (
+    atomic_write_json as _atomic_json,
+)
+from backend.services.artifact_io import (
+    atomic_write_jsonl as _jsonl,
+)
+from backend.services.artifact_io import (
+    sha256_file as _sha,
+)
 from backend.services.literature.release import validate_formal_package
 from backend.services.literature.stage3c_pipeline import validate_stage3c_artifact_set
 from backend.services.literature.stage4a_import import (
@@ -54,44 +64,6 @@ from backend.services.literature.stage4a_workbook import (
 
 class LiteratureReviewRoundtripError(RuntimeError):
     pass
-
-
-def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _atomic_bytes(path: Path, content: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(content)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    except Exception:
-        Path(temporary).unlink(missing_ok=True)
-        raise
-
-
-def _atomic_json(path: Path, payload: Any) -> None:
-    _atomic_bytes(
-        path,
-        (json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode(),
-    )
-
-
-def _jsonl(path: Path, rows: list[Any]) -> None:
-    content = "".join(
-        json.dumps(
-            row.model_dump(mode="json") if hasattr(row, "model_dump") else row,
-            ensure_ascii=False,
-            sort_keys=True,
-        )
-        + "\n"
-        for row in rows
-    )
-    _atomic_bytes(path, content.encode())
 
 
 def _workbook_change_issues(reference: Path, submitted: Path) -> list[dict[str, Any]]:

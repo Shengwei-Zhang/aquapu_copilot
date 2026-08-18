@@ -30,6 +30,21 @@ from backend.domain.unified_extraction_schemas import (
     canonical_document_package_payload,
     document_package_from_canonical_payload,
 )
+from backend.services.artifact_io import (
+    atomic_write_bytes as _atomic_bytes,
+)
+from backend.services.artifact_io import (
+    atomic_write_json as _atomic_json,
+)
+from backend.services.artifact_io import (
+    atomic_write_jsonl as _jsonl,
+)
+from backend.services.artifact_io import (
+    read_jsonl as _load_jsonl,
+)
+from backend.services.artifact_io import (
+    sha256_file as _sha,
+)
 from backend.services.literature.release import validate_formal_package
 from backend.services.literature.review_roundtrip import LiteratureReviewRoundtripService
 from backend.services.literature.run_lock import RunAlreadyActiveError, RunLock
@@ -44,52 +59,6 @@ AI_FINAL_AUTHORITY = "ai_final_delegated"
 
 class LiteratureAIFinalReviewError(RuntimeError):
     """Fail-closed AI-final review error."""
-
-
-def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _atomic_bytes(path: Path, content: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-    try:
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(content)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    except Exception:
-        Path(temporary).unlink(missing_ok=True)
-        raise
-
-
-def _atomic_json(path: Path, payload: Any) -> None:
-    _atomic_bytes(
-        path,
-        (json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode(),
-    )
-
-
-def _jsonl(path: Path, rows: list[Any]) -> None:
-    content = "".join(
-        json.dumps(
-            row.model_dump(mode="json") if hasattr(row, "model_dump") else row,
-            ensure_ascii=False,
-            sort_keys=True,
-        )
-        + "\n"
-        for row in rows
-    )
-    _atomic_bytes(path, content.encode())
-
-
-def _load_jsonl(path: Path) -> list[dict[str, Any]]:
-    return [
-        json.loads(line)
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
 
 
 def _carryforward_review_scope(workbook_path: Path) -> list[dict[str, Any]]:

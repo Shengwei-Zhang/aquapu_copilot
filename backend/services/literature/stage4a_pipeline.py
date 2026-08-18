@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 from typing import Any, Literal
@@ -30,6 +29,15 @@ from backend.domain.unified_extraction_schemas import (
     canonical_document_package_payload,
     document_package_from_canonical_payload,
 )
+from backend.services.artifact_io import (
+    atomic_write_json as _write_json,
+)
+from backend.services.artifact_io import (
+    atomic_write_jsonl as _write_jsonl,
+)
+from backend.services.artifact_io import (
+    sha256_file as _sha256_file,
+)
 from backend.services.literature.stage3c_pipeline import validate_stage3c_artifact_set
 from backend.services.literature.stage4a_import import (
     build_reviewed_package,
@@ -51,26 +59,6 @@ from backend.services.literature.stage4a_workbook import (
 
 class Stage4ABlockedError(RuntimeError):
     """Raised when Stage 4A cannot proceed safely."""
-
-
-def _sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _write_json(path: Path, payload: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
-
-
-def _write_jsonl(path: Path, rows: list[Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as handle:
-        for row in rows:
-            payload = row.model_dump(mode="json") if hasattr(row, "model_dump") else row
-            handle.write(json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n")
 
 
 def validate_stage4a_artifact_set(output_dir: Path) -> dict[str, Any]:

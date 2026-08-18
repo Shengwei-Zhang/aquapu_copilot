@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
-import tempfile
 from ast import literal_eval
 from contextlib import suppress
 from datetime import UTC, datetime
@@ -27,6 +25,15 @@ from backend.domain.models import (
 )
 from backend.domain.unified_extraction_schemas import document_package_from_canonical_payload
 from backend.repositories.literature_release_repository import LiteratureReleaseRepository
+from backend.services.artifact_io import (
+    atomic_write_json as _atomic_json,
+)
+from backend.services.artifact_io import (
+    canonical_json_bytes as _json_bytes,
+)
+from backend.services.artifact_io import (
+    sha256_file as _sha,
+)
 from backend.services.literature.stage4a_rows import procedure_steps
 from backend.services.vector_store import ChromaVectorStore
 
@@ -45,34 +52,9 @@ class LiteratureReleaseError(RuntimeError):
     pass
 
 
-def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def _stable_id(prefix: str, *parts: str) -> str:
     digest = hashlib.sha256("\x1f".join(parts).encode()).hexdigest()[:20].upper()
     return f"{prefix}-{digest}"
-
-
-def _atomic_json(path: Path, payload: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle, ensure_ascii=False, sort_keys=True, indent=2)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    except Exception:
-        Path(temporary).unlink(missing_ok=True)
-        raise
-
-
-def _json_bytes(payload: Any) -> bytes:
-    return (
-        json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
-    ).encode("utf-8")
 
 
 ENTITY_ID_VERSION = "literature-release-entity-id-v2"

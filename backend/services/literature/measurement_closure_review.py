@@ -11,8 +11,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
-import tempfile
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, cast
@@ -23,6 +21,18 @@ from backend.core.config import Settings
 from backend.core.database import create_db_engine, init_db
 from backend.llm.local_embedding import LocalEmbeddingClient
 from backend.repositories.literature_release_repository import LiteratureReleaseRepository
+from backend.services.artifact_io import (
+    atomic_write_bytes as _atomic_bytes,
+)
+from backend.services.artifact_io import (
+    canonical_json_bytes as _json_bytes,
+)
+from backend.services.artifact_io import (
+    canonical_jsonl_bytes,
+)
+from backend.services.artifact_io import (
+    sha256_file as _sha,
+)
 from backend.services.literature.release import (
     LiteratureReleaseService,
     validate_formal_package,
@@ -181,33 +191,9 @@ class MeasurementClosureError(RuntimeError):
     """Frozen inputs or evidence invariants changed."""
 
 
-def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def _stable_id(prefix: str, *parts: object) -> str:
     source = "\x1f".join(str(part) for part in parts)
     return f"{prefix}-{hashlib.sha256(source.encode()).hexdigest()[:20].upper()}"
-
-
-def _json_bytes(payload: Any) -> bytes:
-    return (
-        json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
-    ).encode("utf-8")
-
-
-def _atomic_bytes(path: Path, content: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-    try:
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(content)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    except Exception:
-        Path(temporary).unlink(missing_ok=True)
-        raise
 
 
 def _write_once(path: Path, content: bytes) -> None:
@@ -223,12 +209,7 @@ def _write_json(path: Path, payload: Any) -> None:
 
 
 def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
-    content = "".join(
-        json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        + "\n"
-        for row in rows
-    ).encode("utf-8")
-    _write_once(path, content)
+    _write_once(path, canonical_jsonl_bytes(rows, compact=True))
 
 
 def _load_json(path: Path) -> dict[str, Any]:

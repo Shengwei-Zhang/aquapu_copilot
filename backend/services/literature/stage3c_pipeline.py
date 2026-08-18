@@ -52,6 +52,7 @@ from backend.llm.routing.models import (
 )
 from backend.llm.routing.policies import load_routing_policy
 from backend.llm.routing.task_types import TaskType
+from backend.services.artifact_io import read_jsonl as _read_jsonl
 from backend.services.literature.stage3b_pipeline import validate_stage3b_artifact_set
 from backend.services.literature.stage3b_validation import (
     normalize_sample_code,
@@ -984,16 +985,6 @@ def _unresolved_procedure_candidate_ids(stage3b_dir: Path) -> set[str]:
         }:
             ids.add(str(row["candidate_id"]))
     return ids
-
-
-def _read_jsonl(path: Path) -> list[dict[str, Any]]:
-    if not path.is_file():
-        return []
-    rows: list[dict[str, Any]] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            rows.append(json.loads(line))
-    return rows
 
 
 def _apply_unit_normalization(

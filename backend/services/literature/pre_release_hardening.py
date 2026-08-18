@@ -9,10 +9,7 @@ document text in the real-literature collection.
 from __future__ import annotations
 
 import csv
-import hashlib
 import json
-import os
-import tempfile
 from copy import deepcopy
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,6 +24,15 @@ from backend.domain.models import KnowledgeDocument
 from backend.llm.local_embedding import LocalEmbeddingClient
 from backend.repositories.document_repository import DocumentRepository
 from backend.repositories.literature_release_repository import LiteratureReleaseRepository
+from backend.services.artifact_io import (
+    atomic_write_bytes as _atomic_bytes,
+)
+from backend.services.artifact_io import (
+    canonical_json_bytes as _json_bytes,
+)
+from backend.services.artifact_io import (
+    sha256_file as _sha,
+)
 from backend.services.document_parser import chunk_document, parse_document
 from backend.services.literature.release import (
     LiteratureReleaseService,
@@ -46,30 +52,6 @@ DEFAULT_OUTPUT = Path(
 
 class PreReleaseHardeningError(RuntimeError):
     """Raised when a release cannot be hardened without changing scientific facts."""
-
-
-def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _json_bytes(payload: Any) -> bytes:
-    return (
-        json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
-    ).encode("utf-8")
-
-
-def _atomic_bytes(path: Path, content: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-    try:
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(content)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    except Exception:
-        Path(temporary).unlink(missing_ok=True)
-        raise
 
 
 def _write_once(path: Path, content: bytes) -> None:

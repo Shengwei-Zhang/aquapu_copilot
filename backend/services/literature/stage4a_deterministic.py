@@ -32,6 +32,18 @@ from backend.domain.pu_literature_fields import PU_FIELD_DICTIONARY_VERSION
 from backend.domain.unified_extraction_schemas import (
     document_package_from_canonical_payload,
 )
+from backend.services.artifact_io import (
+    atomic_write_json as _atomic_json,
+)
+from backend.services.artifact_io import (
+    canonical_json_bytes as _canonical_bytes,
+)
+from backend.services.artifact_io import (
+    read_jsonl as _read_jsonl,
+)
+from backend.services.artifact_io import (
+    sha256_file as _sha,
+)
 from backend.services.literature.stage3c_deterministic import (
     APPROVED_LEDGER_SHA256,
     DOCUMENT_ID,
@@ -126,44 +138,6 @@ class DeterministicStage4AError(RuntimeError):
 
 def _root() -> Path:
     return Path(__file__).resolve().parents[3]
-
-
-def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _canonical_bytes(payload: Any) -> bytes:
-    return (
-        json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    ).encode("utf-8")
-
-
-def _atomic_bytes(path: Path, payload: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-    temporary = Path(temporary_name)
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(payload)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
-
-
-def _atomic_json(path: Path, payload: Any) -> None:
-    _atomic_bytes(path, _canonical_bytes(payload))
-
-
-def _read_jsonl(path: Path) -> list[dict[str, Any]]:
-    if not path.is_file():
-        return []
-    return [
-        json.loads(line)
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
 
 
 def _paths() -> dict[str, Path]:

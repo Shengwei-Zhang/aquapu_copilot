@@ -69,6 +69,7 @@ from backend.llm.routing.models import (
 )
 from backend.llm.routing.policies import load_routing_policy
 from backend.llm.routing.task_types import TaskType
+from backend.services.artifact_io import atomic_write_json
 from backend.services.literature.corpus_manifest import load_literature_v2_config
 from backend.services.literature.stage2_pipeline import validate_stage2_artifact_set
 from backend.services.literature.stage3a_extraction_recovery import (
@@ -158,15 +159,9 @@ def _canonical_json_hash(payload: Any) -> str:
 
 
 def _atomic_write_json(path: Path, payload: Any) -> None:
-    """Write one recoverable JSON checkpoint without exposing a partial file."""
+    """Compatibility facade for frozen lineage modules and checkpoints."""
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
-    temporary.replace(path)
+    atomic_write_json(path, payload)
 
 
 @dataclass(frozen=True)

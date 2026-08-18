@@ -11,8 +11,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
-import tempfile
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -31,6 +29,19 @@ from backend.domain.unified_extraction_schemas import (
     document_package_from_canonical_payload,
 )
 from backend.llm.routing.policies import load_routing_policy
+from backend.services.artifact_io import (
+    atomic_write_json as _atomic_json,
+)
+from backend.services.artifact_io import (
+    atomic_write_jsonl,
+    read_jsonl,
+)
+from backend.services.artifact_io import (
+    canonical_json_bytes as _canonical_bytes,
+)
+from backend.services.artifact_io import (
+    sha256_file as _sha,
+)
 from backend.services.literature.stage3b_pipeline import validate_stage3b_artifact_set
 from backend.services.literature.stage3c_derived import compute_all_derived_features
 from backend.services.literature.stage3c_measurement_dedupe import (
@@ -82,56 +93,12 @@ def _project_root() -> Path:
     return Path(__file__).resolve().parents[3]
 
 
-def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _canonical_bytes(payload: Any) -> bytes:
-    return (
-        json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    ).encode("utf-8")
-
-
-def _atomic_bytes(path: Path, payload: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-    temporary = Path(temporary_name)
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(payload)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
-
-
-def _atomic_json(path: Path, payload: Any) -> None:
-    _atomic_bytes(path, _canonical_bytes(payload))
-
-
 def _atomic_jsonl(path: Path, rows: list[Any]) -> None:
-    rendered: list[bytes] = []
-    for row in rows:
-        if hasattr(row, "model_dump"):
-            row = row.model_dump(mode="json")
-        rendered.append(
-            (
-                json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-                + "\n"
-            ).encode("utf-8")
-        )
-    _atomic_bytes(path, b"".join(rendered))
+    atomic_write_jsonl(path, rows, compact=True)
 
 
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:
-    if not path.is_file():
-        return []
-    return [
-        json.loads(line)
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
+    return read_jsonl(path, missing_ok=True)
 
 
 def _paths(project_root: Path) -> dict[str, Path]:
