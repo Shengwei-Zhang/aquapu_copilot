@@ -95,19 +95,30 @@ def experiment_queue(session: SessionDependency) -> list[dict[str, Any]]:
 def source_context(
     document_id: str,
     pages: str = "",
+    table_ids: str = "",
 ) -> dict[str, Any]:
-    """Return requested parsed pages and tables for side-by-side review."""
+    """Return only explicitly requested parsed pages and tables."""
 
     settings = get_settings()
     requested = {int(value) for value in pages.split(",") if value.strip().isdigit()}
+    requested_tables = {
+        value.strip() for value in table_ids.split(",") if value.strip()
+    }
     page_records = read_pages(settings.literature_interim_dir, document_id)
     table_records = read_tables(settings.literature_interim_dir, document_id)
-    if requested:
-        page_records = [page for page in page_records if page.page_number in requested]
-        table_records = [table for table in table_records if table.page_number in requested]
+    page_records = [page for page in page_records if page.page_number in requested]
+    table_records = [
+        table for table in table_records if table.table_id in requested_tables
+    ]
     return {
         "pages": [page.model_dump(mode="json") for page in page_records],
         "tables": [table.model_dump(mode="json") for table in table_records],
+        "requested_pages": sorted(requested),
+        "requested_table_ids": sorted(requested_tables),
+        "missing_pages": sorted(requested - {page.page_number for page in page_records}),
+        "missing_table_ids": sorted(
+            requested_tables - {table.table_id for table in table_records}
+        ),
     }
 
 

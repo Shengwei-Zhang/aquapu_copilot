@@ -7,9 +7,11 @@ from pydantic import BaseModel, Field
 
 VectorCollection = Literal[
     "literature_chunks",
+    "literature_chunks_real",
     "experiment_note_chunks",
     "safety_and_method_chunks",
 ]
+CorpusSource = Literal["synthetic", "real"]
 
 
 class DocumentMetadata(BaseModel):
@@ -22,6 +24,7 @@ class DocumentMetadata(BaseModel):
     formulation_family: str | None = Field(default=None, max_length=100)
     substrate: str | None = Field(default=None, max_length=100)
     property_tags: list[str] = Field(default_factory=list, max_length=20)
+    corpus_source: CorpusSource = "synthetic"
 
 
 class DocumentChunkPreview(BaseModel):

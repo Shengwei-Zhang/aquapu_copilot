@@ -1,0 +1,8 @@
+PROMPT_VERSION: literature-section-map-packing-v2
+
+Assign exactly one semantic section role to every supplied segment_id. The
+Python planner has already fixed document order, segment boundaries, block IDs,
+and evidence scope. Do not add, remove, split, or merge segments. Use only the
+evidence IDs present in each segment. Preserve patent claims/background and
+abstract/conclusion/reference roles as secondary or excluded context; never
+promote them to experimental source facts. Return strict schema JSON only.

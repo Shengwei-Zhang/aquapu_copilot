@@ -149,12 +149,8 @@ class AuditEvidencePacket(BaseModel):
     missing_items: list[dict[str, Any]] = Field(default_factory=list)
     unsupported_items: list[dict[str, Any]] = Field(default_factory=list)
     review_queue_items: list[dict[str, Any]] = Field(default_factory=list)
-    deterministic_check_results: list[dict[str, Any]] = Field(
-        default_factory=list
-    )
-    previous_llm_audit_results: list[dict[str, Any]] = Field(
-        default_factory=list
-    )
+    deterministic_check_results: list[dict[str, Any]] = Field(default_factory=list)
+    previous_llm_audit_results: list[dict[str, Any]] = Field(default_factory=list)
     prompt_version: str
     schema_version: str
 
@@ -167,16 +163,10 @@ class ModularAuditResult(BaseModel):
     api_status: ApiStatus = ApiStatus.NOT_CALLED
     response_parse_status: ResponseParseStatus = ResponseParseStatus.NOT_RUN
     schema_contract_status: SchemaContractStatus = SchemaContractStatus.NOT_RUN
-    evidence_sufficiency: EvidenceSufficiency = (
-        EvidenceSufficiency.NOT_EVALUATED
-    )
-    evidence_support_status: EvidenceSupportStatus = (
-        EvidenceSupportStatus.NOT_EVALUATED
-    )
+    evidence_sufficiency: EvidenceSufficiency = EvidenceSufficiency.NOT_EVALUATED
+    evidence_support_status: EvidenceSupportStatus = EvidenceSupportStatus.NOT_EVALUATED
     audit_verdict: AuditVerdict = AuditVerdict.NOT_RUN
-    gold_validation_status: GoldValidationStatus = (
-        GoldValidationStatus.NOT_RUN
-    )
+    gold_validation_status: GoldValidationStatus = GoldValidationStatus.NOT_RUN
     human_review_status: HumanReviewState = HumanReviewState.NOT_REVIEWED
     referenced_entity_ids: list[str] = Field(default_factory=list)
     review_queue_item_ids: list[str] = Field(default_factory=list)
@@ -191,7 +181,7 @@ class LLMCallRecord(BaseModel):
     task_type: str
     audit_scope: str | None = None
     document_id: str
-    routing_policy_version: str = "ds-routing-v1.2"
+    routing_policy_version: str = "ds-routing-v1.4"
     route_reason_codes: list[str] = Field(default_factory=list)
     route_override: bool = False
     override_reason: str | None = None
@@ -208,16 +198,10 @@ class LLMCallRecord(BaseModel):
     included_in_quality_metrics: bool = False
     response_parse_status: ResponseParseStatus = ResponseParseStatus.NOT_RUN
     schema_contract_status: SchemaContractStatus = SchemaContractStatus.NOT_RUN
-    evidence_sufficiency: EvidenceSufficiency = (
-        EvidenceSufficiency.NOT_EVALUATED
-    )
-    evidence_support_status: EvidenceSupportStatus = (
-        EvidenceSupportStatus.NOT_EVALUATED
-    )
+    evidence_sufficiency: EvidenceSufficiency = EvidenceSufficiency.NOT_EVALUATED
+    evidence_support_status: EvidenceSupportStatus = EvidenceSupportStatus.NOT_EVALUATED
     audit_verdict: AuditVerdict = AuditVerdict.NOT_RUN
-    gold_validation_status: GoldValidationStatus = (
-        GoldValidationStatus.NOT_RUN
-    )
+    gold_validation_status: GoldValidationStatus = GoldValidationStatus.NOT_RUN
     human_review_status: HumanReviewState = HumanReviewState.NOT_REVIEWED
     input_tokens: int | None = None
     output_tokens: int | None = None
@@ -226,9 +210,7 @@ class LLMCallRecord(BaseModel):
     failure_type: str | None = None
     error_type: str | None = None
     error_message: str | None = None
-    created_at: str = Field(
-        default_factory=lambda: datetime.now(UTC).isoformat()
-    )
+    created_at: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
 
 
 class EvaluationSnapshot(BaseModel):
@@ -249,9 +231,7 @@ class ArtifactManifestEntry(BaseModel):
     native_schema_version: str
     native_routing_policy_version: str
     compatible_schema_versions: list[str] = Field(default_factory=list)
-    compatible_routing_policy_versions: list[str] = Field(
-        default_factory=list
-    )
+    compatible_routing_policy_versions: list[str] = Field(default_factory=list)
     metadata_source: str
     metadata_verified: bool
     registered_at: str

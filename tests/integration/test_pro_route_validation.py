@@ -60,4 +60,8 @@ def test_cross_table_route_uses_pro_high_and_validates(
     )
     assert provider.payload["model"] == "deepseek-v4-pro"
     assert provider.payload["reasoning_effort"] == "high"
+    user_message = provider.payload["messages"][-1]
+    assert user_message["role"] == "user"
+    assert '"links"' in user_message["content"]
+    assert "JSON schema" in user_message["content"]
     assert result.parsed_result == _Output(links=[])

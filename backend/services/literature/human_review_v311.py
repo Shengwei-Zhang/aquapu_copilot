@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -83,15 +84,42 @@ class HumanReviewService:
         )
 
     def validate(self, path: Path) -> list[dict[str, object]]:
+        from backend.services.literature.ai_review import (
+            is_ai_review_workbook,
+            validate_ai_review_workbook,
+        )
+
+        if is_ai_review_workbook(path):
+            return validate_ai_review_workbook(
+                path,
+                settings=self.settings,
+            )
         return validate_review_workbook(path, settings=self.settings)
 
     def sync_log(self, path: Path) -> int:
+        from backend.services.literature.ai_review import (
+            is_ai_review_workbook,
+            sync_ai_review_log,
+        )
+
+        if is_ai_review_workbook(path):
+            return sync_ai_review_log(path)
         return sync_human_review_log(path)
 
     def validate_apply_readiness(
         self,
         review_workbook: Path,
     ) -> dict[str, Any]:
+        from backend.services.literature.ai_review import (
+            is_ai_review_workbook,
+            validate_ai_review_apply_readiness,
+        )
+
+        if is_ai_review_workbook(review_workbook):
+            return validate_ai_review_apply_readiness(
+                review_workbook,
+                settings=self.settings,
+            )
         rows = self.validate(review_workbook)
         workbook = load_workbook(review_workbook, data_only=False)
         units = _review_units(workbook)
@@ -135,7 +163,31 @@ class HumanReviewService:
         source_workbook: Path,
         output: Path,
     ) -> Path:
+        from backend.services.literature.ai_review import (
+            is_ai_review_workbook,
+        )
+
+        if is_ai_review_workbook(review_workbook):
+            raise ValueError(
+                "AI review workbooks must use the apply-ai command."
+            )
         return apply_human_review(
+            review_workbook=review_workbook,
+            source_workbook=source_workbook,
+            output=output,
+            settings=self.settings,
+        )
+
+    def apply_ai(
+        self,
+        *,
+        review_workbook: Path,
+        source_workbook: Path,
+        output: Path,
+    ) -> dict[str, Any]:
+        from backend.services.literature.ai_review import apply_ai_review
+
+        return apply_ai_review(
             review_workbook=review_workbook,
             source_workbook=source_workbook,
             output=output,
@@ -799,6 +851,32 @@ def apply_human_review(
             "approval_gate_mismatch:" + ",".join(consistency_errors)
         )
     target = load_workbook(output)
+    _apply_review_rows(
+        target=target,
+        review=review,
+        review_units=review_units,
+        fields=REVIEW_COLUMNS,
+        writer=_write_review_fields,
+        pilot_approved=_pilot_approved(review, review_units),
+    )
+    target.save(output)
+    return backup
+
+
+def _apply_review_rows(
+    *,
+    target: Any,
+    review: Any,
+    review_units: dict[tuple[str, str], dict[str, Any]],
+    fields: tuple[str, ...],
+    writer: Callable[
+        [Any, int, dict[str, int], dict[str, Any], bool],
+        None,
+    ],
+    pilot_approved: bool,
+) -> None:
+    """Map reviewed entities to a target workbook with a policy writer."""
+
     table_status = {
         entity_id: row
         for (entity_type, entity_id), row in review_units.items()
@@ -808,7 +886,6 @@ def apply_human_review(
         str(row["measurement_id"]): row
         for row in _sheet_rows(review["Measurement_Detail"])
     }
-    pilot_approved = _pilot_approved(review, review_units)
     sheet_entity = {
         "Tables": ("Table", "table_id"),
         "Procedure_Branches": ("ProcedureBranch", "branch_id"),
@@ -825,13 +902,13 @@ def apply_human_review(
         if sheet_name not in target.sheetnames:
             continue
         sheet = target[sheet_name]
-        headers = _ensure_headers(sheet, REVIEW_COLUMNS)
+        headers = _ensure_headers(sheet, fields)
         for row_number, row in enumerate(_sheet_rows(sheet), start=2):
             review_row = review_units.get(
                 (entity_type, str(row.get(id_field)))
             )
             if review_row:
-                _write_review_fields(
+                writer(
                     sheet,
                     row_number,
                     headers,
@@ -840,7 +917,7 @@ def apply_human_review(
                 )
     if "Measurements" in target.sheetnames:
         sheet = target["Measurements"]
-        headers = _ensure_headers(sheet, REVIEW_COLUMNS)
+        headers = _ensure_headers(sheet, fields)
         for row_number, row in enumerate(_sheet_rows(sheet), start=2):
             measurement_id = str(row.get("measurement_id"))
             detail = measurement_by_id.get(measurement_id, {})
@@ -864,17 +941,13 @@ def apply_human_review(
                     }
                 )
             if review_row:
-                _write_review_fields(
+                writer(
                     sheet,
                     row_number,
                     headers,
                     review_row,
                     pilot_approved,
                 )
-    target.save(output)
-    return backup
-
-
 def validate_review_workbook(
     path: Path,
     *,

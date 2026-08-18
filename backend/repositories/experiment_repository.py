@@ -67,6 +67,7 @@ class ExperimentRepository:
         limit: int,
         formulation_family: str | None = None,
         substrate: str | None = None,
+        source_type: str | None = None,
         data_quality_status: str | None = None,
         polyol: str | None = None,
         diisocyanate: str | None = None,
@@ -87,6 +88,8 @@ class ExperimentRepository:
                     col(Experiment.substrate_b) == substrate,
                 )
             )
+        if source_type:
+            filters.append(col(Experiment.source_type) == source_type)
         if data_quality_status:
             filters.append(col(Experiment.data_quality_status) == data_quality_status)
         if polyol:
@@ -132,58 +135,80 @@ class ExperimentRepository:
         experiments = self._session.exec(statement.offset(offset).limit(limit)).all()
         return total, [self._to_summary(experiment) for experiment in experiments]
 
-    def filter_options(self) -> ExperimentFilterOptions:
+    def filter_options(self, *, source_type: str | None = None) -> ExperimentFilterOptions:
         """Return distinct categorical values and numeric dataset ranges."""
 
+        experiment_source_filter = (
+            col(Experiment.source_type) == source_type if source_type else None
+        )
+        formulation_statement = select(Experiment.formulation_family).distinct()
+        substrate_a_statement = select(Experiment.substrate_a).distinct()
+        substrate_b_statement = select(Experiment.substrate_b).distinct()
+        status_statement = select(Experiment.data_quality_status).distinct()
+        source_statement = select(Experiment.source_type).distinct()
+        if experiment_source_filter is not None:
+            formulation_statement = formulation_statement.where(experiment_source_filter)
+            substrate_a_statement = substrate_a_statement.where(experiment_source_filter)
+            substrate_b_statement = substrate_b_statement.where(experiment_source_filter)
+            status_statement = status_statement.where(experiment_source_filter)
+            source_statement = source_statement.where(experiment_source_filter)
         formulation_families = _sorted_strings(
-            self._session.exec(select(Experiment.formulation_family).distinct()).all()
+            self._session.exec(formulation_statement).all()
         )
         substrates = _sorted_strings(
             [
-                *self._session.exec(select(Experiment.substrate_a).distinct()).all(),
-                *self._session.exec(select(Experiment.substrate_b).distinct()).all(),
+                *self._session.exec(substrate_a_statement).all(),
+                *self._session.exec(substrate_b_statement).all(),
             ]
         )
-        polyols = _sorted_strings(
-            self._session.exec(
-                select(FormulationComponent.component_name)
-                .where(col(FormulationComponent.component_role) == "polyol")
-                .distinct()
-            ).all()
+        polyol_statement = (
+            select(FormulationComponent.component_name)
+            .join(Experiment)
+            .where(col(FormulationComponent.component_role) == "polyol")
+            .distinct()
         )
+        diisocyanate_statement = (
+            select(FormulationComponent.component_name)
+            .join(Experiment)
+            .where(col(FormulationComponent.component_role) == "diisocyanate")
+            .distinct()
+        )
+        if experiment_source_filter is not None:
+            polyol_statement = polyol_statement.where(experiment_source_filter)
+            diisocyanate_statement = diisocyanate_statement.where(
+                experiment_source_filter
+            )
+        polyols = _sorted_strings(self._session.exec(polyol_statement).all())
         diisocyanates = _sorted_strings(
-            self._session.exec(
-                select(FormulationComponent.component_name)
-                .where(col(FormulationComponent.component_role) == "diisocyanate")
-                .distinct()
-            ).all()
+            self._session.exec(diisocyanate_statement).all()
         )
-        statuses = _sorted_strings(
-            self._session.exec(select(Experiment.data_quality_status).distinct()).all()
-        )
-        nco_range = self._session.exec(
-            select(
-                func.min(ProcessConditions.nco_oh_ratio),
-                func.max(ProcessConditions.nco_oh_ratio),
-            )
-        ).one()
-        solid_range = self._session.exec(
-            select(
-                func.min(CharacterizationResult.solid_content_pct),
-                func.max(CharacterizationResult.solid_content_pct),
-            )
-        ).one()
-        viscosity_range = self._session.exec(
-            select(
-                func.min(CharacterizationResult.viscosity_mpas),
-                func.max(CharacterizationResult.viscosity_mpas),
-            )
-        ).one()
+        statuses = _sorted_strings(self._session.exec(status_statement).all())
+        source_types = _sorted_strings(self._session.exec(source_statement).all())
+        nco_statement = select(
+            func.min(ProcessConditions.nco_oh_ratio),
+            func.max(ProcessConditions.nco_oh_ratio),
+        ).join(Experiment)
+        solid_statement = select(
+            func.min(CharacterizationResult.solid_content_pct),
+            func.max(CharacterizationResult.solid_content_pct),
+        ).join(Experiment)
+        viscosity_statement = select(
+            func.min(CharacterizationResult.viscosity_mpas),
+            func.max(CharacterizationResult.viscosity_mpas),
+        ).join(Experiment)
+        if experiment_source_filter is not None:
+            nco_statement = nco_statement.where(experiment_source_filter)
+            solid_statement = solid_statement.where(experiment_source_filter)
+            viscosity_statement = viscosity_statement.where(experiment_source_filter)
+        nco_range = self._session.exec(nco_statement).one()
+        solid_range = self._session.exec(solid_statement).one()
+        viscosity_range = self._session.exec(viscosity_statement).one()
         return ExperimentFilterOptions(
             formulation_families=formulation_families,
             substrates=substrates,
             polyols=polyols,
             diisocyanates=diisocyanates,
+            source_types=source_types,
             data_quality_statuses=statuses,
             nco_oh_ratio=NumericRange(minimum=nco_range[0], maximum=nco_range[1]),
             solid_content_pct=NumericRange(
@@ -196,12 +221,15 @@ class ExperimentRepository:
             ),
         )
 
-    def all_details(self) -> list[ExperimentDetail]:
+    def all_details(self, *, source_type: str | None = None) -> list[ExperimentDetail]:
         """Return all complete records for bounded in-memory analytics."""
 
-        experiment_ids = self._session.exec(
-            select(Experiment.experiment_id).order_by(col(Experiment.experiment_id))
-        ).all()
+        statement = select(Experiment.experiment_id).order_by(
+            col(Experiment.experiment_id)
+        )
+        if source_type:
+            statement = statement.where(col(Experiment.source_type) == source_type)
+        experiment_ids = self._session.exec(statement).all()
         return [
             detail
             for experiment_id in experiment_ids
@@ -262,6 +290,7 @@ class ExperimentRepository:
             formulation_family=experiment.formulation_family,
             substrate_a=experiment.substrate_a,
             substrate_b=experiment.substrate_b,
+            source_type=experiment.source_type,
             data_quality_status=experiment.data_quality_status,
             polyol=component_by_role.get("polyol"),
             diisocyanate=component_by_role.get("diisocyanate"),

@@ -18,10 +18,8 @@ def test_artifact_manifest(tmp_path: Path) -> None:
     path = ArtifactManifestService(settings).write()
     manifest = ArtifactManifestService(settings).build()
     extraction = next(
-        item
-        for item in manifest.artifacts
-        if item.artifact_type == "extraction_review"
+        item for item in manifest.artifacts if item.artifact_type == "extraction_review"
     )
     assert path.exists()
     assert extraction.checksum
-    assert manifest.current_routing_policy_version == "ds-routing-v1.2"
+    assert manifest.current_routing_policy_version == "ds-routing-v1.4"

@@ -1,0 +1,22 @@
+Synthetic Literature Fixture
+
+This text exists only to test deterministic parsing, source preservation, and line locators.
+No sentence is copied from a publication.
+
+Sample WPU-E1 was prepared from synthetic polyol P-100 (80.0 g), IPDI (20.0 g),
+and DMPA (5.0 g). The reported NCO/OH ratio was 1.60.
+
+The polyol and IPDI were charged and reacted at 80 °C for 120 min. DMPA was
+added, the prepolymer was neutralized, dispersed in water, and chain extended.
+
+Adhesive was coated on PET/Al, dried at 70 °C, bonded, and conditioned for 24 h.
+The 180-degree dry peel strength of WPU-E1 was 4.2 N/15 mm at 100 mm/min.
+
+The PDI value was not reported.
+
+Supporting-information dataset summary (not sample measurements):
+feature,mean,std,skewness,kurtosis
+NCO/OH,1.52,0.18,0.11,-0.42
+
+The random-forest setting used n_estimators=300 and max_depth=8. A learning
+curve and a correlation figure summarize document-level model analysis.

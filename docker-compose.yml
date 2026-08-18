@@ -5,7 +5,15 @@ services:
       dockerfile: Dockerfile.backend
     environment:
       APP_ENV: production
-      LLM_PROVIDER: mock
+      PUBLIC_DEMO: ${PUBLIC_DEMO:-true}
+      AQUAPU_API_TOKEN: ${AQUAPU_API_TOKEN:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-local}
+      AQUAPU_ALLOW_REAL_API: ${AQUAPU_ALLOW_REAL_API:-false}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      DEEPSEEK_FLASH_MODEL: ${DEEPSEEK_FLASH_MODEL:-deepseek-v4-flash}
+      DEEPSEEK_PRO_MODEL: ${DEEPSEEK_PRO_MODEL:-deepseek-v4-pro}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:
@@ -15,7 +23,7 @@ services:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/ready')"
       interval: 10s
       timeout: 3s
       retries: 5
@@ -30,6 +38,7 @@ services:
       dockerfile: Dockerfile.frontend
     environment:
       FRONTEND_API_BASE_URL: http://aquapu-backend:8000
+      AQUAPU_API_TOKEN: ${AQUAPU_API_TOKEN:-}
     ports:
       - "${FRONTEND_PORT:-8501}:8501"
     depends_on:

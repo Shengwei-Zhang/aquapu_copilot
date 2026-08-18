@@ -1,11 +1,15 @@
-"""Application health endpoint."""
+"""Application liveness and persistence-readiness endpoints."""
 
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response, status
 from pydantic import BaseModel
+from sqlmodel import Session, select
 
+from backend.api.dependencies import get_vector_store
 from backend.core.config import get_settings
+from backend.core.database import get_engine
+from backend.domain.models import LiteratureRelease
 
 router = APIRouter(tags=["health"])
 
@@ -20,6 +24,19 @@ class HealthResponse(BaseModel):
     generation_ready: bool
     embedding_provider: str
     public_demo: bool
+
+
+class ReadinessResponse(BaseModel):
+    """Non-secret status of persistence used by search and analysis."""
+
+    status: Literal["ready", "degraded"]
+    database_ready: bool
+    vector_store_ready: bool
+    released_document_count: int
+    formal_vector_count: int
+    real_fulltext_chunk_count: int
+    write_access_protected: bool
+    errors: list[str]
 
 
 @router.get("/health", response_model=HealthResponse)
@@ -44,4 +61,58 @@ def health() -> HealthResponse:
         ),
         embedding_provider=settings.embedding_provider,
         public_demo=settings.public_demo,
+    )
+
+
+@router.get("/ready", response_model=ReadinessResponse)
+def readiness(response: Response) -> ReadinessResponse:
+    """Verify that the structured database and formal vector index are usable."""
+
+    errors: list[str] = []
+    released_document_count = 0
+    formal_vector_count = 0
+    real_fulltext_chunk_count = 0
+    database_ready = False
+    vector_store_ready = False
+    try:
+        with Session(get_engine()) as session:
+            released_document_count = len(
+                session.exec(
+                    select(LiteratureRelease).where(LiteratureRelease.status == "released")
+                ).all()
+            )
+        database_ready = True
+    except Exception as exc:  # pragma: no cover - exercised by deployment failures
+        errors.append(f"database:{type(exc).__name__}")
+    try:
+        vector_store = get_vector_store()
+        formal_vector_count = vector_store.count("literature_formal_entities")
+        real_fulltext_chunk_count = vector_store.count("literature_chunks_real")
+        for collection_name in (
+            "literature_chunks",
+            "literature_chunks_real",
+            "literature_formal_entities",
+        ):
+            vector_store.validate_collection_compatibility(collection_name)
+        vector_store_ready = True
+    except Exception as exc:  # pragma: no cover - exercised by deployment failures
+        errors.append(f"vector_store:{type(exc).__name__}")
+    settings = get_settings()
+    write_access_protected = bool(settings.public_demo or settings.api_access_token)
+    if settings.app_env == "production" and not write_access_protected:
+        errors.append("access_control:production_writes_unprotected")
+    ready = database_ready and vector_store_ready and (
+        settings.app_env != "production" or write_access_protected
+    )
+    if not ready:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    return ReadinessResponse(
+        status="ready" if ready else "degraded",
+        database_ready=database_ready,
+        vector_store_ready=vector_store_ready,
+        released_document_count=released_document_count,
+        formal_vector_count=formal_vector_count,
+        real_fulltext_chunk_count=real_fulltext_chunk_count,
+        write_access_protected=write_access_protected,
+        errors=errors,
     )

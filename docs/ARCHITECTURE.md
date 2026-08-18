@@ -85,3 +85,32 @@ deepseek_routing.yaml -> DeepSeekRouter
 `artifact_manifest.json` identifies current files. Excel formulas mirror Python
 approval rules; a mismatch blocks review apply and `eda_ready`. Compatibility
 scripts contain argument parsing only and delegate to project services.
+
+## Non-Pilot single-document operations
+
+`literature process-one` is a separate orchestration boundary; it does not
+remove or bypass the two-document Pilot whitelist:
+
+```text
+Batch manifest + one document ID
+  -> SingleDocumentPipelineService
+     -> Phase 1 PDF/page/table services
+     -> Phase 2 bounded candidate and evidence extraction
+     -> DeepSeekRouter / RoutedExecutor
+     -> unified DocumentPackage and deterministic validation
+     -> audit_v311 evidence packets
+     -> WorkbookExporter and document report
+     -> scoped Artifact Manifest
+```
+
+The stable stage list is recorded in `run_state.json`. Each completed stage has
+input and output checksums; resume skips only matching checkpoints, while an
+input change or `--force-stage` invalidates the necessary downstream stages.
+`run.lock` prevents concurrent processing of the same document and safely
+recovers abandoned locks.
+
+Dry-run reads only manifest and existing planning metadata. Mock mode may parse
+the local PDF but uses structured mock responses and an isolated cache. Real
+mode is fail-closed behind CLI authorization, an environment opt-in, API key,
+and hard call/token budgets. Mock and non-Gold results remain excluded from
+analysis, modeling, and release.

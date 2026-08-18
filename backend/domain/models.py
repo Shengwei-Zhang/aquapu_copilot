@@ -278,3 +278,80 @@ class GeneratedReport(SQLModel, table=True):
     markdown_content: str
     artifact_path: str = Field(max_length=500)
     source_references_json: str = "[]"
+
+
+class LiteratureRelease(SQLModel, table=True):
+    """One explicitly human-approved, immutable Literature V2 release."""
+
+    __tablename__ = "literature_releases"
+    __table_args__ = (
+        UniqueConstraint(
+            "document_id",
+            "package_sha256",
+            name="uq_literature_release_document_package",
+        ),
+    )
+
+    release_id: str = Field(primary_key=True, max_length=100)
+    document_id: str = Field(index=True, max_length=100)
+    source_sha256: str = Field(index=True, max_length=64)
+    package_sha256: str = Field(index=True, max_length=64)
+    review_revision_id: str = Field(max_length=160)
+    review_artifact_path: str = Field(max_length=750)
+    reviewer: str = Field(max_length=100)
+    status: str = Field(index=True, max_length=40)
+    entity_count: int = 0
+    evidence_count: int = 0
+    vector_indexed_count: int = 0
+    manifest_json: str = "{}"
+    created_at: datetime = Field(index=True)
+    released_at: datetime | None = Field(default=None, index=True)
+
+
+class LiteratureEntityRecord(SQLModel, table=True):
+    """Versioned formal entity from a reviewed Literature V2 package."""
+
+    __tablename__ = "literature_entities"
+    __table_args__ = (
+        UniqueConstraint(
+            "release_id",
+            "entity_type",
+            "entity_id",
+            name="uq_literature_release_entity",
+        ),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    release_id: str = Field(foreign_key="literature_releases.release_id", index=True)
+    document_id: str = Field(index=True, max_length=100)
+    entity_type: str = Field(index=True, max_length=50)
+    entity_id: str = Field(index=True, max_length=180)
+    sample_id: str | None = Field(default=None, index=True, max_length=180)
+    test_method_id: str | None = Field(default=None, index=True, max_length=180)
+    canonical_field_code: str | None = Field(default=None, index=True, max_length=180)
+    evidence_ids_json: str = "[]"
+    searchable_text: str
+    payload_json: str
+
+
+class LiteratureEvidenceRecord(SQLModel, table=True):
+    """Canonical evidence copied into one immutable literature release."""
+
+    __tablename__ = "literature_evidence"
+    __table_args__ = (
+        UniqueConstraint(
+            "release_id",
+            "evidence_id",
+            name="uq_literature_release_evidence",
+        ),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    release_id: str = Field(foreign_key="literature_releases.release_id", index=True)
+    document_id: str = Field(index=True, max_length=100)
+    evidence_id: str = Field(index=True, max_length=180)
+    page_number: int | None = Field(default=None, index=True)
+    table_id: str | None = Field(default=None, index=True, max_length=180)
+    cell_ref: str | None = Field(default=None, max_length=100)
+    source_quote: str
+    locator_json: str

@@ -54,6 +54,7 @@ def ingest_knowledge_document(
     repository: DocumentRepository,
     vector_store: ChromaVectorStore,
     settings: Settings,
+    document_id_override: str | None = None,
 ) -> DocumentIngestResponse:
     """Persist a human-confirmed document and replace identical prior content."""
 
@@ -63,7 +64,7 @@ def ingest_knowledge_document(
         settings=settings,
     )
     digest = hashlib.sha256(content).hexdigest()
-    document_id = f"DOC-{digest[:16]}"
+    document_id = document_id_override or f"DOC-{digest[:16]}"
     replaced_existing = repository.get(document_id) is not None
     safe_filename = re.sub(r"[^A-Za-z0-9_.-]", "_", Path(filename).name)
     stored_name = f"{digest[:16]}_{safe_filename}"

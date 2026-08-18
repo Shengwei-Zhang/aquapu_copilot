@@ -71,14 +71,76 @@ The current release includes:
 - GitHub Actions quality/container jobs, hardened non-root Docker services,
   architecture documentation, data/model cards, and a demo walkthrough.
 
-Autonomous full-corpus processing, OCR correction, automatic literature
-approval, and advanced chemistry calculations remain outside the implemented
-MVP.
+OCR correction and unsupervised database release remain outside the implemented
+MVP. New native-text sources can be processed through a unified, resumable
+production job API and Streamlit page. Real provider execution remains
+explicitly budgeted. Final review may be delegated to the evidence-bound AI
+reviewer; this authority is audited as `ai_final_delegated`, never as human
+approval, and unresolved rows remain excluded. `stage4b_ai` is an end-to-end
+native-text target with a shared cumulative budget, atomic review checkpoints,
+and a per-document run lock; it does not enable OCR or silent promotion.
 
 The two-document literature pilot additionally uses one project-root
 configuration source, one DeepSeek router, one evaluation snapshot, one human
 review service, one workbook formatting layer, and an artifact manifest.
 Operational CLI and read-only API adapters do not reimplement these rules.
+
+## Milestone 9 status: Literature V2 parse foundation
+
+Phase 0 and Phase 1A are implemented as an artifact-only foundation:
+
+- validated `literature-v2.0` configuration and corpus-manifest contracts;
+- stable content-hash IDs with duplicate and frozen-Gold exclusion checks;
+- provider-neutral PDF, DOCX, TXT, Markdown, and unavailable-OCR adapters;
+- page/block/table/cell artifacts with unambiguous page indexing and locators;
+- deterministic text correction logs and page-level OCR requirement decisions;
+- read-only manifest validation, dry-run inventory, and one-document parsing;
+- isolated `corpus-v2` JSON/JSONL/report namespaces.
+
+This status does not claim document profiling, section mapping, chunk
+classification, sample/formulation/process/measurement extraction, provider
+execution, review-workbook V2, database persistence, six-document Gold
+evaluation, or full-corpus processing. The existing two-document Gold
+compatibility implementation remains frozen.
+
+## Milestone 10 status: Literature V2 Stage 2
+
+Stage 1B evidence/versioning hardening and Stage 2 one-document semantic
+profiling are implemented. Stage 2 integrates read-only structural preflight,
+DeepSeek-routed document profiling and section mapping, deterministic
+structure-aware chunking with physical table-cell provenance, routed table
+semantics, mixed-section span splitting, recall-oriented chunk classification,
+primary/secondary context-pack separation, dynamic routed-model context limits,
+sanitized provider provenance, versioned artifacts, cache/checkpoint resume,
+and explicit real-API budgets.
+
+Stage 2 does not extract or persist formulations, procedures, measurements, or
+experiment entities. It does not resolve sample relations, calculate chemistry,
+write review workbooks or databases, or process the full corpus.
+
+## Milestone 11 status: unified production literature workspace
+
+The production-facing orchestration layer is implemented without creating a
+parallel extractor:
+
+- content-addressed upload registration for PDF/DOCX/TXT/Markdown;
+- explicit source-rights confirmation and frozen-Gold exclusion;
+- local parse/OCR preflight with OCR disabled;
+- persistent append-only-style JSON job state and atomic updates;
+- one process-wide execution queue and per-stage checkpoint/resume;
+- composition of the existing Stage 2, 3A, 3B, deterministic Stage 3C, and
+  Stage 4A services;
+- one cumulative fail-closed provider budget shared by all semantic stages;
+- atomic raw final-response capture before business validation;
+- optional automatic ChromaDB indexing for evidence-grounded RAG;
+- APIs and Streamlit controls for upload, explicit start, monitoring, workbook
+  download, formal-entity search, and aggregate analytics;
+- read-only discovery of active Stage 3C revisions, excluding stale revision
+  roots from the formal catalog.
+
+The workspace deliberately does not auto-accept unresolved/quarantined facts,
+does not perform OCR, and does not release reviewed data to the experiment
+database without a separate human decision.
 
 ## Acceptance criteria
 

@@ -15,6 +15,6 @@ def test_routing_policy_v12(routing_policy) -> None:
         ),
         routing_policy,
     )
-    assert routing_policy.version == "ds-routing-v1.2"
+    assert routing_policy.version == "ds-routing-v1.4"
     assert default.reasoning_effort == "high"
     assert critical.reasoning_effort == "max"

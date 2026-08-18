@@ -1,8 +1,11 @@
 """Shared isolated database fixtures."""
 
+import csv
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
+import pymupdf
 import pytest
 from sqlmodel import Session
 
@@ -11,6 +14,9 @@ from backend.core.database import create_db_engine, init_db
 from backend.domain.unified_extraction_schemas import DocumentPackage
 from backend.llm.routing.models import RoutingPolicy
 from backend.llm.routing.policies import load_routing_policy
+from backend.services.literature.single_document_pipeline import (
+    SingleDocumentPipelineService,
+)
 from backend.services.literature.unified_finalization_v311 import (
     finalize_package_v311,
 )
@@ -178,3 +184,152 @@ def routing_settings(tmp_path: Path) -> Settings:
 @pytest.fixture
 def routing_policy(routing_settings: Settings) -> RoutingPolicy:
     return load_routing_policy(routing_settings)
+
+
+@pytest.fixture
+def single_document_workspace(
+    tmp_path: Path,
+) -> tuple[Settings, Path, str, SingleDocumentPipelineService]:
+    """Build one isolated non-Pilot document and manifest."""
+
+    document_id = "LIT-TEST-EN-001"
+    literature_dir = tmp_path / "data/real_data/literature"
+    registry_dir = tmp_path / "data/registry"
+    evaluation_dir = tmp_path / "data/evaluation"
+    literature_dir.mkdir(parents=True)
+    registry_dir.mkdir(parents=True)
+    evaluation_dir.mkdir(parents=True)
+    pdf_path = literature_dir / "single-test.pdf"
+    document = pymupdf.open()
+    for text in (
+        "Experimental materials and synthesis of waterborne polyurethane.",
+        "Results and characterization methods.",
+    ):
+        page = document.new_page()
+        page.insert_text((72, 72), text)
+    document.save(pdf_path)
+    document.close()
+    material_source = Path("data/registry/material_dictionary.csv")
+    shutil.copy2(
+        material_source,
+        registry_dir / material_source.name,
+    )
+    manifest = evaluation_dir / "heterogeneous_pilot_batch_1.csv"
+    fields = (
+        "document_id",
+        "filename",
+        "language",
+        "document_type",
+        "pdf_quality",
+        "page_count",
+        "has_tables",
+        "has_cross_page_tables",
+        "figure_dependency",
+        "has_explicit_sample_ids",
+        "has_supporting_information",
+        "procedure_complexity",
+        "unit_complexity",
+        "expected_difficulty",
+        "selection_reason",
+        "processing_status",
+        "machine_audit_status",
+        "ai_review_status",
+        "human_spot_check_status",
+        "analysis_release_status",
+    )
+    with manifest.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=fields,
+            lineterminator="\n",
+        )
+        writer.writeheader()
+        writer.writerow(
+            {
+                "document_id": document_id,
+                "filename": pdf_path.name,
+                "language": "en",
+                "document_type": "journal_article",
+                "pdf_quality": "native_text",
+                "page_count": 2,
+                "has_tables": "false",
+                "has_cross_page_tables": "false",
+                "figure_dependency": "low",
+                "has_explicit_sample_ids": "false",
+                "has_supporting_information": "false",
+                "procedure_complexity": "low",
+                "unit_complexity": "low",
+                "expected_difficulty": "medium",
+                "selection_reason": "Test English journal.",
+                "processing_status": "selected",
+                "machine_audit_status": "not_started",
+                "ai_review_status": "not_started",
+                "human_spot_check_status": "not_performed",
+                "analysis_release_status": "excluded",
+            }
+        )
+    settings = Settings(
+        _env_file=None,
+        project_root=tmp_path,
+        deepseek_routing_config=Path(
+            "config/deepseek_routing.yaml"
+        ).resolve(),
+        review_output_dir=Path("data/review"),
+        evaluation_output_dir=Path("data/evaluation"),
+        gold_dir=Path("evaluation/gold"),
+        heterogeneous_batch_manifest=manifest,
+        heterogeneous_interim_root=Path(
+            "data/interim/heterogeneous_batch_1"
+        ),
+        heterogeneous_review_root=Path(
+            "data/review/heterogeneous_batch_1"
+        ),
+        heterogeneous_evaluation_root=Path(
+            "data/evaluation/heterogeneous_batch_1"
+        ),
+        llm_provider="mock",
+    )
+    service = SingleDocumentPipelineService(
+        settings,
+        manifest_path=manifest,
+    )
+    return settings, manifest, document_id, service
+
+
+@pytest.fixture
+def ai_review_workspace(
+    tmp_path: Path,
+) -> tuple[Settings, Path, Path, Path]:
+    """Copy private AI-review inputs into an isolated workspace."""
+
+    source_review_dir = Path("data/review")
+    review_dir = tmp_path / "review"
+    ai_dir = review_dir / "ai_review"
+    evaluation_dir = tmp_path / "evaluation"
+    ai_dir.mkdir(parents=True)
+    evaluation_dir.mkdir()
+    source = review_dir / "unified_extraction_review_v3_1_1.xlsx"
+    template = review_dir / "pilot_human_review_template.xlsx"
+    ai_review = ai_dir / "pilot_human_review_gpt56_reviewed.xlsx"
+    shutil.copy2(
+        source_review_dir / source.name,
+        source,
+    )
+    shutil.copy2(
+        source_review_dir / template.name,
+        template,
+    )
+    shutil.copy2(
+        source_review_dir / "ai_review" / ai_review.name,
+        ai_review,
+    )
+    settings = Settings(
+        _env_file=None,
+        review_output_dir=review_dir,
+        evaluation_output_dir=evaluation_dir,
+        gold_dir=Path("evaluation/gold"),
+    )
+    output = ai_dir / (
+        "unified_extraction_review_v3_1_1_ai_reviewed.xlsx"
+    )
+    return settings, ai_review, source, output

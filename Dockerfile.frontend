@@ -7,6 +7,7 @@ WORKDIR /app
 COPY pyproject.toml ./
 COPY backend ./backend
 COPY frontend ./frontend
+COPY config ./config
 RUN pip install --no-cache-dir .
 
 RUN useradd --create-home appuser

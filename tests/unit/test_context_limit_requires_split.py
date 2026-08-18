@@ -3,7 +3,7 @@ from backend.llm.routing.router import resolve_route
 from backend.llm.routing.task_types import TaskType
 
 
-def test_oversized_context_requires_structured_split(
+def test_router_defers_complete_request_limit_to_executor(
     routing_policy: RoutingPolicy,
 ) -> None:
     decision = resolve_route(
@@ -13,6 +13,7 @@ def test_oversized_context_requires_structured_split(
         ),
         routing_policy,
     )
-    assert decision.provider == "context_split_required"
-    assert decision.model_tier == ModelTier.NONE
-    assert decision.rationale_codes == ["context_too_large"]
+    assert decision.provider == "deepseek"
+    assert decision.model_tier == ModelTier.FLASH
+    assert decision.effective_input_limit
+    assert decision.effective_input_limit > 16001

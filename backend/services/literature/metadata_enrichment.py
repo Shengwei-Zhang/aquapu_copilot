@@ -128,6 +128,8 @@ def load_pdf_metadata(interim_dir: Path, document_id: str) -> dict[str, object]:
 
     path = interim_dir / document_id / "document.json"
     if not path.exists():
+        path = interim_dir / "document.json"
+    if not path.exists():
         return {}
     import json
 

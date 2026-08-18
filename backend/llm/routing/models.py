@@ -46,17 +46,32 @@ class RouteProfile(BaseModel):
     max_concurrency: int = Field(default=1, ge=1)
     response_format: str | None = "json_object"
     cache_enabled: bool = True
+    soft_input_target_tokens: int | None = Field(default=None, gt=0)
+
+
+class RoutedModelConfig(BaseModel):
+    alias: str
+    context_window: int = Field(gt=0)
 
 
 class RoutingPolicy(BaseModel):
     version: str
     flash_model: str
     pro_model: str
+    models: dict[str, RoutedModelConfig]
+    safety_margin_tokens: int = Field(ge=1024)
+    safety_margin_fraction: float = Field(default=0.05, ge=0.05, lt=1)
     routes: dict[TaskType, RouteProfile]
     allow_model_fallback: bool = False
 
     def profile(self, task_type: TaskType) -> RouteProfile:
         return self.routes[task_type]
+
+    def model_config_for(self, model_name: str) -> RoutedModelConfig:
+        try:
+            return self.models[model_name]
+        except KeyError as exc:
+            raise ValueError(f"Model {model_name!r} has no configured context window.") from exc
 
 
 class TaskContext(BaseModel):
@@ -104,6 +119,35 @@ class RouteDecision(BaseModel):
     complexity_score: int | None = None
     escalated_from: str | None = None
     escalation_reason: str | None = None
+    configured_model_alias: str | None = None
+    model_context_window: int | None = Field(default=None, gt=0)
+    safety_margin_tokens: int = Field(default=0, ge=0)
+    effective_input_limit: int | None = Field(default=None, gt=0)
+    soft_input_target_tokens: int | None = Field(default=None, gt=0)
+
+
+class ProviderProvenance(BaseModel):
+    provider: str
+    route_scenario: str
+    configured_model_alias: str
+    resolved_model_name: str
+    model_tier: ModelTier
+    thinking_mode: ThinkingMode
+    reasoning_effort: str | None = None
+    prompt_version: str
+    schema_version: str
+    routing_policy_version: str
+    request_hash: str
+    response_hash: str
+    cache_hit: bool = False
+    input_tokens: int | None = Field(default=None, ge=0)
+    output_tokens: int | None = Field(default=None, ge=0)
+    billable: bool = True
+    full_request_token_estimate: int = Field(ge=0)
+    soft_input_target_tokens: int | None = Field(default=None, gt=0)
+    effective_input_limit: int = Field(gt=0)
+    soft_limit_exceeded: bool = False
+    overrun_reason: str | None = None
 
 
 class RoutedExecutionResult(BaseModel, Generic[T]):
@@ -122,3 +166,7 @@ class RoutedExecutionResult(BaseModel, Generic[T]):
     error_type: str | None = None
     fallback_used: bool = False
     provider_request_id: str | None = None
+    full_request_token_estimate: int = Field(default=0, ge=0)
+    soft_limit_exceeded: bool = False
+    overrun_reason: str | None = None
+    provider_provenance: list[ProviderProvenance] = Field(default_factory=list)

@@ -685,9 +685,11 @@ def _markdown(report: dict[str, Any]) -> str:
 
 
 def _routing_policy_markdown(settings: Settings) -> str:
-    return f"""# DeepSeek Routing Policy v1.2
+    return f"""# DeepSeek Routing Policy v1.3
 
 - Policy version: `{settings.current_routing_policy_version}`
+- Model context windows are configured explicitly; complete serialized requests
+  are checked against reserved output and the configured safety margin.
 - Procedure Branch default: `{settings.deepseek_pro_model}`, thinking enabled, `high`
 - Compact output token ceiling: `8192` (66.7% below the former 24576 ceiling)
 - No A/B test was rerun for this operational patch.

@@ -1,0 +1,8 @@
+PROMPT_VERSION: profile-evidence-repair-v1
+
+Repair evidence selection only. Do not change any profile semantic value,
+document identity, language, title, authors, year, patent number, assignee, or
+section judgment. For every supplied assertion return supported, unsupported,
+or unresolved. A supported assertion must select at least one evidence ID from
+its explicit whitelist. Never invent an evidence ID or borrow evidence outside
+the request. Return strict schema JSON only.
