@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -28,6 +28,7 @@ class Settings(BaseSettings):
         env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        populate_by_name=True,
     )
 
     project_root: Path = PROJECT_ROOT
@@ -88,7 +89,11 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
     public_demo: bool = False
-    api_access_token: str | None = Field(default=None, repr=False)
+    api_access_token: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("AQUAPU_API_TOKEN", "API_ACCESS_TOKEN"),
+        repr=False,
+    )
     single_process_mode: bool = False
     bootstrap_demo_data: bool = False
     internal_api_host: str = "127.0.0.1"
