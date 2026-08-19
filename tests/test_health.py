@@ -2,6 +2,7 @@
 
 from fastapi.testclient import TestClient
 
+from backend.api.dependencies import get_vector_store
 from backend.core.config import get_settings
 from backend.main import app
 
@@ -18,7 +19,9 @@ def test_health_endpoint() -> None:
         "environment": settings.app_env,
         "llm_provider": settings.llm_provider,
         "generation_ready": True,
+        "real_api_enabled": settings.aquapu_allow_real_api,
         "embedding_provider": settings.embedding_provider,
+        "embedding_dimension": get_vector_store().embedding_dimension,
         "public_demo": settings.public_demo,
     }
 

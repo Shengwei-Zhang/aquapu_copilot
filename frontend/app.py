@@ -2,9 +2,11 @@
 
 import csv
 import hashlib
+import importlib
 import io
 import json
 import os
+from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -13,6 +15,8 @@ import httpx
 import plotly.graph_objects as go
 import streamlit as st
 
+from frontend import literature_controls as _literature_controls
+from frontend import literature_progress as _literature_progress
 from frontend.api_client import (
     confirm_experiment_import,
     confirm_lab_report,
@@ -62,9 +66,211 @@ from frontend.api_client import (
 )
 from frontend.runtime import apply_secrets_to_environment, start_local_backend
 
+# Streamlit reruns the entrypoint in the same interpreter and can otherwise retain
+# an older helper signature after a source update. These modules are pure UI
+# contracts, so explicitly reloading them keeps hot-reload sessions consistent.
+importlib.reload(_literature_controls)
+importlib.reload(_literature_progress)
+literature_start_blockers = _literature_controls.literature_start_blockers
+literature_default_execution_mode = _literature_controls.literature_default_execution_mode
+literature_default_target_stage = _literature_controls.literature_default_target_stage
+literature_target_stage_options = _literature_controls.literature_target_stage_options
+literature_job_progress = _literature_progress.literature_job_progress
+
 
 def _is_enabled(value: str | None) -> bool:
     return (value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _render_system_status(
+    *,
+    backend_available: bool,
+    llm_provider: str,
+    generation_ready: bool,
+    real_api_enabled: bool,
+    embedding_provider: str,
+    embedding_dimension: int | None,
+) -> None:
+    """Render a compact, user-facing runtime summary in the sidebar."""
+    public_demo = _is_enabled(os.getenv("PUBLIC_DEMO"))
+    llm_label = (
+        "DeepSeek"
+        if llm_provider.strip().lower() == "deepseek"
+        else llm_provider.strip() or "Unavailable"
+    )
+    ai_ready = backend_available and generation_ready and (
+        llm_provider.strip().lower() != "deepseek" or real_api_enabled
+    )
+    if not ai_ready:
+        llm_label = f"{llm_label} · configuration required"
+    embedding_name = embedding_provider.strip() or "Unavailable"
+    embedding_label = embedding_name
+    if embedding_dimension is not None:
+        embedding_label = f"{embedding_name.title()} · {embedding_dimension} dimensions"
+    workspace_label = "Public demo · read-only" if public_demo else "Local development"
+
+    with st.sidebar:
+        st.divider()
+        st.markdown("### System status")
+        if backend_available:
+            st.success("Runtime connected")
+        else:
+            st.error("Backend service is unavailable")
+
+        backend_label = "Connected" if backend_available else "Disconnected"
+        backend_icon = "🟢" if backend_available else "🔴"
+        service_icon = "🟢" if backend_available else "⚪"
+        ai_icon = "🟢" if ai_ready else "🟡"
+        st.markdown(f"{backend_icon} **Backend** · {backend_label}")
+        st.markdown(f"{ai_icon} **AI service** · {llm_label}")
+        st.markdown(f"{service_icon} **Vector index** · {embedding_label}")
+        st.markdown(f"🔵 **Workspace** · {workspace_label}")
+
+
+def _run_ingestion_operation(
+    *,
+    running_label: str,
+    backend_step: str,
+    completed_label: str,
+    operation: Callable[[], Any],
+) -> Any:
+    """Run one synchronous ingestion operation with truthful live milestones."""
+    with st.status(running_label, expanded=True) as status:
+        st.write("✅ Input prepared")
+        backend_state = st.empty()
+        backend_state.write(f"⏳ {backend_step}")
+        try:
+            result = operation()
+        except Exception:
+            backend_state.write(f"❌ {backend_step}")
+            status.update(label="Processing failed", state="error", expanded=True)
+            raise
+        backend_state.write(f"✅ {backend_step}")
+        st.write("✅ Backend response validated")
+        status.update(label=completed_label, state="complete", expanded=False)
+        return result
+
+
+def _render_literature_progress_panel(record: dict[str, Any]) -> None:
+    """Render persisted stage milestones and provider usage without estimation."""
+
+    progress = literature_job_progress(record)
+    with st.container(border=True):
+        st.markdown("#### Pipeline progress")
+        st.progress(
+            progress["fraction"],
+            text=(
+                f"{progress['headline']} · "
+                f"{progress['completed_stages']}/{progress['total_stages']} stages complete"
+            ),
+        )
+        metrics = st.columns(4)
+        metrics[0].metric("Status", progress["status"].replace("_", " "))
+        metrics[1].metric("DeepSeek calls", progress["usage"]["billable_calls"])
+        metrics[2].metric("Input tokens", f"{progress['usage']['input_tokens']:,}")
+        metrics[3].metric("Output tokens", f"{progress['usage']['output_tokens']:,}")
+        st.dataframe(
+            progress["rows"],
+            column_order=["stage", "work", "status", "validation", "error"],
+            hide_index=True,
+            width="stretch",
+        )
+        if not progress["terminal"]:
+            st.caption("Auto-refreshing every 2 seconds from the persisted backend checkpoint.")
+        if record.get("errors"):
+            st.error("\n".join(str(item) for item in record["errors"]))
+
+
+def _render_literature_job_summary(record: dict[str, Any]) -> None:
+    """Render the latest persisted job summary above the stage-level progress."""
+
+    metrics = st.columns(5)
+    metrics[0].metric("Status", str(record.get("status") or "unknown"))
+    metrics[1].metric("Pages", int(record.get("page_count") or 0))
+    metrics[2].metric("Blocks", int(record.get("block_count") or 0))
+    metrics[3].metric("Tables", int(record.get("table_count") or 0))
+    metrics[4].metric(
+        "OCR pages",
+        int(record.get("ocr_required_page_count") or 0),
+    )
+    st.caption(f"{record['document_id']} · SHA-256 {record['source_sha256']}")
+    if record.get("warnings"):
+        st.warning("\n".join(str(item) for item in record["warnings"]))
+
+
+def _render_literature_next_steps(
+    base_url: str,
+    record: dict[str, Any],
+    *,
+    rerun_controls_available: bool = False,
+    key_scope: str,
+) -> None:
+    """Render an explicit handoff after a terminal literature pipeline run."""
+
+    if record.get("status") not in {"completed", "completed_with_issues"}:
+        return
+    mode = str(record.get("execution_mode") or "unknown")
+    artifacts = record.get("artifacts") or {}
+    target_stage = str(record.get("target_stage") or "")
+    with st.container(border=True):
+        st.markdown("#### Next step")
+        if mode == "mock-local":
+            st.warning(
+                "This was a mock-local validation run. It verified the workflow, but sent no "
+                "document content to DeepSeek and did not create release-ready extracted facts."
+            )
+            instruction_prefix = (
+                "Select **deepseek** below"
+                if rerun_controls_available
+                else "Open **Upload & run**, then select **deepseek**"
+            )
+            st.markdown(
+                f"{instruction_prefix}, choose **stage4a** for workbook review or "
+                "**stage4b_ai** for delegated evidence review, confirm the billed run, and "
+                "start the pipeline again."
+            )
+            return
+
+        if target_stage == "stage4b_ai":
+            st.success(
+                "DeepSeek extraction and the delegated evidence review are complete. Open "
+                "**AI/human review & release** to inspect unresolved rows and create a release."
+            )
+        else:
+            st.success(
+                "DeepSeek extraction is complete. Download the review workbook, then open "
+                "**AI/human review & release** for AI review, human import, and release."
+            )
+        if record.get("status") == "completed_with_issues":
+            st.info("Review issues remain explicit and will not enter the formal release silently.")
+        if artifacts.get("review_workbook"):
+            try:
+                workbook = download_literature_workbook(base_url, str(record["job_id"]))
+                st.download_button(
+                    "Download review workbook",
+                    data=workbook,
+                    file_name=f"{record['document_id']}_review.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    key=f"{key_scope}_workbook_{record['job_id']}",
+                )
+            except httpx.HTTPError as exc:
+                st.error(_http_error_message(exc))
+
+
+@st.fragment(run_every=2.0)
+def _render_live_literature_progress(base_url: str, job_id: str) -> None:
+    """Poll one active job without rerunning the complete Streamlit application."""
+
+    try:
+        latest = get_literature_job(base_url, job_id)
+    except httpx.HTTPError as exc:
+        st.error(_http_error_message(exc))
+        return
+    st.session_state["active_literature_job"] = latest
+    _render_literature_job_summary(latest)
+    _render_literature_progress_panel(latest)
+    if literature_job_progress(latest)["terminal"]:
+        st.rerun(scope="app")
 
 
 with suppress(Exception):
@@ -104,7 +310,7 @@ def _render_import_preview(preview: dict[str, Any]) -> None:
 
 def _http_error_message(exc: httpx.HTTPError) -> str:
     if isinstance(exc, httpx.HTTPStatusError):
-        return f"Backend rejected the upload: {exc.response.text}"
+        return f"Backend rejected the request: {exc.response.text}"
     return f"Backend request failed: {exc}"
 
 
@@ -606,12 +812,16 @@ def _render_lab_report_extraction(base_url: str, backend_available: bool) -> Non
         st.session_state.pop("lab_report_preview", None)
     if st.button("Extract report fields", type="primary"):
         try:
-            with st.spinner("Parsing the report and validating source evidence…"):
-                st.session_state["lab_report_preview"] = preview_lab_report(
+            st.session_state["lab_report_preview"] = _run_ingestion_operation(
+                running_label="Extracting report fields…",
+                backend_step="Parsing the report and validating source evidence",
+                completed_label="Report extraction complete",
+                operation=lambda: preview_lab_report(
                     base_url,
                     filename=report_file.name,
                     content=content,
-                )
+                ),
+            )
         except httpx.HTTPError as exc:
             st.error(_http_error_message(exc))
     preview = st.session_state.get("lab_report_preview")
@@ -648,10 +858,15 @@ def _render_lab_report_extraction(base_url: str, backend_available: bool) -> Non
         st.info("Public mode is read-only. Run a private instance to confirm data into SQLite.")
     elif st.button("Confirm reviewed fields and persist"):
         try:
-            result = confirm_lab_report(
-                base_url,
-                filename=report_file.name,
-                fields=reviewed_records,
+            result = _run_ingestion_operation(
+                running_label="Saving reviewed fields…",
+                backend_step="Validating and persisting reviewed records",
+                completed_label="Reviewed fields saved",
+                operation=lambda: confirm_lab_report(
+                    base_url,
+                    filename=report_file.name,
+                    fields=reviewed_records,
+                ),
             )
             if result["inserted"]:
                 st.success(result["message"])
@@ -710,10 +925,15 @@ def _render_knowledge_ingestion(base_url: str, backend_available: bool) -> None:
 
         if st.button("Preview document chunks"):
             try:
-                st.session_state["knowledge_preview"] = preview_knowledge_document(
-                    base_url,
-                    filename=knowledge_file.name,
-                    content=content,
+                st.session_state["knowledge_preview"] = _run_ingestion_operation(
+                    running_label="Preparing document preview…",
+                    backend_step="Parsing pages and creating reviewable chunks",
+                    completed_label="Document preview ready",
+                    operation=lambda: preview_knowledge_document(
+                        base_url,
+                        filename=knowledge_file.name,
+                        content=content,
+                    ),
                 )
             except httpx.HTTPError as exc:
                 st.error(_http_error_message(exc))
@@ -750,11 +970,18 @@ def _render_knowledge_ingestion(base_url: str, backend_available: bool) -> None:
                     "property_tags": [item.strip() for item in tags.split(",") if item.strip()],
                 }
                 try:
-                    st.session_state["knowledge_ingest_result"] = ingest_knowledge_document(
-                        base_url,
-                        filename=knowledge_file.name,
-                        content=content,
-                        metadata=metadata,
+                    st.session_state["knowledge_ingest_result"] = (
+                        _run_ingestion_operation(
+                            running_label="Indexing knowledge document…",
+                            backend_step="Validating chunks and updating the vector index",
+                            completed_label="Knowledge document indexed",
+                            operation=lambda: ingest_knowledge_document(
+                                base_url,
+                                filename=knowledge_file.name,
+                                content=content,
+                                metadata=metadata,
+                            ),
+                        )
                     )
                 except httpx.HTTPError as exc:
                     st.error(_http_error_message(exc))
@@ -1836,9 +2063,15 @@ def _render_report_center(base_url: str, backend_available: bool) -> None:
             st.markdown(report["markdown_content"])
 
 
-def _render_literature_workspace(base_url: str, backend_available: bool) -> None:
+def _render_literature_workspace(
+    base_url: str,
+    backend_available: bool,
+    runtime_health: dict[str, Any],
+) -> None:
     """Upload, execute, monitor, search, and analyze Literature V2 packages."""
 
+    generation_ready = bool(runtime_health.get("generation_ready"))
+    real_api_enabled = bool(runtime_health.get("real_api_enabled"))
     st.subheader("Literature extraction workspace")
     st.write(
         "Upload a native-text journal article, patent, or thesis. Every real DeepSeek run "
@@ -1875,15 +2108,24 @@ def _render_literature_workspace(base_url: str, backend_available: bool) -> None
         ):
             assert source is not None
             try:
-                created = create_literature_job(
-                    base_url,
-                    filename=source.name,
-                    content=source.getvalue(),
-                    title=title or Path(source.name).stem,
-                    document_type=document_type,
-                    language=language,
-                    rights_confirmed=rights_confirmed,
-                    index_for_rag=index_for_rag,
+                created = _run_ingestion_operation(
+                    running_label="Registering literature source…",
+                    backend_step=(
+                        "Running native-text preflight and updating the RAG index"
+                        if index_for_rag
+                        else "Running native-text preflight"
+                    ),
+                    completed_label="Native-text preflight complete",
+                    operation=lambda: create_literature_job(
+                        base_url,
+                        filename=source.name,
+                        content=source.getvalue(),
+                        title=title or Path(source.name).stem,
+                        document_type=document_type,
+                        language=language,
+                        rights_confirmed=rights_confirmed,
+                        index_for_rag=index_for_rag,
+                    ),
                 )
                 st.session_state["active_literature_job"] = created
             except httpx.HTTPError as exc:
@@ -1891,34 +2133,50 @@ def _render_literature_workspace(base_url: str, backend_available: bool) -> None
 
         active: dict[str, Any] | None = st.session_state.get("active_literature_job")
         if active:
-            metrics = st.columns(5)
-            metrics[0].metric("Status", active["status"])
-            metrics[1].metric("Pages", active["page_count"])
-            metrics[2].metric("Blocks", active["block_count"])
-            metrics[3].metric("Tables", active["table_count"])
-            metrics[4].metric("OCR pages", active["ocr_required_page_count"])
-            st.caption(f"{active['document_id']} · SHA-256 {active['source_sha256']}")
-            if active["warnings"]:
-                st.warning("\n".join(active["warnings"]))
-            if active["status"] in {"ready", "failed", "completed_with_issues"}:
+            if active["status"] in {"queued", "running"}:
+                _render_live_literature_progress(base_url, active["job_id"])
+            else:
+                _render_literature_job_summary(active)
+                if active.get("target_stage"):
+                    _render_literature_progress_panel(active)
+                    _render_literature_next_steps(
+                        base_url,
+                        active,
+                        rerun_controls_available=True,
+                        key_scope="upload_next_step",
+                    )
+            if active["status"] in {
+                "ready",
+                "failed",
+                "completed",
+                "completed_with_issues",
+            }:
                 run_columns = st.columns(3)
+                mode_key = f"lit_mode_{active['job_id']}"
+                if mode_key not in st.session_state:
+                    previous_mode = str(active.get("execution_mode") or "")
+                    st.session_state[mode_key] = (
+                        "deepseek"
+                        if previous_mode in {"mock-local", "deepseek"}
+                        else literature_default_execution_mode(
+                            generation_ready=generation_ready,
+                            real_api_enabled=real_api_enabled,
+                        )
+                    )
                 mode = run_columns[0].selectbox(
                     "Execution mode",
                     ["mock-local", "deepseek"],
-                    key=f"lit_mode_{active['job_id']}",
+                    key=mode_key,
                 )
+                target_options = literature_target_stage_options(mode)
+                target_key = f"lit_target_{active['job_id']}"
+                if st.session_state.get(target_key) not in {None, *target_options}:
+                    st.session_state.pop(target_key)
                 target = run_columns[1].selectbox(
                     "Stop after",
-                    [
-                        "stage2",
-                        "stage3a",
-                        "stage3b",
-                        "stage3c",
-                        "stage4a",
-                        "stage4b_ai",
-                    ],
-                    index=5,
-                    key=f"lit_target_{active['job_id']}",
+                    target_options,
+                    index=target_options.index(literature_default_target_stage(mode)),
+                    key=target_key,
                 )
                 confirm_real = run_columns[2].checkbox(
                     "Confirm billed DeepSeek run",
@@ -1964,27 +2222,43 @@ def _render_literature_workspace(base_url: str, backend_available: bool) -> None
                             )
                         ),
                     }
+                start_blockers = literature_start_blockers(
+                    mode=mode,
+                    target_stage=target,
+                    generation_ready=generation_ready,
+                    real_api_enabled=real_api_enabled,
+                    confirm_real_api=confirm_real,
+                    confirm_ai_final_review=confirm_pipeline_ai,
+                )
+                if start_blockers:
+                    st.caption(" ".join(start_blockers))
                 if st.button(
-                    "Start pipeline",
-                    type="primary",
-                    disabled=(
-                        (mode == "deepseek" and not confirm_real)
-                        or (target == "stage4b_ai" and not confirm_pipeline_ai)
+                    (
+                        "Run this document with DeepSeek"
+                        if active.get("execution_mode") == "mock-local" and mode == "deepseek"
+                        else "Start pipeline"
                     ),
+                    type="primary",
+                    disabled=bool(start_blockers),
                 ):
                     try:
-                        queued = start_literature_job(
-                            base_url,
-                            job_id=active["job_id"],
-                            mode=mode,
-                            target_stage=target,
-                            confirm_real_api=confirm_real,
-                            confirm_ai_final_review=confirm_pipeline_ai,
-                            ai_final_minimum_confidence=pipeline_ai_confidence,
-                            budget=budget,
+                        queued = _run_ingestion_operation(
+                            running_label="Starting literature pipeline…",
+                            backend_step="Validating the execution contract and queuing the job",
+                            completed_label="Literature pipeline queued",
+                            operation=lambda: start_literature_job(
+                                base_url,
+                                job_id=active["job_id"],
+                                mode=mode,
+                                target_stage=target,
+                                confirm_real_api=confirm_real,
+                                confirm_ai_final_review=confirm_pipeline_ai,
+                                ai_final_minimum_confidence=pipeline_ai_confidence,
+                                budget=budget,
+                            ),
                         )
                         st.session_state["active_literature_job"] = queued
-                        st.success("Job queued. Use the Jobs tab to refresh progress.")
+                        st.rerun()
                     except httpx.HTTPError as exc:
                         st.error(_http_error_message(exc))
 
@@ -2030,17 +2304,15 @@ def _render_literature_workspace(base_url: str, backend_available: bool) -> None
             )
             try:
                 detail = get_literature_job(base_url, selected_job)
-                st.json(detail)
-                if detail.get("artifacts", {}).get("review_workbook"):
-                    workbook = download_literature_workbook(base_url, selected_job)
-                    st.download_button(
-                        "Download review workbook",
-                        data=workbook,
-                        file_name=f"{detail['document_id']}_review.xlsx",
-                        mime=(
-                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                        ),
+                if detail.get("target_stage"):
+                    _render_literature_progress_panel(detail)
+                    _render_literature_next_steps(
+                        base_url,
+                        detail,
+                        key_scope="jobs_next_step",
                     )
+                with st.expander("Technical job details"):
+                    st.json(detail)
             except httpx.HTTPError as exc:
                 st.error(_http_error_message(exc))
 
@@ -2070,14 +2342,30 @@ def _render_literature_workspace(base_url: str, backend_available: bool) -> None
             ),
         )
         controls = st.columns(3)
+        batch_modes = ["mock-local", "deepseek"]
         batch_mode = controls[0].selectbox(
-            "Batch mode", ["mock-local", "deepseek"], key="literature_batch_mode"
+            "Batch mode",
+            batch_modes,
+            index=batch_modes.index(
+                literature_default_execution_mode(
+                    generation_ready=generation_ready,
+                    real_api_enabled=real_api_enabled,
+                )
+            ),
+            key="literature_batch_mode",
         )
+        batch_target_options = literature_target_stage_options(batch_mode)
+        batch_target_key = "literature_batch_target"
+        if st.session_state.get(batch_target_key) not in {
+            None,
+            *batch_target_options,
+        }:
+            st.session_state.pop(batch_target_key)
         batch_target = controls[1].selectbox(
             "Batch target",
-            ["stage2", "stage3a", "stage3b", "stage3c", "stage4a", "stage4b_ai"],
-            index=5,
-            key="literature_batch_target",
+            batch_target_options,
+            index=batch_target_options.index(literature_default_target_stage(batch_mode)),
+            key=batch_target_key,
         )
         confirm_batch = controls[2].checkbox(
             "Confirm billed batch",
@@ -2130,27 +2418,41 @@ def _render_literature_workspace(base_url: str, backend_available: bool) -> None
                 "max_input_tokens": per_input * len(selected),
                 "max_output_tokens": per_output * len(selected),
             }
+        batch_blockers = literature_start_blockers(
+            mode=batch_mode,
+            target_stage=batch_target,
+            generation_ready=generation_ready,
+            real_api_enabled=real_api_enabled,
+            confirm_real_api=confirm_batch,
+            confirm_ai_final_review=confirm_batch_ai,
+        )
+        if batch_blockers:
+            st.caption(" ".join(batch_blockers))
         if st.button(
             "Freeze and start batch",
             type="primary",
             disabled=(
                 not selected
                 or not backend_available
-                or (batch_mode == "deepseek" and not confirm_batch)
-                or (batch_target == "stage4b_ai" and not confirm_batch_ai)
+                or bool(batch_blockers)
             ),
         ):
             try:
-                created_batch = create_literature_batch(
-                    base_url,
-                    job_ids=selected,
-                    mode=batch_mode,
-                    target_stage=batch_target,
-                    confirm_real_api=confirm_batch,
-                    confirm_ai_final_review=confirm_batch_ai,
-                    ai_final_minimum_confidence=batch_ai_confidence,
-                    aggregate_budget=aggregate_budget,
-                    document_budgets=document_budgets,
+                created_batch = _run_ingestion_operation(
+                    running_label="Freezing literature batch…",
+                    backend_step="Validating budgets and queuing the batch",
+                    completed_label="Literature batch queued",
+                    operation=lambda: create_literature_batch(
+                        base_url,
+                        job_ids=selected,
+                        mode=batch_mode,
+                        target_stage=batch_target,
+                        confirm_real_api=confirm_batch,
+                        confirm_ai_final_review=confirm_batch_ai,
+                        ai_final_minimum_confidence=batch_ai_confidence,
+                        aggregate_budget=aggregate_budget,
+                        document_budgets=document_budgets,
+                    ),
                 )
                 start_literature_batch(base_url, created_batch["batch_id"])
                 st.success(f"Batch {created_batch['batch_id']} queued.")
@@ -2248,21 +2550,36 @@ def _render_literature_workspace(base_url: str, backend_available: bool) -> None
                     "Delegate final evidence review to AI; unresolved rows stay excluded.",
                     key=f"delegate_ai_final_{selected_review_job}",
                 )
+                ai_review_blockers = literature_start_blockers(
+                    mode="deepseek",
+                    target_stage="stage4b_ai",
+                    generation_ready=generation_ready,
+                    real_api_enabled=real_api_enabled,
+                    confirm_real_api=True,
+                    confirm_ai_final_review=delegate_ai,
+                )
+                if ai_review_blockers:
+                    st.caption(" ".join(ai_review_blockers))
                 if st.button(
                     "Run AI final review",
                     type="primary",
-                    disabled=not delegate_ai,
+                    disabled=bool(ai_review_blockers),
                 ):
                     try:
-                        ai_reviewed = run_literature_ai_final_review(
-                            base_url,
-                            job_id=selected_review_job,
-                            budget={
-                                "max_billable_calls": ai_calls,
-                                "max_input_tokens": ai_input,
-                                "max_output_tokens": ai_output,
-                            },
-                            minimum_confidence=ai_confidence,
+                        ai_reviewed = _run_ingestion_operation(
+                            running_label="Running delegated AI review…",
+                            backend_step="Reviewing evidence and validating suggestions",
+                            completed_label="Delegated AI review complete",
+                            operation=lambda: run_literature_ai_final_review(
+                                base_url,
+                                job_id=selected_review_job,
+                                budget={
+                                    "max_billable_calls": ai_calls,
+                                    "max_input_tokens": ai_input,
+                                    "max_output_tokens": ai_output,
+                                },
+                                minimum_confidence=ai_confidence,
+                            ),
                         )
                         st.session_state["literature_review_import"] = {
                             "job_id": selected_review_job,
@@ -2510,16 +2827,6 @@ st.warning(
     "Outputs remain research "
     "hypotheses—not industrial, safety, or production recommendations."
 )
-with st.sidebar:
-    st.subheader("System")
-    llm_status = st.empty()
-    embedding_status = st.empty()
-    st.write(
-        "Mode: `public read-only`"
-        if _is_enabled(os.getenv("PUBLIC_DEMO"))
-        else "Mode: `private writable`"
-    )
-    st.caption("Every generated claim must remain linked to retrieved source evidence.")
 
 if _is_enabled(os.getenv("SINGLE_PROCESS_MODE")):
 
@@ -2530,6 +2837,7 @@ if _is_enabled(os.getenv("SINGLE_PROCESS_MODE")):
     api_base_url = _local_api_url()
 else:
     api_base_url = os.getenv("FRONTEND_API_BASE_URL", "http://localhost:8000")
+health: dict[str, Any] = {}
 try:
     health = get_health(api_base_url)
 except httpx.HTTPError as exc:
@@ -2544,28 +2852,38 @@ active_embedding = (
     if backend_available
     else os.getenv("EMBEDDING_PROVIDER", "mock")
 )
-llm_status.write(f"LLM: `{active_llm}`")
-embedding_status.write(f"Embeddings: `{active_embedding}`")
+_render_system_status(
+    backend_available=backend_available,
+    llm_provider=active_llm,
+    generation_ready=bool(health.get("generation_ready")) if backend_available else False,
+    real_api_enabled=(
+        bool(health.get("real_api_enabled")) if backend_available else False
+    ),
+    embedding_provider=active_embedding,
+    embedding_dimension=(
+        health.get("embedding_dimension") if backend_available else None
+    ),
+)
 
 (
     overview_tab,
-    ingestion_tab,
     literature_tab,
+    ingestion_tab,
     explorer_tab,
     analytics_tab,
-    designer_tab,
-    reports_tab,
     assistant_tab,
+    reports_tab,
+    designer_tab,
 ) = st.tabs(
     [
         "Overview",
-        "Data Ingestion",
         "Literature Extraction",
+        "Data Ingestion",
         "Experiment Explorer",
         "Property Analytics",
-        "Next Experiment Designer",
-        "Report Center",
         "R&D Assistant",
+        "Report Center",
+        "Next Experiment Designer",
     ]
 )
 
@@ -2601,10 +2919,15 @@ with ingestion_tab:
 
         if st.button("Analyze upload", type="primary"):
             try:
-                st.session_state["import_preview"] = preview_experiment_import(
-                    api_base_url,
-                    filename=uploaded_file.name,
-                    content=file_content,
+                st.session_state["import_preview"] = _run_ingestion_operation(
+                    running_label="Analyzing experiment table…",
+                    backend_step="Mapping columns and validating rows",
+                    completed_label="Experiment table analysis complete",
+                    operation=lambda: preview_experiment_import(
+                        api_base_url,
+                        filename=uploaded_file.name,
+                        content=file_content,
+                    ),
                 )
             except httpx.HTTPError as exc:
                 st.error(_http_error_message(exc))
@@ -2627,13 +2950,18 @@ with ingestion_tab:
 
             if st.button("Apply mapping and revalidate"):
                 try:
-                    st.session_state["import_preview"] = preview_experiment_import(
-                        api_base_url,
-                        filename=uploaded_file.name,
-                        content=file_content,
-                        column_mapping=mapping,
+                    preview = _run_ingestion_operation(
+                        running_label="Revalidating column mapping…",
+                        backend_step="Applying the mapping and validating normalized rows",
+                        completed_label="Column mapping validated",
+                        operation=lambda: preview_experiment_import(
+                            api_base_url,
+                            filename=uploaded_file.name,
+                            content=file_content,
+                            column_mapping=mapping,
+                        ),
                     )
-                    st.rerun()
+                    st.session_state["import_preview"] = preview
                 except httpx.HTTPError as exc:
                     st.error(_http_error_message(exc))
 
@@ -2647,11 +2975,16 @@ with ingestion_tab:
                 disabled=not preview["ready_to_import"],
             ):
                 try:
-                    result = confirm_experiment_import(
-                        api_base_url,
-                        filename=uploaded_file.name,
-                        content=file_content,
-                        column_mapping=preview["detected_mapping"],
+                    result = _run_ingestion_operation(
+                        running_label="Importing reviewed experiments…",
+                        backend_step="Persisting validated rows and updating indexes",
+                        completed_label="Experiment import complete",
+                        operation=lambda: confirm_experiment_import(
+                            api_base_url,
+                            filename=uploaded_file.name,
+                            content=file_content,
+                            column_mapping=preview["detected_mapping"],
+                        ),
                     )
                     st.session_state["import_result"] = result
                 except httpx.HTTPError as exc:
@@ -2668,7 +3001,7 @@ with ingestion_tab:
     _render_knowledge_ingestion(api_base_url, backend_available)
 
 with literature_tab:
-    _render_literature_workspace(api_base_url, backend_available)
+    _render_literature_workspace(api_base_url, backend_available, health)
 
 with explorer_tab:
     _render_experiment_explorer(api_base_url, backend_available)
@@ -2676,11 +3009,11 @@ with explorer_tab:
 with analytics_tab:
     _render_property_analytics(api_base_url, backend_available)
 
-with designer_tab:
-    _render_next_experiment_designer(api_base_url, backend_available)
+with assistant_tab:
+    _render_rd_assistant(api_base_url, backend_available)
 
 with reports_tab:
     _render_report_center(api_base_url, backend_available)
 
-with assistant_tab:
-    _render_rd_assistant(api_base_url, backend_available)
+with designer_tab:
+    _render_next_experiment_designer(api_base_url, backend_available)

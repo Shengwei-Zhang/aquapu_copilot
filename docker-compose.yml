@@ -5,11 +5,11 @@ services:
       dockerfile: Dockerfile.backend
     environment:
       APP_ENV: production
-      PUBLIC_DEMO: ${PUBLIC_DEMO:-true}
+      PUBLIC_DEMO: ${PUBLIC_DEMO:-false}
       AQUAPU_API_TOKEN: ${AQUAPU_API_TOKEN:-}
-      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_PROVIDER: ${LLM_PROVIDER:-deepseek}
       EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-local}
-      AQUAPU_ALLOW_REAL_API: ${AQUAPU_ALLOW_REAL_API:-false}
+      AQUAPU_ALLOW_REAL_API: ${AQUAPU_ALLOW_REAL_API:-true}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
       DEEPSEEK_FLASH_MODEL: ${DEEPSEEK_FLASH_MODEL:-deepseek-v4-flash}

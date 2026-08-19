@@ -10,7 +10,11 @@ def test_compose_uses_formal_index_embedding_and_readiness() -> None:
     backend = compose["services"]["aquapu-backend"]
 
     assert backend["environment"]["EMBEDDING_PROVIDER"] == "${EMBEDDING_PROVIDER:-local}"
-    assert backend["environment"]["PUBLIC_DEMO"] == "${PUBLIC_DEMO:-true}"
+    assert backend["environment"]["LLM_PROVIDER"] == "${LLM_PROVIDER:-deepseek}"
+    assert backend["environment"]["AQUAPU_ALLOW_REAL_API"] == (
+        "${AQUAPU_ALLOW_REAL_API:-true}"
+    )
+    assert backend["environment"]["PUBLIC_DEMO"] == "${PUBLIC_DEMO:-false}"
     assert backend["environment"]["AQUAPU_API_TOKEN"] == "${AQUAPU_API_TOKEN:-}"
     assert "/api/v1/ready" in backend["healthcheck"]["test"][-1]
 

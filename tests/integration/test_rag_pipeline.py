@@ -67,6 +67,97 @@ def test_offline_rag_ingests_retrieves_and_cites(
     assert answer.sources[0].quote
 
 
+def test_generic_knowledge_upload_reuses_existing_literature_content_identity(
+    db_session: Session,
+    tmp_path: Path,
+) -> None:
+    settings = Settings(
+        _env_file=None,
+        upload_dir=tmp_path / "uploads",
+        chroma_persist_dir=tmp_path / "chroma-dedup-existing",
+    )
+    store = ChromaVectorStore(settings.chroma_persist_dir, MockLLMClient())
+    repository = DocumentRepository(db_session)
+    content = b"# Reviewed source\nThe same source bytes must have one identity."
+
+    canonical = ingest_knowledge_document(
+        content=content,
+        filename="source.md",
+        metadata=DocumentMetadata(
+            title="Reviewed source",
+            document_type="journal_article",
+            collection_name="literature_chunks_real",
+            corpus_source="real",
+        ),
+        repository=repository,
+        vector_store=store,
+        settings=settings,
+        document_id_override="LIT-CANONICAL",
+    )
+    duplicate = ingest_knowledge_document(
+        content=content,
+        filename="source.md",
+        metadata=DocumentMetadata(title="Duplicate knowledge upload"),
+        repository=repository,
+        vector_store=store,
+        settings=settings,
+    )
+
+    assert canonical.document.document_id == "LIT-CANONICAL"
+    assert duplicate.document.document_id == "LIT-CANONICAL"
+    assert duplicate.replaced_existing is True
+    assert "duplicate upload was not added" in duplicate.message
+    assert repository.list().total == 1
+    assert len(repository.list_all()) == 1
+    assert store.count("literature_chunks") == 0
+    assert store.count("literature_chunks_real") == 1
+
+
+def test_literature_identity_supersedes_earlier_generic_upload_after_safe_indexing(
+    db_session: Session,
+    tmp_path: Path,
+) -> None:
+    settings = Settings(
+        _env_file=None,
+        upload_dir=tmp_path / "uploads",
+        chroma_persist_dir=tmp_path / "chroma-dedup-promote",
+    )
+    store = ChromaVectorStore(settings.chroma_persist_dir, MockLLMClient())
+    repository = DocumentRepository(db_session)
+    content = b"# Source\nPromote a generic upload to its corpus identity."
+
+    generic = ingest_knowledge_document(
+        content=content,
+        filename="source.md",
+        metadata=DocumentMetadata(title="Generic source"),
+        repository=repository,
+        vector_store=store,
+        settings=settings,
+    )
+    canonical = ingest_knowledge_document(
+        content=content,
+        filename="source.md",
+        metadata=DocumentMetadata(
+            title="Canonical source",
+            document_type="journal_article",
+            collection_name="literature_chunks_real",
+            corpus_source="real",
+        ),
+        repository=repository,
+        vector_store=store,
+        settings=settings,
+        document_id_override="LIT-CANONICAL",
+    )
+
+    assert generic.document.document_id.startswith("DOC-")
+    assert canonical.document.document_id == "LIT-CANONICAL"
+    assert canonical.replaced_existing is True
+    assert repository.get(generic.document.document_id) is None
+    assert repository.list().total == 1
+    assert store.count("literature_chunks") == 0
+    assert store.count("literature_chunks_real") == 1
+
+
 def test_real_corpus_disclaimer_does_not_call_reviewed_evidence_synthetic(
     db_session: Session,
     tmp_path: Path,

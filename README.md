@@ -424,6 +424,11 @@ The Compose stack runs two non-root containers:
 - `aquapu-backend`: FastAPI on container port 8000;
 - `aquapu-frontend`: Streamlit on container port 8501.
 
+The writable deployment profile defaults to DeepSeek and the real-provider gate is
+enabled. A valid `DEEPSEEK_API_KEY` is still required, and every literature run still
+requires an explicit billed-run confirmation plus cumulative call/token budgets in the
+UI. Set `PUBLIC_DEMO=true` to disable write operations for a public read-only demo.
+
 `./data` is bind-mounted to `/app/data`, and `./model_cache/chroma` persists the embedding-model cache.
 
 ```bash
@@ -603,15 +608,29 @@ COMPOSE_BAKE=false docker compose up -d --build
 
 ### 12.6 Start and verify
 
+When only `.env` changed, recreate the containers without rebuilding the image:
+
+```bash
+cd /opt/aquapu_copilot
+docker compose up -d --force-recreate aquapu-backend aquapu-frontend
+```
+
+For a code update, build and start the stack, then verify both services:
+
 ```bash
 cd /opt/aquapu_copilot
 docker compose up -d --build
 docker compose ps
 docker compose logs --tail=200 aquapu-backend
 docker compose logs --tail=200 aquapu-frontend
+curl --fail http://127.0.0.1:8000/api/v1/health
 curl --fail http://127.0.0.1:8000/api/v1/ready
 curl --fail http://127.0.0.1:8501/_stcore/health
 ```
+
+For a writable DeepSeek deployment, the non-secret health response must report
+`"llm_provider":"deepseek"`, `"generation_ready":true`, and
+`"real_api_enabled":true`. The API key itself is never returned.
 
 Alibaba Cloud security-group guidance:
 

@@ -197,6 +197,13 @@ class ChromaVectorStore:
             metadatas=metadatas,
         )
 
+    def delete_document(self, *, collection_name: str, document_id: str) -> None:
+        """Remove every chunk belonging to one superseded document identity."""
+
+        if collection_name not in COLLECTION_NAMES:
+            raise ValueError(f"Unsupported vector collection '{collection_name}'.")
+        self._collection(collection_name).delete(where={"document_id": document_id})
+
     def upsert_formal_entities(
         self,
         *,

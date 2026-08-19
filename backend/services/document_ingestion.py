@@ -17,7 +17,7 @@ from backend.domain.documents import (
     DocumentRead,
 )
 from backend.domain.models import KnowledgeDocument
-from backend.repositories.document_repository import DocumentRepository
+from backend.repositories.document_repository import DocumentRepository, canonical_document
 from backend.services.document_parser import chunk_document, parse_document
 from backend.services.vector_store import ChromaVectorStore
 
@@ -65,6 +65,45 @@ def ingest_knowledge_document(
     )
     digest = hashlib.sha256(content).hexdigest()
     document_id = document_id_override or f"DOC-{digest[:16]}"
+    existing_content_records = list(repository.for_content_sha256(digest))
+    existing_canonical = canonical_document(existing_content_records)
+    requested_identity_is_ad_hoc = document_id.startswith("DOC-")
+    if (
+        existing_canonical is not None
+        and existing_canonical.document_id != document_id
+        and (
+            requested_identity_is_ad_hoc
+            or not existing_canonical.document_id.startswith("DOC-")
+        )
+    ):
+        _remove_duplicate_content_records(
+            records=existing_content_records,
+            keep_document_id=existing_canonical.document_id,
+            repository=repository,
+            vector_store=vector_store,
+        )
+        return DocumentIngestResponse(
+            document=_to_read(existing_canonical),
+            replaced_existing=True,
+            message=(
+                "This source content is already indexed as canonical document "
+                f"'{existing_canonical.document_id}'. The duplicate upload was not added."
+            ),
+        )
+
+    # A typed Literature V2 identity supersedes an earlier generic DOC alias,
+    # but the old vectors are removed only after the canonical replacement is
+    # safely persisted.
+    superseded_records = (
+        [
+            record
+            for record in existing_content_records
+            if record.document_id != document_id
+        ]
+        if document_id_override is not None
+        else []
+    )
+
     replaced_existing = repository.get(document_id) is not None
     safe_filename = re.sub(r"[^A-Za-z0-9_.-]", "_", Path(filename).name)
     stored_name = f"{digest[:16]}_{safe_filename}"
@@ -93,14 +132,70 @@ def ingest_knowledge_document(
         ingested_at=datetime.now(UTC),
     )
     repository.upsert(document)
+    _remove_duplicate_content_records(
+        records=superseded_records,
+        keep_document_id=document_id,
+        repository=repository,
+        vector_store=vector_store,
+    )
+    replaced_content_identity = replaced_existing or bool(superseded_records)
     return DocumentIngestResponse(
         document=_to_read(document),
-        replaced_existing=replaced_existing,
+        replaced_existing=replaced_content_identity,
         message=(
             f"Indexed {preview.chunk_count} chunks from '{metadata.title}'"
-            + (" and replaced the existing index." if replaced_existing else ".")
+            + (
+                " and replaced the existing index."
+                if replaced_content_identity
+                else "."
+            )
         ),
     )
+
+
+def deduplicate_knowledge_documents(
+    *,
+    repository: DocumentRepository,
+    vector_store: ChromaVectorStore,
+) -> dict[str, str]:
+    """Remove byte-identical vector/metadata aliases and retain canonical IDs."""
+
+    records = list(repository.list_all())
+    by_hash: dict[str, list[KnowledgeDocument]] = {}
+    for record in records:
+        by_hash.setdefault(record.content_sha256, []).append(record)
+    removed: dict[str, str] = {}
+    for duplicate_records in by_hash.values():
+        canonical = canonical_document(duplicate_records)
+        if canonical is None:
+            continue
+        for record in duplicate_records:
+            if record.document_id == canonical.document_id:
+                continue
+            vector_store.delete_document(
+                collection_name=record.collection_name,
+                document_id=record.document_id,
+            )
+            repository.delete(record.document_id)
+            removed[record.document_id] = canonical.document_id
+    return removed
+
+
+def _remove_duplicate_content_records(
+    *,
+    records: list[KnowledgeDocument],
+    keep_document_id: str,
+    repository: DocumentRepository,
+    vector_store: ChromaVectorStore,
+) -> None:
+    for record in records:
+        if record.document_id == keep_document_id:
+            continue
+        vector_store.delete_document(
+            collection_name=record.collection_name,
+            document_id=record.document_id,
+        )
+        repository.delete(record.document_id)
 
 
 def parse_document_metadata_json(value: str) -> DocumentMetadata:

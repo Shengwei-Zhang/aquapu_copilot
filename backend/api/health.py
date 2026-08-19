@@ -22,7 +22,9 @@ class HealthResponse(BaseModel):
     environment: str
     llm_provider: str
     generation_ready: bool
+    real_api_enabled: bool
     embedding_provider: str
+    embedding_dimension: int | None
     public_demo: bool
 
 
@@ -44,6 +46,10 @@ def health() -> HealthResponse:
     """Report process availability and non-secret runtime configuration."""
 
     settings = get_settings()
+    try:
+        embedding_dimension = get_vector_store().embedding_dimension
+    except Exception:  # pragma: no cover - surfaced as unavailable runtime metadata
+        embedding_dimension = None
     return HealthResponse(
         status="ok",
         service="aquapu-copilot-backend",
@@ -59,7 +65,9 @@ def health() -> HealthResponse:
             )
             or settings.llm_provider in {"openai", "azure_openai"}
         ),
+        real_api_enabled=settings.aquapu_allow_real_api,
         embedding_provider=settings.embedding_provider,
+        embedding_dimension=embedding_dimension,
         public_demo=settings.public_demo,
     )
 
