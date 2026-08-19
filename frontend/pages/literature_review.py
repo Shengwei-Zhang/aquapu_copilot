@@ -39,22 +39,59 @@ METADATA_FIELD_NAMES = (
 
 
 def _get(path: str) -> Any:
-    response = httpx.get(f"{API_BASE_URL}/api/v1{path}", timeout=30)
-    response.raise_for_status()
-    return response.json()
-
-
-def _post(path: str, payload: dict[str, Any] | None = None) -> Any:
-    token = os.getenv("AQUAPU_API_TOKEN", "").strip()
-    headers = {"Authorization": f"Bearer {token}"} if token else None
-    response = httpx.post(
+    response = httpx.get(
         f"{API_BASE_URL}/api/v1{path}",
-        json=payload,
-        headers=headers,
+        headers=_auth_headers(),
         timeout=30,
     )
     response.raise_for_status()
     return response.json()
+
+
+def _auth_headers() -> dict[str, str] | None:
+    token = os.getenv("AQUAPU_API_TOKEN", "").strip()
+    return {"Authorization": f"Bearer {token}"} if token else None
+
+
+def _post(path: str, payload: dict[str, Any] | None = None) -> Any:
+    response = httpx.post(
+        f"{API_BASE_URL}/api/v1{path}",
+        json=payload,
+        headers=_auth_headers(),
+        timeout=30,
+    )
+    response.raise_for_status()
+    return response.json()
+
+
+def _show_api_error(action: str, exc: httpx.HTTPError) -> None:
+    """Render a concise deployment error instead of exposing a traceback."""
+
+    if isinstance(exc, httpx.HTTPStatusError):
+        status_code = exc.response.status_code
+        detail: str | None = None
+        try:
+            payload = exc.response.json()
+            if isinstance(payload, dict):
+                value = payload.get("detail")
+                detail = value if isinstance(value, str) else None
+        except (ValueError, json.JSONDecodeError):
+            detail = None
+        if status_code == 401:
+            st.error(
+                f"{action} was not authorized. Configure the same AQUAPU_API_TOKEN "
+                "for both frontend and backend containers, then recreate them."
+            )
+            return
+        if status_code == 500:
+            st.error(
+                f"{action} failed inside the backend. Ensure the deployment is running "
+                "the latest main image and inspect the aquapu-backend logs."
+            )
+            return
+        st.error(f"{action} failed (HTTP {status_code}): {detail or 'No detail returned.'}")
+        return
+    st.error(f"{action} could not reach the backend: {type(exc).__name__}.")
 
 
 def _context(
@@ -247,14 +284,30 @@ st.title("Literature Extraction Review")
 st.caption(
     "Model output remains isolated from the formal experiment database until explicit approval."
 )
-if st.button("Stage latest review artifacts"):
-    result = _post("/literature-reviews/stage")
-    st.success(
-        f"Staged {result['metadata_documents']} metadata documents and "
-        f"{result['experiments']} experiments."
+write_token_configured = bool(os.getenv("AQUAPU_API_TOKEN", "").strip())
+if not write_token_configured:
+    st.info(
+        "Review staging is disabled because this frontend container has no "
+        "AQUAPU_API_TOKEN. Read-only review data remains available."
     )
+if st.button("Stage latest review artifacts", disabled=not write_token_configured):
+    try:
+        result = _post("/literature-reviews/stage")
+    except httpx.HTTPError as exc:
+        _show_api_error("Review artifact staging", exc)
+    else:
+        st.success(
+            f"Staged {result['metadata_documents']} metadata documents and "
+            f"{result['experiments']} experiments."
+        )
 metadata_tab, experiment_tab = st.tabs(["Metadata Review", "Experiment Review"])
 with metadata_tab:
-    _metadata_review()
+    try:
+        _metadata_review()
+    except httpx.HTTPError as exc:
+        _show_api_error("Metadata review loading", exc)
 with experiment_tab:
-    _experiment_review()
+    try:
+        _experiment_review()
+    except httpx.HTTPError as exc:
+        _show_api_error("Experiment review loading", exc)

@@ -620,8 +620,9 @@ def test_baseline_lit_hashes_readable() -> None:
     assert len(hashes["stage3c"]) == 64
 
 
-def test_default_provider_calls_zero_settings() -> None:
-    settings = Settings(project_root=PROJECT_ROOT)
+def test_default_provider_calls_zero_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("AQUAPU_ALLOW_REAL_API", raising=False)
+    settings = Settings(_env_file=None, project_root=PROJECT_ROOT)
     assert settings.aquapu_allow_real_api is False
     suggestion = deterministic_suggestion_for_row(
         document_id="DOC-1",
