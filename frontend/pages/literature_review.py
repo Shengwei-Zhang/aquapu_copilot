@@ -2,7 +2,7 @@
 
 import json
 import os
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlencode
 
 import httpx
@@ -45,9 +45,12 @@ def _get(path: str) -> Any:
 
 
 def _post(path: str, payload: dict[str, Any] | None = None) -> Any:
+    token = os.getenv("AQUAPU_API_TOKEN", "").strip()
+    headers = {"Authorization": f"Bearer {token}"} if token else None
     response = httpx.post(
         f"{API_BASE_URL}/api/v1{path}",
         json=payload,
+        headers=headers,
         timeout=30,
     )
     response.raise_for_status()
@@ -65,7 +68,10 @@ def _context(
             "table_ids": ",".join(sorted(set(table_ids))),
         }
     )
-    return _get(f"/literature-reviews/context/{document_id}?{parameters}")
+    return cast(
+        dict[str, Any],
+        _get(f"/literature-reviews/context/{document_id}?{parameters}"),
+    )
 
 
 def _source_panel(context: dict[str, Any], source_quotes: list[str]) -> None:
@@ -201,6 +207,17 @@ def _experiment_review() -> None:
         )
     with right:
         st.subheader("Structured experiment")
+        if artifact is None:
+            st.error(
+                item.get("artifact_error")
+                or "The staged review artifact is unavailable. Restage it before review."
+            )
+            st.dataframe(
+                pd.DataFrame(experiment_field_rows(item["fields"])),
+                width="stretch",
+                hide_index=True,
+            )
+            return
         st.json(
             {
                 "source_experiment_id": artifact["source_experiment_id"],

@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from backend.core.config import Settings, get_settings
 from backend.domain.extraction_schemas import (
     ExtractedField,
     LiteratureExperimentExtraction,
@@ -99,7 +100,7 @@ def stage_experiment_artifact(
                 ),
                 overall_confidence=experiment.overall_confidence,
                 review_status=ReviewStatus.PENDING.value,
-                artifact_path=str(artifact_path),
+                artifact_path=_portable_artifact_path(artifact_path),
                 artifact_index=index,
                 created_at=created_at,
             )
@@ -164,8 +165,61 @@ def record_review(
 def load_experiment_artifact(
     record: LiteratureExperimentExtractionRecord,
 ) -> LiteratureExperimentExtraction:
-    payload = json.loads(Path(record.artifact_path).read_text(encoding="utf-8"))
+    path = resolve_experiment_artifact_path(
+        record.artifact_path,
+        document_id=record.document_id,
+    )
+    payload = json.loads(path.read_text(encoding="utf-8"))
     return LiteratureExperimentExtraction.model_validate(payload[record.artifact_index])
+
+
+def resolve_experiment_artifact_path(
+    stored_path: str,
+    *,
+    document_id: str,
+    settings: Settings | None = None,
+) -> Path:
+    """Resolve review artifacts after a project or data directory is relocated."""
+
+    runtime = settings or get_settings()
+    original = Path(stored_path).expanduser()
+    candidates: list[Path] = [original]
+    if not original.is_absolute():
+        candidates.extend((runtime.project_root / original, runtime.data_dir / original))
+        if original.parts and original.parts[0] == "data":
+            candidates.append(runtime.data_dir.joinpath(*original.parts[1:]))
+
+    # Legacy databases may contain a workstation-specific absolute path. Only
+    # rebase the suffix beneath its data directory; never trust arbitrary path
+    # components outside that well-known boundary.
+    parts = original.parts
+    if "data" in parts:
+        data_index = parts.index("data")
+        candidates.append(runtime.data_dir.joinpath(*parts[data_index + 1 :]))
+    candidates.append(
+        runtime.experiment_review_dir / document_id / "merged_experiments.json"
+    )
+
+    checked: set[Path] = set()
+    for candidate in candidates:
+        resolved = candidate.resolve()
+        if resolved in checked:
+            continue
+        checked.add(resolved)
+        if resolved.is_file():
+            return resolved
+    raise FileNotFoundError(
+        f"No deployed review artifact is available for document '{document_id}'."
+    )
+
+
+def _portable_artifact_path(path: Path) -> str:
+    resolved = path.expanduser().resolve()
+    project_root = get_settings().project_root
+    try:
+        return resolved.relative_to(project_root).as_posix()
+    except ValueError:
+        return resolved.as_posix()
 
 
 def _flatten_fields(

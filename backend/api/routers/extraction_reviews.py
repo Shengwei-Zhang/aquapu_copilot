@@ -1,9 +1,11 @@
 """Human-review API for staged literature metadata and experiments."""
 
 import json
+import logging
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
+from pydantic import ValidationError
 from sqlmodel import Session
 
 from backend.api.dependencies import ensure_writes_allowed
@@ -27,6 +29,7 @@ from backend.services.extraction_review_service import (
 from backend.services.literature.artifacts import read_pages, read_tables
 
 router = APIRouter(prefix="/literature-reviews", tags=["literature-reviews"])
+logger = logging.getLogger(__name__)
 SessionDependency = Annotated[Session, Depends(get_session)]
 WritePermission = Annotated[None, Depends(ensure_writes_allowed)]
 
@@ -78,17 +81,35 @@ def experiment_queue(session: SessionDependency) -> list[dict[str, Any]]:
     """Return queryable experiment records and their field evidence."""
 
     repository = ExtractionReviewRepository(session)
-    return [
-        {
+    results: list[dict[str, Any]] = []
+    for record in repository.experiment_records():
+        artifact: dict[str, Any] | None
+        artifact_error: str | None = None
+        try:
+            artifact = load_experiment_artifact(record).model_dump(mode="json")
+        except (OSError, json.JSONDecodeError, IndexError, ValidationError) as exc:
+            logger.warning(
+                "Review artifact unavailable for %s: %s",
+                record.extraction_id,
+                type(exc).__name__,
+            )
+            artifact = None
+            artifact_error = (
+                "The staged review artifact is unavailable in this deployment. "
+                "Restage the latest review artifacts before reviewing this record."
+            )
+        results.append(
+            {
             "record": record.model_dump(mode="json"),
-            "artifact": load_experiment_artifact(record).model_dump(mode="json"),
+            "artifact": artifact,
+            "artifact_error": artifact_error,
             "fields": [
                 field.model_dump(mode="json")
                 for field in repository.fields_for_extraction(record.extraction_id)
             ],
-        }
-        for record in repository.experiment_records()
-    ]
+            }
+        )
+    return results
 
 
 @router.get("/context/{document_id}")
