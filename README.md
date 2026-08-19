@@ -433,6 +433,37 @@ docker compose up -d --build
 docker compose ps
 ```
 
+### Docker build cache
+
+The backend and frontend images install third-party Python dependencies before
+copying application source code. The dependency layer is keyed by
+`pyproject.toml`, so ordinary changes under `backend/`, `frontend/`, or
+`config/` reuse the existing pip layer instead of downloading and reinstalling
+the environment.
+
+- The first build still installs all dependencies.
+- A source-only rebuild should show the dependency-install step as `CACHED`.
+- Changing `pyproject.toml` intentionally rebuilds the dependency layer.
+- `docker compose build --no-cache` and `docker builder prune` deliberately
+  discard this benefit and should not be used for routine deployments.
+- If buildx is not installed, prefix Compose commands with
+  `COMPOSE_BAKE=false` to suppress the Bake warning; layer caching still works.
+
+For a normal server update:
+
+```bash
+git pull origin main
+COMPOSE_BAKE=false docker compose up -d --build
+docker compose ps
+```
+
+When only the frontend changed and the backend container is already healthy:
+
+```bash
+COMPOSE_BAKE=false docker compose build aquapu-frontend
+docker compose up -d --no-deps aquapu-frontend
+```
+
 Verify:
 
 ```bash

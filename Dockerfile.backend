@@ -1,17 +1,26 @@
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app
 
 WORKDIR /app
+
+# Install third-party dependencies before copying application code. This layer is
+# invalidated only when pyproject.toml changes, so normal source updates do not
+# download and reinstall the full Python environment.
 COPY pyproject.toml ./
+RUN python -c 'import pathlib, tomllib; metadata = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8")); pathlib.Path("/tmp/runtime-requirements.txt").write_text("\n".join(metadata["project"]["dependencies"]) + "\n", encoding="utf-8")'
+RUN pip install --no-cache-dir -i https://mirrors.aliyun.com/pypi/simple/ \
+        -r /tmp/runtime-requirements.txt
+
 COPY backend ./backend
 COPY frontend ./frontend
 COPY config ./config
-RUN pip install --no-cache-dir -i https://mirrors.aliyun.com/pypi/simple/ .
 
-RUN useradd --create-home appuser
-RUN mkdir -p /app/data && chown -R appuser:appuser /app
+RUN useradd --create-home appuser \
+    && mkdir -p /app/data \
+    && chown -R appuser:appuser /app
 USER appuser
 
 EXPOSE 8000

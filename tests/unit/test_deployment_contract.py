@@ -28,3 +28,23 @@ def test_images_include_runtime_configuration() -> None:
     for filename in ("Dockerfile.backend", "Dockerfile.frontend"):
         content = (PROJECT_ROOT / filename).read_text(encoding="utf-8")
         assert "COPY config ./config" in content
+
+
+def test_images_cache_dependencies_before_copying_source() -> None:
+    for filename in ("Dockerfile.backend", "Dockerfile.frontend"):
+        content = (PROJECT_ROOT / filename).read_text(encoding="utf-8")
+
+        pyproject_copy = content.index("COPY pyproject.toml ./")
+        dependency_install = content.index("-r /tmp/runtime-requirements.txt")
+        backend_copy = content.index("COPY backend ./backend")
+        frontend_copy = content.index("COPY frontend ./frontend")
+
+        assert pyproject_copy < dependency_install < backend_copy
+        assert dependency_install < frontend_copy
+        assert "PYTHONPATH=/app" in content
+        assert "pip install --no-cache-dir" in content
+        project_install = (
+            "pip install --no-cache-dir "
+            "-i https://mirrors.aliyun.com/pypi/simple/ ."
+        )
+        assert project_install not in content
