@@ -8,6 +8,11 @@ import pytest
 
 from backend.services.literature.canary_stage3a_planner import DOCUMENT_ORDER, plan
 
+pytestmark = pytest.mark.artifact_data(
+    "data/real_data/literature/01_manifest/corpus_manifest.csv",
+    "data/real_data/literature/11_scale_readiness/canary_stage2_execution_r2",
+)
+
 
 def _jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]

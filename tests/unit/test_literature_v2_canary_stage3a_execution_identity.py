@@ -93,6 +93,10 @@ def identity_revision(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[st
     return run(output_root=root), root
 
 
+@pytest.mark.artifact_data(
+    "data/real_data/literature/11_scale_readiness/canary_stage2_execution_r2/"
+    "canary_stage2_r2_aggregate_ledger.json"
+)
 def test_all_40_migrations_are_stable_and_zero_call(
     identity_revision: tuple[dict[str, Any], Path],
 ) -> None:
@@ -114,6 +118,10 @@ def test_all_40_migrations_are_stable_and_zero_call(
     assert result["ocr_calls"] == 0
 
 
+@pytest.mark.artifact_data(
+    "data/real_data/literature/11_scale_readiness/canary_stage2_execution_r2/"
+    "canary_stage2_r2_aggregate_ledger.json"
+)
 def test_rebuild_is_a_write_once_noop(
     identity_revision: tuple[dict[str, Any], Path],
 ) -> None:

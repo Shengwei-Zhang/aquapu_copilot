@@ -630,16 +630,16 @@ http://SERVER_IP:8501
 
 | Branch | Purpose | Server branch? |
 | --- | --- | --- |
-| `aquapu_copilot_dev` | Daily development, fixes, and features | No |
-| `aquapu_copilot_release` | Integration, UI, and end-to-end release validation | No |
+| `dev` | Daily development, fixes, and features | No |
+| `release` | Integration, UI, and end-to-end release validation | No |
 | `main` | GitHub default, final publication, Alibaba Cloud pull | Yes |
 
 Recommended flow:
 
 ```text
-aquapu_copilot_dev
+dev
   → pull request / merge
-aquapu_copilot_release
+release
   → full validation
   → pull request / merge
 main
@@ -649,17 +649,17 @@ main
 Development:
 
 ```bash
-git switch aquapu_copilot_dev
-git pull --ff-only origin aquapu_copilot_dev
+git switch dev
+git pull --ff-only origin dev
 # edit, validate, commit
-git push origin aquapu_copilot_dev
+git push origin dev
 ```
 
 Release validation:
 
 ```bash
-git switch aquapu_copilot_release
-git pull --ff-only origin aquapu_copilot_release
+git switch release
+git pull --ff-only origin release
 # merge the dev PR and run the full validation suite
 ```
 
@@ -672,7 +672,7 @@ git pull --ff-only origin main
 docker compose up -d --build
 ```
 
-Protect `aquapu_copilot_release` and `main`, require checks, and disable force pushes. Application code moves through Git; private data moves through a separate snapshot/rsync channel.
+Protect `release` and `main`, require checks, and disable force pushes. Application code moves through Git; private data moves through a separate snapshot/rsync channel.
 
 ## 14. CLI, API, and validation
 

@@ -55,6 +55,44 @@ def require_local_pilot_assets(
         )
 
 
+def pytest_collection_modifyitems(
+    config: pytest.Config,
+    items: list[pytest.Item],
+) -> None:
+    """Skip operational regression tests when their private artifacts are absent.
+
+    The repository intentionally excludes source documents, provider captures, and
+    generated stage artifacts. Tests carrying ``artifact_data`` still run in a full
+    local workspace, while a source-only GitHub checkout reports an explicit skip
+    instead of failing later with an unhelpful ``FileNotFoundError``.
+    """
+
+    root = Path(str(config.rootpath)).resolve()
+    for item in items:
+        marker = item.get_closest_marker("artifact_data")
+        if marker is None:
+            continue
+        if not marker.args:
+            raise pytest.UsageError(
+                "artifact_data requires at least one relative path"
+            )
+        required = tuple(root / Path(str(value)) for value in marker.args)
+        missing = [path for path in required if not path.exists()]
+        if not missing:
+            continue
+        rendered = ", ".join(
+            path.relative_to(root).as_posix() for path in missing
+        )
+        item.add_marker(
+            pytest.mark.skip(
+                reason=(
+                    "Local runtime artifacts are excluded from the source-only "
+                    f"release: {rendered}"
+                )
+            )
+        )
+
+
 @pytest.fixture
 def db_session(tmp_path: Path) -> Iterator[Session]:
     """Yield a session backed by a fresh temporary SQLite database."""

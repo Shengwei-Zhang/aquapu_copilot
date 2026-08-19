@@ -5,8 +5,8 @@ on:
     branches:
       - main
       - master
-      - aquapu_copilot_release
-      - aquapu_copilot_dev
+      - release
+      - dev
   pull_request:
 
 permissions:

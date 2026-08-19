@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from typing import Any, cast
 
+import pytest
+
 from backend.core.config import Settings
 from backend.services.literature.canary_batch_execution import DOCUMENTS
 from backend.services.literature.canary_stage2_remediation import (
@@ -43,6 +45,10 @@ def _evidence_ids(payload: Any) -> set[str]:
     return found
 
 
+@pytest.mark.artifact_data(
+    "data/real_data/literature/11_scale_readiness/canary_execution_r1/"
+    "raw_provider_responses/PAT-7A94C83A6C17"
+)
 def test_singleton_profile_array_compatibility_is_narrow() -> None:
     payload = _patent_repair_payload()
     known = _evidence_ids(payload)
@@ -70,6 +76,9 @@ def test_singleton_profile_array_compatibility_is_narrow() -> None:
     assert result["reason"] == "schema_invalid"
 
 
+@pytest.mark.artifact_data(
+    "data/real_data/literature/01_manifest/corpus_manifest.csv"
+)
 def test_section_segments_cover_contiguous_remaining_blocks_once() -> None:
     settings = Settings(project_root=_root())
     service = Stage2PipelineService(settings)
@@ -99,6 +108,10 @@ def test_output_feasibility_splits_before_provider_ready() -> None:
     assert [item for unit in units for item in unit["items"]] == list(range(11))
 
 
+@pytest.mark.artifact_data(
+    "data/real_data/literature/11_scale_readiness/canary_execution_r1/"
+    "canary_aggregate_ledger.json"
+)
 def test_actual_r1_child_reuse_is_strict_and_local() -> None:
     settings = Settings(project_root=_root())
     thesis = next(row for row in DOCUMENTS if row["document_id"] == "LIT-E41A64C91F28")
@@ -119,6 +132,10 @@ def test_actual_r1_child_reuse_is_strict_and_local() -> None:
     assert covered.isdisjoint(planned_section_blocks)
 
 
+@pytest.mark.artifact_data(
+    "data/real_data/literature/11_scale_readiness/canary_execution_r1/"
+    "canary_aggregate_ledger.json"
+)
 def test_zero_call_plan_is_stable_and_classification_batches_are_sized(
     tmp_path: Path,
 ) -> None:

@@ -224,6 +224,9 @@ def test_executor_auto_binds_raw_capture_before_validation(tmp_path: Path) -> No
     assert payload["reasoning_content_used_as_answer"] is False
 
 
+@pytest.mark.artifact_data(
+    "data/real_data/literature/11_scale_readiness/canary_batch_execution_plan.json"
+)
 def test_frozen_canary_files_match_approved_hashes() -> None:
     root = Path(__file__).resolve().parents[2]
     frozen = _frozen_gate(root)

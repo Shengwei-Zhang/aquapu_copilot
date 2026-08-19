@@ -1,5 +1,7 @@
 """Tests for evidence-bound, delegated Measurement closure."""
 
+import pytest
+
 from backend.core.config import Settings
 from backend.services.literature.measurement_closure_review import (
     DOCUMENTS,
@@ -7,6 +9,11 @@ from backend.services.literature.measurement_closure_review import (
     build_reviewed_payloads,
 )
 from backend.services.literature.release import validate_release_readiness
+
+pytestmark = pytest.mark.artifact_data(
+    "data/real_data/literature/14_release_hardening/"
+    "pre-release-hardening-r1/packages"
+)
 
 
 def test_measurement_closure_is_deterministic_and_evidence_bound() -> None:

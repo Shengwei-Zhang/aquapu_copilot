@@ -1,7 +1,15 @@
 from __future__ import annotations
 
+import pytest
+
 from backend.services.literature.production_batch1_wave1_stage2_r2_execution import (
     _preflight,
+)
+
+pytestmark = pytest.mark.artifact_data(
+    "data/real_data/literature/11_scale_readiness/"
+    "production_batch1_wave1_stage2_remediation_r2_execution_r1/"
+    "stage2_r2_execution_preflight.json"
 )
 
 

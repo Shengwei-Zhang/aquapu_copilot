@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from backend.core.config import Settings
 from backend.services.literature.production_batch1_wave1_stage2_r2_execution import (
     APPROVED_CUMULATIVE_CAP,
@@ -11,6 +13,12 @@ from backend.services.literature.production_batch1_wave1_stage2_r2_identity_reme
     _build,
     _root,
     _stable_payload,
+)
+
+pytestmark = pytest.mark.artifact_data(
+    "data/real_data/literature/11_scale_readiness/"
+    "production_batch1_wave1_stage2_remediation_r2_execution_r1/"
+    "stage2_r2_execution_preflight.json"
 )
 
 

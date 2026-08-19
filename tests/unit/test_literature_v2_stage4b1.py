@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from openpyxl import Workbook, load_workbook
 
 from backend.core.config import Settings
@@ -605,6 +606,10 @@ def test_human_review_sampling_rate_rounds_up_to_at_least_ten_percent() -> None:
     assert len(plan["low_risk_sample_rows"]) == 2
 
 
+@pytest.mark.artifact_data(
+    "data/real_data/literature/07_stage3c/documents/real/"
+    "LIT-1424950D5CED/normalized_document_package.json"
+)
 def test_baseline_lit_hashes_readable() -> None:
     settings = Settings(project_root=PROJECT_ROOT)
     service = Stage4B1PipelineService(settings)

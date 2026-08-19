@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from backend.services.literature.production_batch1_wave1_stage2_r2_execution import (
     EXPECTED_REQUEST_SET_SHA,
     EXPECTED_TEMPLATE_SET_SHA,
@@ -7,6 +9,12 @@ from backend.services.literature.production_batch1_wave1_stage2_r2_execution imp
 from backend.services.literature.production_batch1_wave1_stage2_r2_execution_revision2 import (
     EXPECTED_CONTRACT_SET_SHA,
     _preflight,
+)
+
+pytestmark = pytest.mark.artifact_data(
+    "data/real_data/literature/11_scale_readiness/"
+    "production_batch1_wave1_stage2_r2_execution_identity_revision1/"
+    "artifact_manifest.json"
 )
 
 

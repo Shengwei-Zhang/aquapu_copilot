@@ -50,6 +50,7 @@ addopts = "-ra --strict-markers"
 testpaths = ["tests"]
 pythonpath = ["."]
 markers = [
+    "artifact_data(*paths): tests that require private or generated runtime artifacts",
     "deepseek_smoke: opt-in tests that call the real DeepSeek API",
     "pilot_assets: tests that require local, non-public pilot artifacts",
 ]

@@ -63,6 +63,10 @@ def test_formula_change_is_never_a_human_edit() -> None:
     assert issues[0]["issue_code"] == "workbook_formula_modified"
 
 
+@pytest.mark.artifact_data(
+    "data/real_data/literature/10_stage4b1/documents/real/THS-EF260825E03E/"
+    "revisions/stage4b1-human-roundtrip-r1/reviewed_document_package.json"
+)
 def test_current_round_two_graph_has_no_cycle_or_duplicate() -> None:
     base = roundtrip._package(
         roundtrip.STAGE4B1_ROUNDTRIP / "reviewed_document_package.json"
@@ -86,6 +90,10 @@ def test_current_round_two_graph_has_no_cycle_or_duplicate() -> None:
     assert graph["one_to_many_ambiguity_count"] == 0
 
 
+@pytest.mark.artifact_data(
+    "data/real_data/literature/10_stage4b1/documents/real/THS-EF260825E03E/"
+    "revisions/stage4b1-human-roundtrip-r1/reviewed_document_package.json"
+)
 def test_one_rejected_method_cannot_map_to_multiple_targets() -> None:
     base = roundtrip._package(
         roundtrip.STAGE4B1_ROUNDTRIP / "reviewed_document_package.json"

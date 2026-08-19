@@ -3,10 +3,18 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from backend.services.literature.production_batch1_wave1_stage2_transport_recovery_r3 import (
     EXPECTED,
     _root,
     preflight,
+)
+
+pytestmark = pytest.mark.artifact_data(
+    "data/real_data/literature/11_scale_readiness/"
+    "production_batch1_wave1_stage2_transport_recovery_r3_identity_corrected/"
+    "stage2_r3_execution_results.json"
 )
 
 

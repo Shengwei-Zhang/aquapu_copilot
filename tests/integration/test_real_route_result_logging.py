@@ -1,7 +1,13 @@
 from pathlib import Path
 
+import pytest
+
 from backend.domain.audit_schemas import SchemaContractStatus
 from backend.services.literature.audit_v311 import migrate_v31_real_usage
+
+pytestmark = pytest.mark.artifact_data(
+    "data/evaluation/deepseek_real_route_validation.json"
+)
 
 
 def test_real_route_result_logging() -> None:
