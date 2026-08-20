@@ -640,10 +640,10 @@ class LiteratureProductionJobService:
                 validation = validate_stage3b_artifact_set(stage3b_dir)
                 artifact_dir = stage3b_dir
             elif stage == LiteratureTargetStage.STAGE3C:
-                persist_stage_progress(10.0, "Loading validated formal entities", 0, 1, "step")
                 Stage3CPipelineService(
                     self.settings,
                     strict_evidence_bound_derived=True,
+                    on_progress=persist_stage_progress,
                 ).run(
                     document_id=record.document_id,
                     mode=("deterministic" if real else "mock-local"),
@@ -654,8 +654,10 @@ class LiteratureProductionJobService:
                 validation = validate_stage3c_artifact_set(stage3c_dir)
                 artifact_dir = stage3c_dir
             elif stage == LiteratureTargetStage.STAGE4A:
-                persist_stage_progress(10.0, "Preparing review workbook", 0, 1, "step")
-                exporter = Stage4APipelineService(self.settings)
+                exporter = Stage4APipelineService(
+                    self.settings,
+                    on_progress=persist_stage_progress,
+                )
                 report = exporter.export(
                     document_id=record.document_id,
                     mode=("real" if real else "mock-local"),
@@ -702,6 +704,7 @@ class LiteratureProductionJobService:
                         minimum_confidence=record.ai_final_minimum_confidence,
                     ),
                     on_usage=persist_review_usage,
+                    on_progress=persist_stage_progress,
                     initial_usage=current_before_review.usage,
                     budget_is_cumulative=True,
                 )

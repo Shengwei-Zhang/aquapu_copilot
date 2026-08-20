@@ -13,6 +13,7 @@ import os
 import shutil
 import tempfile
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +53,8 @@ from backend.services.literature.stage3b_validation import stable_id
 from backend.services.literature.stage4a_import import build_reviewed_package
 from backend.services.literature.stage4a_rows import procedure_steps
 from backend.services.literature.stage4b1_llm_review import generate_llm_review_artifacts
+
+ProgressCallback = Callable[[float, str, int, int, str], None]
 
 AI_FINAL_POLICY_VERSION = "ai-final-evidence-bound-v2"
 AI_FINAL_AUTHORITY = "ai_final_delegated"
@@ -248,6 +251,7 @@ class LiteratureAIFinalReviewService:
         job: Any,
         request: LiteratureAIFinalReviewRequest,
         on_usage: Any | None = None,
+        on_progress: ProgressCallback | None = None,
         initial_usage: dict[str, int] | None = None,
         budget_is_cumulative: bool = False,
     ) -> LiteratureAIFinalReviewResponse:
@@ -268,6 +272,7 @@ class LiteratureAIFinalReviewService:
                     job=job,
                     request=request,
                     on_usage=on_usage,
+                    on_progress=on_progress,
                     initial_usage=initial_usage,
                     budget_is_cumulative=budget_is_cumulative,
                 )
@@ -280,6 +285,7 @@ class LiteratureAIFinalReviewService:
         job: Any,
         request: LiteratureAIFinalReviewRequest,
         on_usage: Any | None = None,
+        on_progress: ProgressCallback | None = None,
         initial_usage: dict[str, int] | None = None,
         budget_is_cumulative: bool = False,
     ) -> LiteratureAIFinalReviewResponse:
@@ -408,8 +414,11 @@ class LiteratureAIFinalReviewService:
             settings=self.settings,
             budget=RealAPIBudget(**provider_budget.model_dump()),
             on_usage=on_usage,
+            on_progress=on_progress,
             initial_usage=provider_initial_usage,
         )
+        if on_progress is not None:
+            on_progress(90.0, "Reconciling AI review decisions", 1, 3, "finalization steps")
         provider_calls = int(llm_report.get("cumulative_provider_calls") or 0)
         raw_capture_count = len(
             list((output_dir / "raw_provider_responses").rglob("*.json"))
@@ -534,6 +543,8 @@ class LiteratureAIFinalReviewService:
                 "AI-final formal package failed dependency validation: "
                 + ", ".join(formal["errors"][:10])
             )
+        if on_progress is not None:
+            on_progress(95.0, "Validating reviewed formal package", 2, 3, "finalization steps")
         if (
             _sha(Path(job.source_path)) != source_hash_before
             or _sha(stage3c_package) != stage3c_hash_before
@@ -644,6 +655,8 @@ class LiteratureAIFinalReviewService:
         final_validation = validate_ai_final_artifact_set(output_dir)
         if not final_validation["valid"]:
             raise LiteratureAIFinalReviewError(str(final_validation["issues"]))
+        if on_progress is not None:
+            on_progress(98.0, "Activating reviewed revision", 3, 3, "finalization steps")
         self._activate_revision(job.document_id, revision_id, output_dir)
         return self._response(output_dir, report, idempotent=False)
 

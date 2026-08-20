@@ -839,6 +839,7 @@ def _run_llm_batches(
     capture_root: Path,
     checkpoint_path: Path | None = None,
     on_usage: Callable[[dict[str, int]], None] | None = None,
+    on_progress: Callable[[float, str, int, int, str], None] | None = None,
     initial_usage: dict[str, int] | None = None,
 ) -> tuple[list[LLMReviewSuggestion], dict[str, int]]:
     routed_settings = settings.model_copy(
@@ -941,9 +942,17 @@ def _run_llm_batches(
     def _persist_checkpoint(snapshot: dict[str, int]) -> None:
         if on_usage is not None:
             on_usage(dict(snapshot))
+        completed = sorted({item.review_row_id for item in suggestions})
+        if on_progress is not None:
+            on_progress(
+                10.0 + 75.0 * len(completed) / max(1, len(by_id)),
+                "Evidence-bound AI review",
+                len(completed),
+                len(by_id),
+                "review rows",
+            )
         if checkpoint_path is None:
             return
-        completed = sorted({item.review_row_id for item in suggestions})
         _write_json(
             checkpoint_path,
             {
@@ -1181,6 +1190,7 @@ def generate_llm_review_artifacts(
     settings: Settings | None = None,
     budget: RealAPIBudget | None = None,
     on_usage: Callable[[dict[str, int]], None] | None = None,
+    on_progress: Callable[[float, str, int, int, str], None] | None = None,
     initial_usage: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     """Produce suggestion sidecars + annotate workbook."""
@@ -1210,6 +1220,7 @@ def generate_llm_review_artifacts(
             capture_root=output_dir / "raw_provider_responses",
             checkpoint_path=output_dir / "llm_review_checkpoint.json",
             on_usage=on_usage,
+            on_progress=on_progress,
             initial_usage=initial_usage,
         )
     else:
@@ -1219,6 +1230,15 @@ def generate_llm_review_artifacts(
             )
             for row in rows
         ]
+
+    if on_progress is not None:
+        on_progress(
+            88.0,
+            "Building provisional review artifacts",
+            len(rows),
+            len(rows),
+            "review rows",
+        )
 
     if any(item.suggestion_status.value in _FORBIDDEN_SUGGESTION_STATUSES for item in suggestions):
         raise RuntimeError("llm_validated_provisional must never be labeled human_accepted")

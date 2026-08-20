@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
@@ -97,8 +98,25 @@ def validate_stage4a_artifact_set(output_dir: Path) -> dict[str, Any]:
 
 
 class Stage4APipelineService:
-    def __init__(self, settings: Settings | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        *,
+        on_progress: Callable[[float, str, int, int, str], None] | None = None,
+    ) -> None:
         self.settings = settings or Settings()
+        self._on_progress = on_progress
+
+    def _report_progress(
+        self,
+        percent: float,
+        phase: str,
+        completed: int,
+        total: int,
+        unit: str,
+    ) -> None:
+        if self._on_progress is not None:
+            self._on_progress(percent, phase, completed, total, unit)
 
     def stage3c_dir(self, document_id: str, mode: str) -> Path:
         return self.settings.literature_v2_stage3c_root / mode / document_id
@@ -163,12 +181,14 @@ class Stage4APipelineService:
         root, report, _payload, package = self._load_stage3c(
             document_id, mode, stage3c_dir=stage3c_dir
         )
+        self._report_progress(15.0, "Loading normalized formal package", 1, 5, "steps")
         out_dir = self.output_dir(document_id, mode)
         out_dir.mkdir(parents=True, exist_ok=True)
         workbook_path = output or (out_dir / "review_workbook.xlsx")
 
         slash = load_jsonl(root / "slash_expression_disposition.jsonl")
         unresolved = self._unresolved_resolutions(document_id, mode)
+        self._report_progress(30.0, "Collecting review scope", 2, 5, "steps")
 
         sheets, manifest, _hashes = build_workbook_payload(
             package,
@@ -178,7 +198,9 @@ class Stage4APipelineService:
             stage3c_report=report,
             corpus_root=self.settings.literature_v2_corpus_root,
         )
+        self._report_progress(58.0, "Building workbook sheets", 3, 5, "steps")
         final_manifest = write_review_workbook(workbook_path, sheets, manifest)
+        self._report_progress(82.0, "Writing review workbook", 4, 5, "steps")
         _write_json(out_dir / "export_manifest.json", final_manifest.model_dump(mode="json"))
 
         stage4a_report = Stage4AReport(
@@ -198,6 +220,7 @@ class Stage4APipelineService:
             stage4b_recommended=False,
         )
         _write_json(out_dir / "stage4a_report.json", stage4a_report.model_dump(mode="json"))
+        self._report_progress(96.0, "Validating workbook lineage", 5, 5, "steps")
         return stage4a_report
 
     def validate(

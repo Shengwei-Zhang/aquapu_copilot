@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, TypeVar
@@ -141,6 +142,7 @@ class Stage3CPipelineService:
         executor: RoutedExecutor | None = None,
         *,
         strict_evidence_bound_derived: bool = False,
+        on_progress: Callable[[float, str, int, int, str], None] | None = None,
     ) -> None:
         self.settings = settings
         self._executor_override = executor
@@ -148,6 +150,18 @@ class Stage3CPipelineService:
         self._provider_runs: list[Any] = []
         self._budgeted_provider: BudgetedRoutedProvider | None = None
         self._strict_evidence_bound_derived = strict_evidence_bound_derived
+        self._on_progress = on_progress
+
+    def _report_progress(
+        self,
+        percent: float,
+        phase: str,
+        completed: int,
+        total: int,
+        unit: str,
+    ) -> None:
+        if self._on_progress is not None:
+            self._on_progress(percent, phase, completed, total, unit)
 
     def run(
         self,
@@ -186,6 +200,7 @@ class Stage3CPipelineService:
                 )
             )
         )
+        self._report_progress(8.0, "Loading validated formal entities", 0, 7, "steps")
         source_hash = str(stage3b_report.get("source_hash") or package.document.sha256)
         provenance = {
             "dry-run": ArtifactExecutionProvenance.LOCAL_DETERMINISTIC,
@@ -220,6 +235,7 @@ class Stage3CPipelineService:
         ):
             resumed = self._load_completed_result(output_dir, mode)
             if resumed is not None:
+                self._report_progress(100.0, "Completed from checkpoint", 7, 7, "steps")
                 return resumed
 
         if mode == "real":
@@ -243,6 +259,7 @@ class Stage3CPipelineService:
                 measurements=list(package.measurements),
             )
             summary = audit_summary(unc_audits)
+            self._report_progress(20.0, "Measurement uncertainty audit", 1, 7, "steps")
 
             sample_code_to_id = {
                 normalize_sample_code(sample.sample_code): sample.sample_id
@@ -266,6 +283,7 @@ class Stage3CPipelineService:
                 proposals=slash_response.proposals,
                 sample_code_to_id=sample_code_to_id,
             )
+            self._report_progress(35.0, "Slash-expression classification", 2, 7, "steps")
 
             unit_response = self._unit_basis_normalization(
                 document_id=document_id,
@@ -279,11 +297,13 @@ class Stage3CPipelineService:
                 proposals=unit_response.proposals,
             )
             state.normalization_records.extend(norm_records)
+            self._report_progress(55.0, "Formulation unit normalization", 3, 7, "steps")
             normalized_measurements, meas_records = _normalize_measurements(
                 document_id=document_id,
                 measurements=measurements,
             )
             state.normalization_records.extend(meas_records)
+            self._report_progress(68.0, "Measurement normalization", 4, 7, "steps")
 
             unresolved_proc_ids = _unresolved_procedure_candidate_ids(stage3b_dir)
             steps = [
@@ -305,12 +325,14 @@ class Stage3CPipelineService:
                     derived=derived,
                     package=package,
                 )
+            self._report_progress(82.0, "Derived-feature assessment", 5, 7, "steps")
             self._chemistry_audit(
                 document_id=document_id,
                 mode=mode,
                 executor=executor,
                 derived_count=len(derived),
             )
+            self._report_progress(92.0, "Chemistry trace audit", 6, 7, "steps")
 
             # Preserve source raw values: copies already have normalized_* set.
             # Ensure original Stage 3B raw fields on non-split facts stay identical.
@@ -360,6 +382,7 @@ class Stage3CPipelineService:
                     "evidence_anchors": anchors,
                 },
             )
+            self._report_progress(96.0, "Artifact reconciliation", 6, 7, "steps")
 
             usage = self._require_usage()
             usage.provider_runs = list(self._provider_runs)
