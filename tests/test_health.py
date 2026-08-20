@@ -1,7 +1,11 @@
 """FastAPI health endpoint tests."""
 
+from pathlib import Path
+
+import pytest
 from fastapi.testclient import TestClient
 
+from backend.api import health as health_router
 from backend.api.dependencies import get_vector_store
 from backend.core.config import get_settings
 from backend.main import app
@@ -36,6 +40,7 @@ def test_readiness_endpoint_reports_persistent_search_state() -> None:
     assert payload["status"] == "ready"
     assert payload["database_ready"] is True
     assert payload["vector_store_ready"] is True
+    assert payload["storage_write_ready"] is True
     assert payload["released_document_count"] >= 0
     assert payload["formal_vector_count"] >= 0
     assert payload["real_fulltext_chunk_count"] >= 0
@@ -43,3 +48,35 @@ def test_readiness_endpoint_reports_persistent_search_state() -> None:
         settings.public_demo or settings.api_access_token
     )
     assert payload["errors"] == []
+
+
+def test_storage_readiness_checks_the_nearest_existing_parent(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "not-created" / "nested"
+
+    assert health_router._directory_or_parent_is_writable(target) is True
+
+
+def test_storage_readiness_rejects_a_non_writable_mount(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(health_router.os, "access", lambda *_args: False)
+
+    assert health_router._directory_or_parent_is_writable(tmp_path / "data") is False
+
+
+def test_sqlite_readiness_requires_database_and_parent_write_access(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    database = tmp_path / "aquapu.db"
+    database.write_bytes(b"sqlite")
+    monkeypatch.setattr(
+        health_router.os,
+        "access",
+        lambda path, _mode: Path(path) != database,
+    )
+
+    assert health_router._sqlite_file_or_parent_is_writable(database) is False

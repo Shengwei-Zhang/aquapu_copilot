@@ -310,7 +310,13 @@ def _render_import_preview(preview: dict[str, Any]) -> None:
 
 def _http_error_message(exc: httpx.HTTPError) -> str:
     if isinstance(exc, httpx.HTTPStatusError):
-        return f"Backend rejected the request: {exc.response.text}"
+        try:
+            payload = exc.response.json()
+        except ValueError:
+            payload = None
+        if isinstance(payload, dict) and payload.get("detail"):
+            return f"Backend rejected the request: {payload['detail']}"
+        return f"Backend rejected the request: HTTP {exc.response.status_code}"
     return f"Backend request failed: {exc}"
 
 

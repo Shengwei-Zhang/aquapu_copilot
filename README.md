@@ -563,6 +563,14 @@ ssh -p 22122 root@SERVER_IP \
   'mkdir -p /opt/aquapu_copilot/model_cache/chroma && chown -R 1000:1000 /opt/aquapu_copilot/data /opt/aquapu_copilot/model_cache'
 ```
 
+The backend image runs as UID/GID `1000:1000`. A macOS `rsync -a` transfer that
+preserves `501:staff` ownership can leave historical data readable but make new
+literature uploads, job artifacts, SQLite, or Chroma unwritable. The readiness
+endpoint now reports `storage_write_ready=false` and names each affected mount;
+the upload API returns an actionable HTTP 507 instead of an opaque HTTP 500.
+Always use `--no-owner --no-group` and run the ownership repair after migrating
+an existing snapshot.
+
 ### 12.4 Server `.env`
 
 Create `/opt/aquapu_copilot/.env`; never commit it:
@@ -626,6 +634,26 @@ docker compose logs --tail=200 aquapu-frontend
 curl --fail http://127.0.0.1:8000/api/v1/health
 curl --fail http://127.0.0.1:8000/api/v1/ready
 curl --fail http://127.0.0.1:8501/_stcore/health
+```
+
+The readiness JSON must include all three persistence gates:
+
+```json
+{
+  "database_ready": true,
+  "vector_store_ready": true,
+  "storage_write_ready": true
+}
+```
+
+If `storage_write_ready` is false, repair the bind mounts before recreating the
+stack:
+
+```bash
+cd /opt/aquapu_copilot
+mkdir -p data model_cache/chroma
+chown -R 1000:1000 data model_cache
+COMPOSE_BAKE=false docker compose up -d --build --force-recreate
 ```
 
 For a writable DeepSeek deployment, the non-secret health response must report

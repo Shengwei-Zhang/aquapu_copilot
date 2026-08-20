@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 from pathlib import Path
 from typing import Annotated
@@ -75,6 +76,7 @@ from backend.services.literature.review_roundtrip import (
 from backend.services.vector_store import ChromaVectorStore
 
 router = APIRouter(prefix="/literature", tags=["literature"])
+logger = logging.getLogger(__name__)
 
 SessionDependency = Annotated[Session, Depends(get_session)]
 VectorStoreDependency = Annotated[ChromaVectorStore, Depends(get_vector_store)]
@@ -112,7 +114,20 @@ async def create_literature_job(
             language=parsed_language,
             rights_confirmed=rights_confirmed,
         )
-        if index_for_rag and record.native_text:
+    except (LiteratureJobError, ValueError) as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except OSError as exc:
+        logger.exception("Literature source persistence failed before preflight completed")
+        raise HTTPException(
+            status_code=status.HTTP_507_INSUFFICIENT_STORAGE,
+            detail=(
+                "The backend cannot write the literature upload or job-artifact directories. "
+                "Check the ownership and permissions of the mounted data directory."
+            ),
+        ) from exc
+
+    if index_for_rag and record.native_text:
+        try:
             ingest_knowledge_document(
                 content=content,
                 filename=record.original_file_name,
@@ -128,9 +143,22 @@ async def create_literature_job(
                 document_id_override=record.document_id,
             )
             record = service.store.update(record.job_id, rag_indexed=True)
-        return record
-    except (LiteratureJobError, ValueError) as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        except Exception as exc:  # noqa: BLE001 - isolate optional RAG persistence failures
+            logger.exception(
+                "RAG indexing was deferred for literature job %s after successful preflight",
+                record.job_id,
+            )
+            warning = (
+                "RAG indexing was deferred because the vector or metadata persistence layer "
+                f"rejected the write ({type(exc).__name__}). "
+                "The native-text preflight remains valid."
+            )
+            record = service.store.update(
+                record.job_id,
+                rag_indexed=False,
+                warnings=[*record.warnings, warning],
+            )
+    return record
 
 
 @router.get("/jobs", response_model=LiteratureJobListResponse)
