@@ -40,6 +40,7 @@ from backend.domain.literature_jobs import (
     LiteratureJobListResponse,
     LiteratureJobRecord,
     LiteratureJobStartRequest,
+    LiteratureJobStatus,
     LiteratureReleaseListResponse,
     LiteratureReleaseRequest,
     LiteratureReleaseResponse,
@@ -126,7 +127,12 @@ async def create_literature_job(
             ),
         ) from exc
 
-    if index_for_rag and record.native_text:
+    registration_disposition = record.registration_disposition
+    if (
+        index_for_rag
+        and record.native_text
+        and (registration_disposition == "new" or not record.rag_indexed)
+    ):
         try:
             ingest_knowledge_document(
                 content=content,
@@ -158,6 +164,9 @@ async def create_literature_job(
                 rag_indexed=False,
                 warnings=[*record.warnings, warning],
             )
+    if registration_disposition == "reused_existing_source":
+        record = record.model_copy(update={"registration_disposition": registration_disposition})
+        record = _continue_reused_job_if_interrupted(record)
     return record
 
 
@@ -223,7 +232,7 @@ def start_literature_batch(
 @router.get("/jobs/{job_id}", response_model=LiteratureJobRecord)
 def get_literature_job(job_id: str) -> LiteratureJobRecord:
     try:
-        return LiteratureProductionJobService(get_settings()).store.read(job_id)
+        return LiteratureProductionJobService(get_settings()).read_with_live_progress(job_id)
     except (KeyError, LiteratureJobError) as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found") from exc
 
@@ -393,6 +402,7 @@ def run_literature_ai_final_review(
     try:
         jobs = LiteratureProductionJobService(get_settings())
         record = jobs.store.read(job_id)
+
         def persist_usage(usage: dict[str, int]) -> None:
             # Standalone AI review budgets are additional to the extraction
             # ledger. The review checkpoint itself restores any interrupted
@@ -440,9 +450,7 @@ def release_literature_job(
         package_path, revision_id, review_authority = LiteratureAIFinalReviewService(
             get_settings()
         ).active_reviewed_package(record.document_id)
-        result = LiteratureReleaseService(
-            get_settings(), session, vector_store
-        ).publish(
+        result = LiteratureReleaseService(get_settings(), session, vector_store).publish(
             document_id=record.document_id,
             reviewed_package_path=package_path,
             review_revision_id=revision_id,
@@ -498,9 +506,7 @@ def list_formal_literature_samples(
 ) -> FormalSampleListResponse:
     """List Samples and explicitly linked entities from active formal releases."""
 
-    return FormalLiteratureExplorerService(
-        LiteratureReleaseRepository(session)
-    ).list_samples(
+    return FormalLiteratureExplorerService(LiteratureReleaseRepository(session)).list_samples(
         offset=offset,
         limit=limit,
         document_id=document_id,
@@ -518,9 +524,9 @@ def get_formal_literature_sample(
 ) -> FormalSampleDetail:
     """Return one Sample with only its explicit formal entity relationships."""
 
-    detail = FormalLiteratureExplorerService(
-        LiteratureReleaseRepository(session)
-    ).sample_detail(document_id=document_id, sample_id=sample_id)
+    detail = FormalLiteratureExplorerService(LiteratureReleaseRepository(session)).sample_detail(
+        document_id=document_id, sample_id=sample_id
+    )
     if detail is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -557,6 +563,44 @@ def _run_job(job_id: str) -> None:
 _THREAD_LOCK = threading.Lock()
 _ACTIVE_THREADS: dict[str, threading.Thread] = {}
 _ACTIVE_BATCH_THREADS: dict[str, threading.Thread] = {}
+
+
+def _continue_reused_job_if_interrupted(
+    record: LiteratureJobRecord,
+) -> LiteratureJobRecord:
+    """Attach to a live duplicate upload or resume its interrupted worker."""
+
+    if record.status not in {
+        LiteratureJobStatus.QUEUED,
+        LiteratureJobStatus.RUNNING,
+    }:
+        return record
+    with _THREAD_LOCK:
+        active = _ACTIVE_THREADS.get(record.job_id)
+        if active is not None and active.is_alive():
+            return record
+    if record.execution_mode is None or record.target_stage is None:
+        return record
+    request = LiteratureJobStartRequest(
+        mode=record.execution_mode,
+        target_stage=record.target_stage,
+        budget=record.budget,
+        routing_profile=record.routing_profile,
+        confirm_real_api=record.execution_mode.value == "deepseek",
+        confirm_ai_final_review=record.ai_final_review_delegated,
+        ai_final_minimum_confidence=record.ai_final_minimum_confidence,
+    )
+    service = LiteratureProductionJobService(get_settings())
+    try:
+        queued = service.recover_interrupted(record.job_id, request)
+    except LiteratureJobError:
+        # A live lock owned by another worker/process is authoritative. Reattach
+        # to the persisted record instead of risking duplicate provider calls.
+        return service.store.read(record.job_id).model_copy(
+            update={"registration_disposition": "reused_existing_source"}
+        )
+    _dispatch_job(record.job_id)
+    return queued.model_copy(update={"registration_disposition": "resumed_existing_source"})
 
 
 def _dispatch_job(job_id: str) -> None:

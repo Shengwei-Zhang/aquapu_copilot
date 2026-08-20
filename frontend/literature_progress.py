@@ -27,16 +27,14 @@ PASSED_STAGE_STATUSES = {
     "reused_validated",
 }
 
+PROVIDER_STAGE_NAMES = {"stage2", "stage3a", "stage3b", "stage4b_ai"}
+
 
 def literature_job_progress(job: dict[str, Any]) -> dict[str, Any]:
     """Build milestone progress strictly from the persisted job contract."""
 
     target = str(job.get("target_stage") or "")
-    stages = (
-        STAGE_ORDER[: STAGE_ORDER.index(target) + 1]
-        if target in STAGE_ORDER
-        else STAGE_ORDER
-    )
+    stages = STAGE_ORDER[: STAGE_ORDER.index(target) + 1] if target in STAGE_ORDER else STAGE_ORDER
 
     raw_states = {
         str(item.get("stage")): item
@@ -45,6 +43,7 @@ def literature_job_progress(job: dict[str, Any]) -> dict[str, Any]:
     }
     rows: list[dict[str, Any]] = []
     completed = 0
+    current_stage_fraction = 0.0
     current_stage: str | None = None
     failed_stage: str | None = None
     for stage in stages:
@@ -52,14 +51,30 @@ def literature_job_progress(job: dict[str, Any]) -> dict[str, Any]:
         stage_status = str(state.get("status") or "not_started")
         if stage_status in PASSED_STAGE_STATUSES:
             completed += 1
+            stage_percent = 100.0
         elif stage_status == "running":
             current_stage = stage
+            stage_percent = min(100.0, max(0.0, float(state.get("progress_percent") or 0.0)))
+            current_stage_fraction = stage_percent / 100.0
         elif stage_status == "failed":
             failed_stage = stage
+            stage_percent = min(100.0, max(0.0, float(state.get("progress_percent") or 0.0)))
+        else:
+            stage_percent = 0.0
+        progress_completed = int(state.get("progress_completed") or 0)
+        progress_total = int(state.get("progress_total") or 0)
+        progress_unit = str(state.get("progress_unit") or "work units")
+        phase = str(state.get("progress_phase") or "")
+        work_detail = phase
+        if progress_total:
+            counter = f"{progress_completed}/{progress_total} {progress_unit}"
+            work_detail = f"{phase} · {counter}" if phase else counter
         rows.append(
             {
                 "stage": stage,
                 "work": STAGE_LABELS[stage],
+                "progress": round(stage_percent, 1),
+                "current_work": work_detail,
                 "status": stage_status,
                 "validation": state.get("validation_status") or "—",
                 "error": state.get("error") or "",
@@ -69,7 +84,10 @@ def literature_job_progress(job: dict[str, Any]) -> dict[str, Any]:
     status = str(job.get("status") or "unknown")
     total = len(stages)
     if current_stage:
-        headline = f"Running {current_stage.upper()} · {STAGE_LABELS[current_stage]}"
+        current_state = raw_states.get(current_stage, {})
+        current_percent = float(current_state.get("progress_percent") or 0.0)
+        current_phase = str(current_state.get("progress_phase") or STAGE_LABELS[current_stage])
+        headline = f"Running {current_stage.upper()} · {current_phase} · {current_percent:.0f}%"
     elif failed_stage:
         headline = f"Failed at {failed_stage.upper()} · {STAGE_LABELS[failed_stage]}"
     elif status == "queued":
@@ -84,18 +102,30 @@ def literature_job_progress(job: dict[str, Any]) -> dict[str, Any]:
         headline = status.replace("_", " ").title()
 
     usage = job.get("usage") or {}
+    billable_calls = int(usage.get("billable_calls") or 0)
+    awaiting_first_usage = (
+        status == "running" and current_stage in PROVIDER_STAGE_NAMES and billable_calls == 0
+    )
     return {
         "status": status,
         "headline": headline,
         "completed_stages": completed,
         "total_stages": total,
-        "fraction": completed / total if total else 0.0,
+        "fraction": (completed + current_stage_fraction) / total if total else 0.0,
+        "overall_percent": (100.0 * (completed + current_stage_fraction) / total if total else 0.0),
         "current_stage": current_stage,
         "terminal": status in TERMINAL_JOB_STATUSES,
         "rows": rows,
+        # DeepSeek reports exact token usage with the completed response.  Until
+        # that response is raw-captured, displaying a numeric zero implies a
+        # completed zero-token call and is therefore misleading.
+        "awaiting_first_usage": awaiting_first_usage,
+        "usage_updated_at": job.get("updated_at"),
         "usage": {
-            "billable_calls": int(usage.get("billable_calls") or 0),
+            "billable_calls": billable_calls,
             "input_tokens": int(usage.get("input_tokens") or 0),
             "output_tokens": int(usage.get("output_tokens") or 0),
+            "semantic_calls": int(usage.get("semantic_calls") or 0),
+            "transport_retry_attempts": int(usage.get("transport_retry_attempts") or 0),
         },
     }

@@ -277,6 +277,7 @@ class Stage3APipelineService:
         settings: Settings,
         *,
         executor: RoutedExecutor | None = None,
+        on_progress: Callable[[float, str, int, int, str], None] | None = None,
     ) -> None:
         self.settings = settings
         self.config = load_literature_v2_config(settings.literature_v2_config)
@@ -286,6 +287,18 @@ class Stage3APipelineService:
         self._provider_runs: list[ProviderProvenance] = []
         self._strict_completeness_provider_once = False
         self._approved_provider_unit_ids: set[str] = set()
+        self._on_progress = on_progress
+
+    def _report_progress(
+        self,
+        percent: float,
+        phase: str,
+        completed: int,
+        total: int,
+        unit: str,
+    ) -> None:
+        if self._on_progress is not None:
+            self._on_progress(percent, phase, completed, total, unit)
 
     def run(
         self,
@@ -444,72 +457,37 @@ class Stage3APipelineService:
                     _select_packs(primary_packs, _TEST_MEASUREMENT_CATEGORIES),
                 ),
             )
-            for kind, selected in extraction_plan:
+            planned_batches = [
+                (kind, batch)
+                for kind, selected in extraction_plan
                 for batch in _pack_batches(
                     selected,
                     maximum=self.config.stage3a.extraction_batch_max_packs,
+                )
+            ]
+            total_extraction_batches = len(planned_batches)
+            self._report_progress(
+                5.0,
+                "Candidate extraction",
+                0,
+                total_extraction_batches,
+                "batches",
+            )
+            for extraction_index, (kind, batch) in enumerate(planned_batches):
+                self._report_progress(
+                    5.0 + 65.0 * extraction_index / max(1, total_extraction_batches),
+                    f"Candidate extraction · {kind.value}",
+                    extraction_index,
+                    total_extraction_batches,
+                    "batches",
+                )
+                batch_id = _batch_id(kind, [pack.context_pack_id for pack in batch])
+                completed = progress.get("completed_batches") or {}
+                completed_packs = set(progress.get("completed_pack_keys") or [])
+                pack_keys = [f"{kind.value}:{pack.context_pack_id}" for pack in batch]
+                if batch_id in completed or (
+                    pack_keys and all(key in completed_packs for key in pack_keys)
                 ):
-                    batch_id = _batch_id(kind, [pack.context_pack_id for pack in batch])
-                    completed = progress.get("completed_batches") or {}
-                    completed_packs = set(progress.get("completed_pack_keys") or [])
-                    pack_keys = [f"{kind.value}:{pack.context_pack_id}" for pack in batch]
-                    if batch_id in completed or (
-                        pack_keys and all(key in completed_packs for key in pack_keys)
-                    ):
-                        for pack in batch:
-                            pack_coverage.append(
-                                PackCoverage(
-                                    context_pack_id=pack.context_pack_id,
-                                    extractor_kind=kind,
-                                    processed=True,
-                                    candidate_count=sum(
-                                        1
-                                        for candidate in batch_state.candidates
-                                        if candidate.context_pack_id == pack.context_pack_id
-                                    ),
-                                    notes="resumed_from_batch_progress",
-                                )
-                            )
-                        continue
-                    before_count = len(batch_state.candidates)
-                    before_issue_count = len(batch_state.issues)
-                    self._extract_batch(
-                        kind=kind,
-                        packs=batch,
-                        artifacts=artifacts,
-                        ctx=ctx,
-                        executor=executor,
-                        mode=mode,
-                        state=batch_state,
-                    )
-                    new_candidates = batch_state.candidates[before_count:]
-                    new_issues = batch_state.issues[before_issue_count:]
-                    candidate_payloads = [
-                        candidate.model_dump(mode="json") for candidate in new_candidates
-                    ]
-                    issue_payloads = [issue.model_dump(mode="json") for issue in new_issues]
-                    progress.setdefault("completed_batches", {})[batch_id] = {
-                        "kind": kind.value,
-                        "pack_ids": [pack.context_pack_id for pack in batch],
-                        "candidate_ids": [candidate.candidate_id for candidate in new_candidates],
-                        "candidates": candidate_payloads,
-                        "issues": issue_payloads,
-                        "record_count": len(candidate_payloads) + len(issue_payloads),
-                        "candidate_record_count": len(candidate_payloads),
-                        "issue_record_count": len(issue_payloads),
-                        "payload_hash": _canonical_json_hash(
-                            {
-                                "candidates": candidate_payloads,
-                                "issues": issue_payloads,
-                            }
-                        ),
-                        "cache_contracts": self._batch_cache_contracts(new_candidates),
-                    }
-                    progress.setdefault("completed_pack_keys", [])
-                    for key in pack_keys:
-                        if key not in progress["completed_pack_keys"]:
-                            progress["completed_pack_keys"].append(key)
-                    self._write_batch_progress(progress_path, progress)
                     for pack in batch:
                         pack_coverage.append(
                             PackCoverage(
@@ -521,8 +499,69 @@ class Stage3APipelineService:
                                     for candidate in batch_state.candidates
                                     if candidate.context_pack_id == pack.context_pack_id
                                 ),
+                                notes="resumed_from_batch_progress",
                             )
                         )
+                    continue
+                before_count = len(batch_state.candidates)
+                before_issue_count = len(batch_state.issues)
+                self._extract_batch(
+                    kind=kind,
+                    packs=batch,
+                    artifacts=artifacts,
+                    ctx=ctx,
+                    executor=executor,
+                    mode=mode,
+                    state=batch_state,
+                )
+                new_candidates = batch_state.candidates[before_count:]
+                new_issues = batch_state.issues[before_issue_count:]
+                candidate_payloads = [
+                    candidate.model_dump(mode="json") for candidate in new_candidates
+                ]
+                issue_payloads = [issue.model_dump(mode="json") for issue in new_issues]
+                progress.setdefault("completed_batches", {})[batch_id] = {
+                    "kind": kind.value,
+                    "pack_ids": [pack.context_pack_id for pack in batch],
+                    "candidate_ids": [candidate.candidate_id for candidate in new_candidates],
+                    "candidates": candidate_payloads,
+                    "issues": issue_payloads,
+                    "record_count": len(candidate_payloads) + len(issue_payloads),
+                    "candidate_record_count": len(candidate_payloads),
+                    "issue_record_count": len(issue_payloads),
+                    "payload_hash": _canonical_json_hash(
+                        {
+                            "candidates": candidate_payloads,
+                            "issues": issue_payloads,
+                        }
+                    ),
+                    "cache_contracts": self._batch_cache_contracts(new_candidates),
+                }
+                progress.setdefault("completed_pack_keys", [])
+                for key in pack_keys:
+                    if key not in progress["completed_pack_keys"]:
+                        progress["completed_pack_keys"].append(key)
+                self._write_batch_progress(progress_path, progress)
+                for pack in batch:
+                    pack_coverage.append(
+                        PackCoverage(
+                            context_pack_id=pack.context_pack_id,
+                            extractor_kind=kind,
+                            processed=True,
+                            candidate_count=sum(
+                                1
+                                for candidate in batch_state.candidates
+                                if candidate.context_pack_id == pack.context_pack_id
+                            ),
+                        )
+                    )
+            self._report_progress(
+                70.0,
+                "Candidate extraction",
+                total_extraction_batches,
+                total_extraction_batches,
+                "batches",
+            )
             self._reconcile_sample_dependencies(batch_state, ctx=ctx)
             evidence_repair_dispositions: set[str] = set()
             if frozen_completeness_finalization:
@@ -1485,21 +1524,17 @@ class Stage3APipelineService:
         # identities unchanged.
         fact_payload = fact.model_dump(mode="json")
         if any(
-            candidate.candidate_id == candidate_id
-            and candidate.raw_payload != fact_payload
+            candidate.candidate_id == candidate_id and candidate.raw_payload != fact_payload
             for candidate in state.candidates
         ):
             candidate_id = stable_candidate_id(
                 document_id=ctx.document_id,
                 candidate_type=CandidateType.FORMULATION_FACT,
-                canonical_field=(
-                    fact.canonical_field_code or fact.unmapped_concept or "unmapped"
-                ),
+                canonical_field=(fact.canonical_field_code or fact.unmapped_concept or "unmapped"),
                 raw_occurrence=f"{fact.local_sample_ref}|{fact.raw_value}|{fact.raw_unit}",
                 evidence_ids=fact.evidence_ids,
                 context_identity=(
-                    "candidate-id-collision-v1|"
-                    f"{fact.local_ref}|{fact.material_name_raw}"
+                    f"candidate-id-collision-v1|{fact.local_ref}|{fact.material_name_raw}"
                 ),
             )
         depends = []
@@ -2290,7 +2325,22 @@ class Stage3APipelineService:
             response = CompletenessAuditResponse(misses=[], notes=["mock completeness"])
             self._require_usage().mock_calls += 1
         else:
-            for pack in primary_packs:
+            total_audit_units = len(primary_packs)
+            self._report_progress(
+                72.0,
+                "Completeness audit",
+                0,
+                total_audit_units,
+                "evidence packs",
+            )
+            for audit_index, pack in enumerate(primary_packs):
+                self._report_progress(
+                    72.0 + 23.0 * audit_index / max(1, total_audit_units),
+                    "Completeness audit",
+                    audit_index,
+                    total_audit_units,
+                    "evidence packs",
+                )
                 payload, reasons = _local_completeness_projection(
                     pack=pack,
                     primary_packs=primary_packs,
@@ -2564,6 +2614,13 @@ class Stage3APipelineService:
                     "projection_whitelist": whitelist,
                 }
                 _atomic_write_json(audit_progress_path, audit_progress)
+            self._report_progress(
+                95.0,
+                "Completeness audit",
+                total_audit_units,
+                total_audit_units,
+                "evidence packs",
+            )
         audit_progress["planned_units"] = planned_units
         audit_progress["python_covered_units"] = python_covered_units
         audit_progress["provider_required_units"] = provider_units
@@ -3121,21 +3178,15 @@ class Stage3APipelineService:
         identity_migrations: dict[tuple[str, str], str] = {}
         if identity_overlay_path.is_file():
             try:
-                identity_overlay = json.loads(
-                    identity_overlay_path.read_text(encoding="utf-8")
-                )
+                identity_overlay = json.loads(identity_overlay_path.read_text(encoding="utf-8"))
             except (OSError, ValueError) as exc:
                 raise Stage3ABlockedError(
                     "candidate identity collision overlay is unreadable"
                 ) from exc
             if (
-                identity_overlay.get("version")
-                != "stage3a-candidate-identity-collision-overlay-v1"
+                identity_overlay.get("version") != "stage3a-candidate-identity-collision-overlay-v1"
                 or identity_overlay.get("status") != "validated"
-                or (
-                    ctx is not None
-                    and identity_overlay.get("document_id") != ctx.document_id
-                )
+                or (ctx is not None and identity_overlay.get("document_id") != ctx.document_id)
             ):
                 raise Stage3ABlockedError(
                     "candidate identity collision overlay contract is invalid"

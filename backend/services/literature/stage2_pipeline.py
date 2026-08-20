@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, TypeVar
@@ -160,6 +161,7 @@ class Stage2PipelineService:
         settings: Settings,
         *,
         executor: RoutedExecutor | None = None,
+        on_progress: Callable[[float, str, int, int, str], None] | None = None,
     ) -> None:
         self.settings = settings
         self.config = load_literature_v2_config(settings.literature_v2_config)
@@ -167,6 +169,18 @@ class Stage2PipelineService:
         self._budgeted_provider: BudgetedRoutedProvider | None = None
         self._usage: Stage2UsageReport | None = None
         self._provider_runs: list[ProviderProvenance] = []
+        self._on_progress = on_progress
+
+    def _report_progress(
+        self,
+        percent: float,
+        phase: str,
+        completed: int,
+        total: int,
+        unit: str,
+    ) -> None:
+        if self._on_progress is not None:
+            self._on_progress(percent, phase, completed, total, unit)
 
     def run(
         self,
@@ -227,9 +241,7 @@ class Stage2PipelineService:
         fingerprint = self._fingerprint(entry, metadata)
         checkpoint_path = output_dir / "stage2_checkpoint.json"
         checkpoint = self._load_checkpoint(checkpoint_path)
-        fingerprint_ok = bool(
-            checkpoint and checkpoint.get("fingerprint") == fingerprint
-        )
+        fingerprint_ok = bool(checkpoint and checkpoint.get("fingerprint") == fingerprint)
         routing_drift_ok = bool(
             resume
             and checkpoint
@@ -292,11 +304,13 @@ class Stage2PipelineService:
             artifact = self._load_or_parse(entry)
         except Exception as exc:
             return self._failed_result(output_dir, metadata, preflight, exc)
+        self._report_progress(3.0, "Native-text parsing", 1, 1, "document")
         if artifact.summary.status in {ParseStatus.PARTIAL, ParseStatus.EMPTY}:
             preflight.status = FileIntegrityStatus.RECOVERABLE
         executor = self._executor(mode=mode, budget=budget)
         try:
             profile = self._profile_document(artifact, entry, executor, mode)
+            self._report_progress(12.0, "Document profile", 1, 1, "profile")
             section_map = self._map_sections(artifact, executor, mode)
         except Exception as exc:
             self._write_interrupted_checkpoint(checkpoint_path, fingerprint)
@@ -344,18 +358,27 @@ class Stage2PipelineService:
 
         try:
             table_semantics = self._classify_tables(artifact, executor, mode)
+            self._report_progress(
+                76.0,
+                "Table semantics",
+                len(table_semantics),
+                len(artifact.tables),
+                "tables",
+            )
             chunks = build_structure_aware_chunks(
                 artifact,
                 section_map.sections,
                 self.config.stage2_chunking,
                 table_semantics,
             )
+            self._report_progress(79.0, "Chunk assembly", len(chunks), len(chunks), "chunks")
             classifications = self._classify_chunks(chunks, executor, mode)
             packs = build_candidate_context_packs(
                 chunks,
                 classifications,
                 max_tokens=self.config.stage2_chunking.max_context_pack_tokens,
             )
+            self._report_progress(98.0, "Context-pack assembly", len(packs), len(packs), "packs")
         except Exception as exc:
             return self._failed_result(
                 output_dir,
@@ -634,19 +657,33 @@ class Stage2PipelineService:
         model_name = executor.policy.pro_model
         model_context = executor.policy.model_config_for(model_name).context_window
         document_id = artifact.source_document.document_id
-        progress_path = (
-            self._output_dir(document_id, mode) / "section_map_batch_progress.json"
-        )
+        progress_path = self._output_dir(document_id, mode) / "section_map_batch_progress.json"
         progress = self._load_section_map_batch_progress(progress_path)
-        for blocks, _ in _block_context_batches(artifact, soft_target):
+        batches = list(_block_context_batches(artifact, soft_target))
+        completed_batch_count = 0
+        total_batch_count = len(batches)
+        self._report_progress(
+            12.0,
+            "Section mapping",
+            completed_batch_count,
+            total_batch_count,
+            "batches",
+        )
+        for blocks, _ in batches:
             batch_key = hashlib.sha256(
                 ",".join(block.block_id for block in blocks).encode("utf-8")
             ).hexdigest()[:16]
             completed = progress.get("completed_batches") or {}
             if batch_key in completed:
                 saved = completed[batch_key].get("sections") or []
-                sections.extend(
-                    SectionMapEntry.model_validate(row) for row in saved
+                sections.extend(SectionMapEntry.model_validate(row) for row in saved)
+                completed_batch_count += 1
+                self._report_progress(
+                    12.0 + (48.0 * completed_batch_count / max(1, total_batch_count)),
+                    "Section mapping",
+                    completed_batch_count,
+                    total_batch_count,
+                    "batches",
                 )
                 continue
             remaining = list(blocks)
@@ -758,11 +795,17 @@ class Stage2PipelineService:
             sections.extend(batch_sections)
             progress.setdefault("completed_batches", {})[batch_key] = {
                 "block_ids": [block.block_id for block in blocks],
-                "sections": [
-                    section.model_dump(mode="json") for section in batch_sections
-                ],
+                "sections": [section.model_dump(mode="json") for section in batch_sections],
             }
             self._write_section_map_batch_progress(progress_path, progress)
+            completed_batch_count += 1
+            self._report_progress(
+                12.0 + (48.0 * completed_batch_count / max(1, total_batch_count)),
+                "Section mapping",
+                completed_batch_count,
+                total_batch_count,
+                "batches",
+            )
         self._write_section_map_recovery_audit(document_id, mode, recovery_audit)
         section_map = SectionMapResponse(
             document_id=document_id,
@@ -799,9 +842,7 @@ class Stage2PipelineService:
         payload.setdefault("completed_batches", {})
         return payload
 
-    def _write_section_map_batch_progress(
-        self, path: Path, progress: dict[str, Any]
-    ) -> None:
+    def _write_section_map_batch_progress(self, path: Path, progress: dict[str, Any]) -> None:
         write_json(path, progress)
 
     def _write_section_map_recovery_audit(
@@ -830,6 +871,9 @@ class Stage2PipelineService:
         mode: Stage2Mode,
     ) -> list[TableSemanticClassification]:
         results: list[TableSemanticClassification] = []
+        completed_tables = 0
+        total_tables = len(artifact.tables)
+        self._report_progress(60.0, "Table semantics", 0, total_tables, "tables")
         maximum = self.config.stage2_chunking.table_semantics_batch_max
         simple_tables = [
             table
@@ -859,13 +903,17 @@ class Stage2PipelineService:
                     TABLE_SEMANTICS_CONTEXT_PLANNING_LIMIT,
                 ),
             ):
-                if len(batch) == 1 and estimate_tokens(
-                    json.dumps(
-                        _table_semantics_payload(batch[0]),
-                        ensure_ascii=False,
-                        sort_keys=True,
+                if (
+                    len(batch) == 1
+                    and estimate_tokens(
+                        json.dumps(
+                            _table_semantics_payload(batch[0]),
+                            ensure_ascii=False,
+                            sort_keys=True,
+                        )
                     )
-                ) > TABLE_SEMANTICS_PAYLOAD_PLANNING_LIMIT:
+                    > TABLE_SEMANTICS_PAYLOAD_PLANNING_LIMIT
+                ):
                     results.append(
                         _unresolved_table_semantics(
                             batch[0],
@@ -873,6 +921,14 @@ class Stage2PipelineService:
                             "exceed the 45k serialized-request planning ceiling; all "
                             "physical cells remain available for targeted review.",
                         )
+                    )
+                    completed_tables += len(batch)
+                    self._report_progress(
+                        60.0 + 16.0 * completed_tables / max(1, total_tables),
+                        "Table semantics",
+                        completed_tables,
+                        total_tables,
+                        "tables",
                     )
                     continue
                 if len(batch) == 1 and estimate_tokens(_table_context_text(batch[0])) > (
@@ -885,6 +941,14 @@ class Stage2PipelineService:
                             "physical cells remain available for targeted review.",
                         )
                     )
+                    completed_tables += len(batch)
+                    self._report_progress(
+                        60.0 + 16.0 * completed_tables / max(1, total_tables),
+                        "Table semantics",
+                        completed_tables,
+                        total_tables,
+                        "tables",
+                    )
                     continue
                 results.extend(
                     self._classify_table_batch(
@@ -894,6 +958,14 @@ class Stage2PipelineService:
                         mode,
                         ambiguous=ambiguous,
                     )
+                )
+                completed_tables += len(batch)
+                self._report_progress(
+                    60.0 + 16.0 * completed_tables / max(1, total_tables),
+                    "Table semantics",
+                    completed_tables,
+                    total_tables,
+                    "tables",
                 )
         by_id = {result.table_id: result for result in results}
         return [by_id[table.table_id] for table in artifact.tables]
@@ -970,6 +1042,15 @@ class Stage2PipelineService:
                         evidence_ids=chunk.evidence_ids,
                     )
                 )
+        completed_chunks = len(chunks) - len(model_chunks)
+        total_chunks = len(chunks)
+        self._report_progress(
+            79.0 + 16.0 * completed_chunks / max(1, total_chunks),
+            "Chunk classification",
+            completed_chunks,
+            total_chunks,
+            "chunks",
+        )
         for batch in _classification_batches(
             model_chunks,
             maximum=self.config.stage2_chunking.classification_batch_max,
@@ -998,6 +1079,14 @@ class Stage2PipelineService:
                 )
                 for chunk in batch
             )
+            completed_chunks += len(batch)
+            self._report_progress(
+                79.0 + 16.0 * completed_chunks / max(1, total_chunks),
+                "Chunk classification",
+                completed_chunks,
+                total_chunks,
+                "chunks",
+            )
         by_chunk = {result.chunk_id: result for result in results}
         return [by_chunk[chunk.chunk_id] for chunk in chunks]
 
@@ -1022,9 +1111,7 @@ class Stage2PipelineService:
                 executor,
                 context=TaskContext(
                     task_type=task_type,
-                    complexity=(
-                        TaskComplexity.COMPLEX if ambiguous else TaskComplexity.SIMPLE
-                    ),
+                    complexity=(TaskComplexity.COMPLEX if ambiguous else TaskComplexity.SIMPLE),
                     document_id=batch[0].document_id,
                     input_token_estimate=estimate_tokens(
                         json.dumps(user_payload, ensure_ascii=False)
@@ -1939,9 +2026,7 @@ def _complete_missing_table_semantics(
             "semantic classification remains explicitly unresolved.",
         )
         by_id[table.table_id] = unresolved
-    return TableSemanticClassificationBatch(
-        results=[by_id[table.table_id] for table in tables]
-    )
+    return TableSemanticClassificationBatch(results=[by_id[table.table_id] for table in tables])
 
 
 def _quarantine_invalid_table_semantics(
@@ -2007,9 +2092,7 @@ def _table_semantics_batches(
     current_tokens = 0
     for table in tables:
         tokens = estimate_tokens(_table_context_text(table))
-        if current and (
-            len(current) >= maximum or current_tokens + tokens > max_context_tokens
-        ):
+        if current and (len(current) >= maximum or current_tokens + tokens > max_context_tokens):
             batches.append(current)
             current = []
             current_tokens = 0
@@ -2398,9 +2481,7 @@ def _dedupe_section_block_assignments(
             section.model_copy(
                 update={
                     "source_block_ids": unique_ids,
-                    "evidence_ids": [
-                        evidence_id_for_source(block_id) for block_id in unique_ids
-                    ],
+                    "evidence_ids": [evidence_id_for_source(block_id) for block_id in unique_ids],
                 }
             )
         )

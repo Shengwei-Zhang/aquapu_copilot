@@ -98,8 +98,10 @@ def _render_system_status(
         if llm_provider.strip().lower() == "deepseek"
         else llm_provider.strip() or "Unavailable"
     )
-    ai_ready = backend_available and generation_ready and (
-        llm_provider.strip().lower() != "deepseek" or real_api_enabled
+    ai_ready = (
+        backend_available
+        and generation_ready
+        and (llm_provider.strip().lower() != "deepseek" or real_api_enabled)
     )
     if not ai_ready:
         llm_label = f"{llm_label} · configuration required"
@@ -160,23 +162,53 @@ def _render_literature_progress_panel(record: dict[str, Any]) -> None:
         st.progress(
             progress["fraction"],
             text=(
-                f"{progress['headline']} · "
+                f"{progress['headline']} · overall {progress['overall_percent']:.0f}% · "
                 f"{progress['completed_stages']}/{progress['total_stages']} stages complete"
             ),
         )
         metrics = st.columns(4)
         metrics[0].metric("Status", progress["status"].replace("_", " "))
-        metrics[1].metric("DeepSeek calls", progress["usage"]["billable_calls"])
-        metrics[2].metric("Input tokens", f"{progress['usage']['input_tokens']:,}")
-        metrics[3].metric("Output tokens", f"{progress['usage']['output_tokens']:,}")
+        if progress["awaiting_first_usage"]:
+            metrics[1].metric("DeepSeek calls", "Pending")
+            metrics[2].metric("Input tokens", "Pending")
+            metrics[3].metric("Output tokens", "Pending")
+            st.info(
+                "The first DeepSeek request is being prepared or is awaiting a response. "
+                "Exact call and token usage will appear after the response is received "
+                "and raw-captured."
+            )
+        else:
+            metrics[1].metric("DeepSeek calls", progress["usage"]["billable_calls"])
+            metrics[2].metric("Input tokens", f"{progress['usage']['input_tokens']:,}")
+            metrics[3].metric("Output tokens", f"{progress['usage']['output_tokens']:,}")
         st.dataframe(
             progress["rows"],
-            column_order=["stage", "work", "status", "validation", "error"],
+            column_order=[
+                "stage",
+                "work",
+                "progress",
+                "current_work",
+                "status",
+                "validation",
+                "error",
+            ],
+            column_config={
+                "progress": st.column_config.ProgressColumn(
+                    "progress",
+                    min_value=0.0,
+                    max_value=100.0,
+                    format="%.0f%%",
+                ),
+                "current_work": "current work",
+            },
             hide_index=True,
             width="stretch",
         )
         if not progress["terminal"]:
-            st.caption("Auto-refreshing every 2 seconds from the persisted backend checkpoint.")
+            st.caption(
+                "Auto-refreshing every 2 seconds. Provider usage is committed after each "
+                "completed response, so an in-flight request is not counted prematurely."
+            )
         if record.get("errors"):
             st.error("\n".join(str(item) for item in record["errors"]))
 
@@ -510,22 +542,18 @@ def _render_formal_literature_samples(base_url: str) -> None:
         "Missing · Procedure unassigned": (None, "procedure_unassigned"),
         "Missing · TestMethod unlinked": (None, "test_method_unlinked"),
     }
-    availability, missing_status = availability_mapping.get(
-        availability_label, (None, None)
-    )
+    availability, missing_status = availability_mapping.get(availability_label, (None, None))
     if submitted or "formal_sample_search_result" not in st.session_state:
         try:
-            st.session_state["formal_sample_search_result"] = (
-                get_formal_literature_samples(
-                    base_url,
-                    {
-                        "limit": 500,
-                        "document_id": document_id.strip() or None,
-                        "query": query.strip() or None,
-                        "availability": availability,
-                        "missing_status": missing_status,
-                    },
-                )
+            st.session_state["formal_sample_search_result"] = get_formal_literature_samples(
+                base_url,
+                {
+                    "limit": 500,
+                    "document_id": document_id.strip() or None,
+                    "query": query.strip() or None,
+                    "availability": availability,
+                    "missing_status": missing_status,
+                },
             )
         except httpx.HTTPError as exc:
             st.error(_http_error_message(exc))
@@ -597,10 +625,7 @@ def _render_formal_literature_samples(base_url: str) -> None:
 
     summary = detail["summary"]
     if summary["missing_statuses"]:
-        st.warning(
-            "Missing or unassigned formal data: "
-            + ", ".join(summary["missing_statuses"])
-        )
+        st.warning("Missing or unassigned formal data: " + ", ".join(summary["missing_statuses"]))
     else:
         st.success("All four formal entity groups are explicitly linked to this Sample.")
 
@@ -614,9 +639,7 @@ def _render_formal_literature_samples(base_url: str) -> None:
         entities = detail[key]
         st.markdown(f"#### {title} ({len(entities)})")
         if entities:
-            st.dataframe(
-                _formal_entity_rows(entities), width="stretch", hide_index=True
-            )
+            st.dataframe(_formal_entity_rows(entities), width="stretch", hide_index=True)
         else:
             status_key = {
                 "formulation_facts": "formulation_status",
@@ -976,18 +999,16 @@ def _render_knowledge_ingestion(base_url: str, backend_available: bool) -> None:
                     "property_tags": [item.strip() for item in tags.split(",") if item.strip()],
                 }
                 try:
-                    st.session_state["knowledge_ingest_result"] = (
-                        _run_ingestion_operation(
-                            running_label="Indexing knowledge document…",
-                            backend_step="Validating chunks and updating the vector index",
-                            completed_label="Knowledge document indexed",
-                            operation=lambda: ingest_knowledge_document(
-                                base_url,
-                                filename=knowledge_file.name,
-                                content=content,
-                                metadata=metadata,
-                            ),
-                        )
+                    st.session_state["knowledge_ingest_result"] = _run_ingestion_operation(
+                        running_label="Indexing knowledge document…",
+                        backend_step="Validating chunks and updating the vector index",
+                        completed_label="Knowledge document indexed",
+                        operation=lambda: ingest_knowledge_document(
+                            base_url,
+                            filename=knowledge_file.name,
+                            content=content,
+                            metadata=metadata,
+                        ),
                     )
                 except httpx.HTTPError as exc:
                     st.error(_http_error_message(exc))
@@ -1071,9 +1092,7 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
             )
         else:
             st.info("Evidence-only response; no generation call was required.")
-        st.caption(
-            f"Route: {answer['route']} · Generation: {generation_status} · Model: {model}"
-        )
+        st.caption(f"Route: {answer['route']} · Generation: {generation_status} · Model: {model}")
         st.markdown(answer["rendered_markdown"])
         if answer["sources"]:
             with st.expander("Source quotes"):
@@ -1400,15 +1419,11 @@ def _render_formal_property_analytics(
     metrics[3].metric("Coverage", f"{analytics['coverage_pct']:.1f}%")
     metrics[4].metric(
         "Mean",
-        f"{statistics['mean']:.3g} {selected_unit}"
-        if statistics["mean"] is not None
-        else "—",
+        f"{statistics['mean']:.3g} {selected_unit}" if statistics["mean"] is not None else "—",
     )
     metrics[5].metric(
         "Median",
-        f"{statistics['median']:.3g} {selected_unit}"
-        if statistics["median"] is not None
-        else "—",
+        f"{statistics['median']:.3g} {selected_unit}" if statistics["median"] is not None else "—",
     )
 
     charts = st.columns(2)
@@ -1438,9 +1453,7 @@ def _render_formal_property_analytics(
                 x=[item["coefficient"] for item in reversed(correlations)],
                 y=[item["feature"] for item in reversed(correlations)],
                 orientation="h",
-                customdata=[
-                    item["sample_count"] for item in reversed(correlations)
-                ],
+                customdata=[item["sample_count"] for item in reversed(correlations)],
                 hovertemplate="ρ=%{x:.3f}<br>n=%{customdata}<extra></extra>",
             )
         )
@@ -1451,9 +1464,7 @@ def _render_formal_property_analytics(
         )
         charts[1].plotly_chart(correlation_figure, width="stretch")
     else:
-        charts[1].info(
-            "No cross-property correlation has at least three shared formal Samples."
-        )
+        charts[1].info("No cross-property correlation has at least three shared formal Samples.")
 
     st.markdown("#### Evidence-bound formal Measurements")
     table_rows = []
@@ -1571,9 +1582,7 @@ def _render_recommendation_candidate(candidate: dict[str, Any]) -> None:
 
 
 def _render_literature_baseline_candidate(candidate: dict[str, Any]) -> None:
-    st.markdown(
-        f"### {candidate['candidate_id']} · {candidate['sample_code']}"
-    )
+    st.markdown(f"### {candidate['candidate_id']} · {candidate['sample_code']}")
     st.caption(
         f"{candidate['document_id']} · {candidate['sample_id']} · target "
         f"{candidate['target_substrate_pair']}"
@@ -1607,9 +1616,7 @@ def _render_literature_baseline_candidate(candidate: dict[str, Any]) -> None:
         canonical_count = len(candidate["evidence"])
         raw_count = candidate.get("raw_evidence_anchor_count", canonical_count)
         aliases_folded = candidate.get("evidence_aliases_folded", 0)
-        st.markdown(
-            f"**Evidence ({canonical_count} unique locators · {raw_count} raw anchors)**"
-        )
+        st.markdown(f"**Evidence ({canonical_count} unique locators · {raw_count} raw anchors)**")
         if aliases_folded:
             st.caption(
                 f"Folded {aliases_folded} same-locator evidence aliases. The canonical "
@@ -2134,6 +2141,18 @@ def _render_literature_workspace(
                     ),
                 )
                 st.session_state["active_literature_job"] = created
+                disposition = str(created.get("registration_disposition") or "new")
+                if disposition == "reused_existing_source":
+                    st.info(
+                        f"This exact source is already registered. Reattached to existing "
+                        f"job {created['job_id']} without creating duplicate work. Its "
+                        "original frozen document metadata is preserved."
+                    )
+                elif disposition == "resumed_existing_source":
+                    st.success(
+                        f"This exact source is already registered. Job {created['job_id']} "
+                        "was resumed from its persisted checkpoints."
+                    )
             except httpx.HTTPError as exc:
                 st.error(_http_error_message(exc))
 
@@ -2437,11 +2456,7 @@ def _render_literature_workspace(
         if st.button(
             "Freeze and start batch",
             type="primary",
-            disabled=(
-                not selected
-                or not backend_available
-                or bool(batch_blockers)
-            ),
+            disabled=(not selected or not backend_available or bool(batch_blockers)),
         ):
             try:
                 created_batch = _run_ingestion_operation(
@@ -2656,8 +2671,7 @@ def _render_literature_workspace(
             imported_state = st.session_state.get("literature_review_import")
             imported = (
                 imported_state.get("result")
-                if imported_state
-                and imported_state.get("job_id") == selected_review_job
+                if imported_state and imported_state.get("job_id") == selected_review_job
                 else None
             )
             if imported is not None:
@@ -2854,21 +2868,15 @@ else:
     backend_available = True
 active_llm = health["llm_provider"] if backend_available else os.getenv("LLM_PROVIDER", "mock")
 active_embedding = (
-    health["embedding_provider"]
-    if backend_available
-    else os.getenv("EMBEDDING_PROVIDER", "mock")
+    health["embedding_provider"] if backend_available else os.getenv("EMBEDDING_PROVIDER", "mock")
 )
 _render_system_status(
     backend_available=backend_available,
     llm_provider=active_llm,
     generation_ready=bool(health.get("generation_ready")) if backend_available else False,
-    real_api_enabled=(
-        bool(health.get("real_api_enabled")) if backend_available else False
-    ),
+    real_api_enabled=(bool(health.get("real_api_enabled")) if backend_available else False),
     embedding_provider=active_embedding,
-    embedding_dimension=(
-        health.get("embedding_dimension") if backend_available else None
-    ),
+    embedding_dimension=(health.get("embedding_dimension") if backend_available else None),
 )
 
 (

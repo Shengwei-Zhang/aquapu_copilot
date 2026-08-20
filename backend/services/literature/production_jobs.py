@@ -61,6 +61,7 @@ from backend.services.literature.corpus_manifest import (
 from backend.services.literature.parsers import parser_for_source
 from backend.services.literature.parsers.base import source_document_from_entry
 from backend.services.literature.provider_raw_capture import RawCapturingRoutedProvider
+from backend.services.literature.run_lock import RunLock
 from backend.services.literature.stage2_pipeline import (
     Stage2PipelineService,
     validate_stage2_artifact_set,
@@ -107,9 +108,7 @@ class _ProductionProfileRouter:
             update={
                 "thinking_mode": ThinkingMode.DISABLED,
                 "reasoning_effort": None,
-                "routing_policy_version": (
-                    f"{decision.routing_policy_version}+{self._profile}"
-                ),
+                "routing_policy_version": (f"{decision.routing_policy_version}+{self._profile}"),
                 "rationale_codes": [
                     *decision.rationale_codes,
                     "production_profile_pro_thinking_disabled",
@@ -162,6 +161,23 @@ class LiteratureJobStore:
         records.sort(key=lambda item: item.created_at, reverse=True)
         return LiteratureJobListResponse(total=len(records), items=records)
 
+    def latest_for_source(
+        self,
+        *,
+        source_sha256: str,
+        document_id: str,
+    ) -> LiteratureJobRecord | None:
+        """Resolve the newest job for the same immutable source identity."""
+
+        return next(
+            (
+                record
+                for record in self.list().items
+                if record.source_sha256 == source_sha256 and record.document_id == document_id
+            ),
+            None,
+        )
+
     def update(self, job_id: str, **updates: Any) -> LiteratureJobRecord:
         with _STORE_LOCK:
             current = self.read(job_id)
@@ -212,6 +228,19 @@ class LiteratureProductionJobService:
         if document_id_override is not None:
             _validate_document_id_override(document_id_override, document_type, digest)
             document_id = document_id_override
+        existing = self.store.latest_for_source(
+            source_sha256=digest,
+            document_id=document_id,
+        )
+        if existing is not None:
+            existing_source = Path(existing.source_path)
+            if not existing_source.is_file():
+                raise LiteratureJobError("Existing content-addressed source is missing")
+            if hashlib.sha256(existing_source.read_bytes()).hexdigest() != digest:
+                raise LiteratureJobError("Existing content-addressed source SHA changed")
+            return existing.model_copy(
+                update={"registration_disposition": "reused_existing_source"}
+            )
         job_id = f"JOB-{uuid.uuid4().hex[:20].upper()}"
         source_dir = self.settings.literature_upload_root / document_id
         source_dir.mkdir(parents=True, exist_ok=True)
@@ -268,18 +297,14 @@ class LiteratureProductionJobService:
         # OCR is meaningful only for page-image PDFs.  TXT/DOCX quality rules may
         # flag a short logical page as low-text, but that content is already native.
         ocr_pages = (
-            artifact.summary.ocr_required_page_count
-            if entry.source_format.value == "pdf"
-            else 0
+            artifact.summary.ocr_required_page_count if entry.source_format.value == "pdf" else 0
         )
         blocking_ocr_pages, page_exceptions = _classify_native_text_page_exceptions(
             artifact,
             is_pdf=entry.source_format.value == "pdf",
         )
         status = (
-            LiteratureJobStatus.OCR_REQUIRED
-            if blocking_ocr_pages
-            else LiteratureJobStatus.READY
+            LiteratureJobStatus.OCR_REQUIRED if blocking_ocr_pages else LiteratureJobStatus.READY
         )
         warnings = list(artifact.warnings)
         if blocking_ocr_pages:
@@ -360,6 +385,7 @@ class LiteratureProductionJobService:
             )
             if root.is_dir()
             for path in root.glob(f"*/{current.document_id}/run.lock")
+            if not RunLock(path, f"resume-probe-{job_id}").is_recoverable()
         ]
         if locks:
             raise LiteratureJobError("An active stage run.lock prevents resume")
@@ -369,6 +395,63 @@ class LiteratureProductionJobService:
             warnings=[*current.warnings, "Recovered interrupted API worker from checkpoints."],
         )
         return self.start(job_id, request)
+
+    def read_with_live_progress(self, job_id: str) -> LiteratureJobRecord:
+        """Overlay resumable on-disk batch progress without mutating job lineage.
+
+        Older jobs predate the per-stage callback contract.  Their Stage 2
+        section-map checkpoint still provides exact completed block coverage,
+        so the API can expose useful progress immediately while preserving the
+        write-once extraction artifacts and the job's persisted timestamps.
+        """
+
+        record = self.store.read(job_id)
+        if record.status != LiteratureJobStatus.RUNNING:
+            return record
+        running = next(
+            (item for item in record.stage_states if item.status == "running"),
+            None,
+        )
+        if running is None or running.stage != LiteratureTargetStage.STAGE2:
+            return record
+        mode = "real" if record.execution_mode == LiteratureExecutionMode.DEEPSEEK else "mock"
+        progress_path = (
+            self.settings.literature_v2_stage2_root
+            / mode
+            / record.document_id
+            / "section_map_batch_progress.json"
+        )
+        try:
+            payload = json.loads(progress_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError):
+            return record
+        completed_blocks = {
+            str(block_id)
+            for entry in (payload.get("completed_batches") or {}).values()
+            if isinstance(entry, dict)
+            for block_id in (entry.get("block_ids") or [])
+        }
+        if not completed_blocks or record.block_count <= 0:
+            return record
+        covered = min(len(completed_blocks), record.block_count)
+        inferred_percent = 12.0 + 48.0 * covered / record.block_count
+        if inferred_percent <= running.progress_percent:
+            return record
+        states = [
+            item.model_copy(
+                update={
+                    "progress_percent": inferred_percent,
+                    "progress_phase": "Section mapping",
+                    "progress_completed": covered,
+                    "progress_total": record.block_count,
+                    "progress_unit": "blocks",
+                }
+            )
+            if item.stage == LiteratureTargetStage.STAGE2
+            else item
+            for item in record.stage_states
+        ]
+        return record.model_copy(update={"stage_states": states})
 
     def run(self, job_id: str) -> LiteratureJobRecord:
         """Run one queued job. A process-wide lock keeps provider concurrency at one."""
@@ -452,7 +535,38 @@ class LiteratureProductionJobService:
         )
         stages = _STAGE_ORDER[: _STAGE_ORDER.index(record.target_stage) + 1]
         for stage in stages:
-            self._mark_stage(job_id, stage, "running", started_at=datetime.now(UTC))
+            self._mark_stage(
+                job_id,
+                stage,
+                "running",
+                started_at=datetime.now(UTC),
+                progress_percent=0.0,
+                progress_phase="Preparing stage inputs",
+                progress_completed=0,
+                progress_total=0,
+                progress_unit="work units",
+            )
+
+            def persist_stage_progress(
+                percent: float,
+                phase: str,
+                completed_units: int,
+                total_units: int,
+                unit: str,
+                *,
+                current_stage: LiteratureTargetStage = stage,
+            ) -> None:
+                self._mark_stage(
+                    job_id,
+                    current_stage,
+                    "running",
+                    progress_percent=percent,
+                    progress_phase=phase,
+                    progress_completed=completed_units,
+                    progress_total=total_units,
+                    progress_unit=unit,
+                )
+
             existing = self._validated_existing_artifact_dir(
                 document_id=record.document_id,
                 stage=stage,
@@ -462,9 +576,7 @@ class LiteratureProductionJobService:
                 current = self.store.read(job_id)
                 artifacts = {**current.artifacts, stage.value: existing.as_posix()}
                 if stage == LiteratureTargetStage.STAGE4A:
-                    artifacts["review_workbook"] = (
-                        existing / "review_workbook.xlsx"
-                    ).as_posix()
+                    artifacts["review_workbook"] = (existing / "review_workbook.xlsx").as_posix()
                 elif stage == LiteratureTargetStage.STAGE4B_AI:
                     artifacts["stage4b"] = existing.as_posix()
                     artifacts["ai_final_review_authority"] = "ai_final_delegated"
@@ -475,11 +587,17 @@ class LiteratureProductionJobService:
                     "completed",
                     artifact_dir=existing,
                     validation_status="valid",
+                    progress_percent=100.0,
+                    progress_phase="Completed",
                     completed_at=datetime.now(UTC),
                 )
                 continue
             if stage == LiteratureTargetStage.STAGE2:
-                Stage2PipelineService(self.settings, executor=executor).run(
+                Stage2PipelineService(
+                    self.settings,
+                    executor=executor,
+                    on_progress=persist_stage_progress,
+                ).run(
                     manifest_path=manifest_path,
                     document_id=record.document_id,
                     mode=stage2_mode,
@@ -491,7 +609,11 @@ class LiteratureProductionJobService:
                 validation = validate_stage2_artifact_set(stage2_dir)
                 artifact_dir = stage2_dir
             elif stage == LiteratureTargetStage.STAGE3A:
-                Stage3APipelineService(self.settings, executor=executor).run(
+                Stage3APipelineService(
+                    self.settings,
+                    executor=executor,
+                    on_progress=persist_stage_progress,
+                ).run(
                     document_id=record.document_id,
                     mode=stage3_mode,
                     resume=True,
@@ -502,7 +624,11 @@ class LiteratureProductionJobService:
                 validation = validate_stage3a_artifact_set(stage3a_dir)
                 artifact_dir = stage3a_dir
             elif stage == LiteratureTargetStage.STAGE3B:
-                Stage3BPipelineService(self.settings, executor=executor).run(
+                Stage3BPipelineService(
+                    self.settings,
+                    executor=executor,
+                    on_progress=persist_stage_progress,
+                ).run(
                     document_id=record.document_id,
                     mode=stage3_mode,
                     resume=True,
@@ -514,6 +640,7 @@ class LiteratureProductionJobService:
                 validation = validate_stage3b_artifact_set(stage3b_dir)
                 artifact_dir = stage3b_dir
             elif stage == LiteratureTargetStage.STAGE3C:
+                persist_stage_progress(10.0, "Loading validated formal entities", 0, 1, "step")
                 Stage3CPipelineService(
                     self.settings,
                     strict_evidence_bound_derived=True,
@@ -527,6 +654,7 @@ class LiteratureProductionJobService:
                 validation = validate_stage3c_artifact_set(stage3c_dir)
                 artifact_dir = stage3c_dir
             elif stage == LiteratureTargetStage.STAGE4A:
+                persist_stage_progress(10.0, "Preparing review workbook", 0, 1, "step")
                 exporter = Stage4APipelineService(self.settings)
                 report = exporter.export(
                     document_id=record.document_id,
@@ -554,6 +682,7 @@ class LiteratureProductionJobService:
                 if record.budget is None:
                     raise LiteratureJobError("AI-final cumulative budget missing")
                 current_before_review = self.store.read(job_id)
+                persist_stage_progress(5.0, "Preparing evidence-bound review", 0, 1, "review")
 
                 def persist_review_usage(snapshot: dict[str, int]) -> None:
                     self.store.update(job_id, usage=snapshot)
@@ -610,6 +739,8 @@ class LiteratureProductionJobService:
                 "completed",
                 artifact_dir=artifact_dir,
                 validation_status="valid",
+                progress_percent=100.0,
+                progress_phase="Completed",
                 completed_at=datetime.now(UTC),
             )
             current = self.store.read(job_id)
@@ -692,9 +823,7 @@ class LiteratureProductionJobService:
             try:
                 payload = json.loads(pointer.read_text(encoding="utf-8"))
             except (OSError, ValueError, TypeError) as exc:
-                raise LiteratureJobError(
-                    f"Invalid {stage.value} active revision pointer"
-                ) from exc
+                raise LiteratureJobError(f"Invalid {stage.value} active revision pointer") from exc
             value = next(
                 (
                     payload.get(key)
@@ -757,6 +886,7 @@ class LiteratureProductionJobService:
             capture_root=job_root / "raw_provider_responses",
             forbidden_secrets=(str(routed_settings.deepseek_api_key or ""),),
         )
+
         def persist_usage(usage: dict[str, int]) -> None:
             self.store.update(job_id, usage=usage)
 
@@ -791,6 +921,11 @@ class LiteratureProductionJobService:
         artifact_dir: Path | None = None,
         validation_status: str | None = None,
         error: str | None = None,
+        progress_percent: float | None = None,
+        progress_phase: str | None = None,
+        progress_completed: int | None = None,
+        progress_total: int | None = None,
+        progress_unit: str | None = None,
         started_at: datetime | None = None,
         completed_at: datetime | None = None,
     ) -> None:
@@ -809,6 +944,25 @@ class LiteratureProductionJobService:
                         ),
                         "validation_status": validation_status,
                         "error": error,
+                        "progress_percent": (
+                            progress_percent
+                            if progress_percent is not None
+                            else item.progress_percent
+                        ),
+                        "progress_phase": (
+                            progress_phase if progress_phase is not None else item.progress_phase
+                        ),
+                        "progress_completed": (
+                            progress_completed
+                            if progress_completed is not None
+                            else item.progress_completed
+                        ),
+                        "progress_total": (
+                            progress_total if progress_total is not None else item.progress_total
+                        ),
+                        "progress_unit": (
+                            progress_unit if progress_unit is not None else item.progress_unit
+                        ),
                         "started_at": started_at or item.started_at,
                         "completed_at": completed_at,
                     }

@@ -80,9 +80,7 @@ class LiteratureJobStartRequest(BaseModel):
             if self.mode != LiteratureExecutionMode.DEEPSEEK:
                 raise ValueError("stage4b_ai requires DeepSeek execution")
             if not self.confirm_ai_final_review:
-                raise ValueError(
-                    "stage4b_ai requires confirm_ai_final_review=true"
-                )
+                raise ValueError("stage4b_ai requires confirm_ai_final_review=true")
         if self.routing_profile not in {None, *PRODUCTION_ROUTING_PROFILES}:
             raise ValueError("Unknown production routing profile")
         return self
@@ -94,6 +92,11 @@ class LiteratureStageState(BaseModel):
     validation_status: str | None = None
     artifact_dir: str | None = None
     error: str | None = None
+    progress_percent: float = Field(default=0.0, ge=0.0, le=100.0)
+    progress_phase: str | None = None
+    progress_completed: int = Field(default=0, ge=0)
+    progress_total: int = Field(default=0, ge=0)
+    progress_unit: str | None = None
     started_at: datetime | None = None
     completed_at: datetime | None = None
 
@@ -134,6 +137,9 @@ class LiteratureJobRecord(BaseModel):
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None
     completed_at: datetime | None = None
+    # Response-only registration hint. Existing persisted job files omit this
+    # field and therefore retain the backward-compatible default.
+    registration_disposition: str = "new"
 
 
 class LiteratureJobListResponse(BaseModel):
@@ -199,9 +205,7 @@ class LiteratureBatchCreateRequest(BaseModel):
             if self.mode != LiteratureExecutionMode.DEEPSEEK:
                 raise ValueError("stage4b_ai requires DeepSeek execution")
             if not self.confirm_ai_final_review:
-                raise ValueError(
-                    "stage4b_ai requires confirm_ai_final_review=true"
-                )
+                raise ValueError("stage4b_ai requires confirm_ai_final_review=true")
         return self
 
 

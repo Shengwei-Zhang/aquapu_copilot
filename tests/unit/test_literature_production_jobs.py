@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,6 +12,7 @@ from backend.core.config import Settings
 from backend.domain.literature_jobs import (
     LiteratureBatchCreateRequest,
     LiteratureJobStartRequest,
+    LiteratureJobStatus,
     LiteratureTargetStage,
 )
 from backend.domain.literature_v2 import DocumentLanguage, DocumentType
@@ -84,6 +86,142 @@ def test_production_job_runs_existing_pipeline_to_review_workbook(tmp_path: Path
     assert Path(completed.artifacts["review_workbook"]).is_file()
     assert completed.usage.get("billable_calls", 0) == 0
     assert service.store.read(created.job_id).source_sha256 == created.source_sha256
+
+
+def test_duplicate_upload_reuses_existing_job_and_checkpoint(tmp_path: Path) -> None:
+    service = LiteratureProductionJobService(_settings(tmp_path))
+    content = ("Same immutable source with sample and method evidence. " * 80).encode()
+    created = service.create(
+        content=content,
+        filename="first-name.txt",
+        title="Original title",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    queued = service.start(
+        created.job_id,
+        LiteratureJobStartRequest(mode="mock-local", target_stage="stage3a"),
+    )
+    service.store.update(
+        queued.job_id,
+        usage={"billable_calls": 2, "input_tokens": 500, "output_tokens": 60},
+    )
+
+    duplicate = service.create(
+        content=content,
+        filename="renamed.txt",
+        title="Renamed title",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+
+    assert duplicate.job_id == created.job_id
+    assert duplicate.status == "queued"
+    assert duplicate.registration_disposition == "reused_existing_source"
+    assert duplicate.usage["billable_calls"] == 2
+    assert service.store.list().total == 1
+
+
+def test_duplicate_upload_preserves_original_frozen_metadata(tmp_path: Path) -> None:
+    service = LiteratureProductionJobService(_settings(tmp_path))
+    content = ("Same immutable source. " * 80).encode()
+    original = service.create(
+        content=content,
+        filename="source.txt",
+        title="Source",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+
+    duplicate = service.create(
+        content=content,
+        filename="source.txt",
+        title="Changed title is ignored for an immutable source",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.ZH,
+        rights_confirmed=True,
+    )
+
+    assert duplicate.job_id == original.job_id
+    assert duplicate.language == DocumentLanguage.EN
+    assert duplicate.title == "Source"
+
+
+def test_live_progress_recovers_legacy_stage2_block_coverage(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    service = LiteratureProductionJobService(settings)
+    created = service.create(
+        content=("Progress source block. " * 80).encode(),
+        filename="progress.txt",
+        title="Progress source",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    queued = service.start(
+        created.job_id,
+        LiteratureJobStartRequest(mode="mock-local", target_stage="stage3a"),
+    )
+    service.store.update(
+        queued.job_id,
+        status=LiteratureJobStatus.RUNNING,
+        block_count=10,
+    )
+    service._mark_stage(  # noqa: SLF001 - exercise persisted compatibility overlay
+        queued.job_id,
+        LiteratureTargetStage.STAGE2,
+        "running",
+    )
+    progress_path = (
+        settings.literature_v2_stage2_root
+        / "mock"
+        / created.document_id
+        / "section_map_batch_progress.json"
+    )
+    progress_path.parent.mkdir(parents=True, exist_ok=True)
+    progress_path.write_text(
+        json.dumps({"completed_batches": {"batch-1": {"block_ids": ["B1", "B2", "B3", "B4"]}}}),
+        encoding="utf-8",
+    )
+
+    live = service.read_with_live_progress(queued.job_id)
+    stage2 = next(item for item in live.stage_states if item.stage == "stage2")
+
+    assert stage2.progress_percent == pytest.approx(31.2)
+    assert stage2.progress_phase == "Section mapping"
+    assert stage2.progress_completed == 4
+    assert stage2.progress_total == 10
+    assert service.store.read(queued.job_id).stage_states[0].progress_percent == 0
+
+
+def test_interrupted_job_accepts_provably_stale_stage_lock(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    service = LiteratureProductionJobService(settings)
+    created = service.create(
+        content=("Checkpoint recovery source. " * 80).encode(),
+        filename="resume.txt",
+        title="Resume source",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    request = LiteratureJobStartRequest(mode="mock-local", target_stage="stage3a")
+    queued = service.start(created.job_id, request)
+    service.store.update(queued.job_id, status=LiteratureJobStatus.RUNNING)
+    lock = settings.literature_v2_stage2_root / "mock" / created.document_id / "run.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_text(
+        json.dumps({"run_id": "interrupted", "pid": os.getpid() + 10_000_000}),
+        encoding="utf-8",
+    )
+
+    resumed = service.recover_interrupted(created.job_id, request)
+
+    assert resumed.status == "queued"
+    assert any("Recovered interrupted API worker" in item for item in resumed.warnings)
 
 
 def test_production_job_can_run_through_delegated_ai_final_stage(
@@ -483,9 +621,7 @@ def test_catalog_searches_only_selected_formal_entity_type(
             "sha256": "a" * 64,
         },
         "samples": [{"sample_id": "SMP-1", "sample_code": "WPU-1"}],
-        "formulation_facts": [
-            {"fact_id": "FACT-1", "field_code": "polyol_mass", "raw_value": 10}
-        ],
+        "formulation_facts": [{"fact_id": "FACT-1", "field_code": "polyol_mass", "raw_value": 10}],
         "measurements": [],
     }
     monkeypatch.setattr(
@@ -585,9 +721,7 @@ def test_catalog_rejects_tampered_legacy_canary_stage3c(tmp_path: Path) -> None:
         "derived_feature_assessment.jsonl": "",
         "derived_feature_trace_audit.json": {},
         "normalization_records.jsonl": "",
-        "normalized_document_package.json": {
-            "document": {"document_id": document_id}
-        },
+        "normalized_document_package.json": {"document": {"document_id": document_id}},
         "resume_proof.json": {},
         "stage3c_checkpoint.json": {},
         "stage3c_report.json": {"status": "valid"},

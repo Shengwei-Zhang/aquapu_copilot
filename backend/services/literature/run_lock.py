@@ -57,6 +57,15 @@ class RunLock(AbstractContextManager["RunLock"]):
             self.path.unlink(missing_ok=True)
             self.acquired = False
 
+    def is_recoverable(self) -> bool:
+        """Return whether an existing lock is provably stale.
+
+        This read-only probe is used by API job recovery. It never removes the
+        lock; the stage runner performs the atomic replacement when it starts.
+        """
+
+        return self.path.exists() and self._recoverable()
+
     def _recoverable(self) -> bool:
         age = datetime.now(UTC).timestamp() - self.path.stat().st_mtime
         try:

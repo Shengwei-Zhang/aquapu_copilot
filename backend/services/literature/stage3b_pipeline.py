@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, TypeVar
@@ -189,6 +190,7 @@ class Stage3BPipelineService:
         settings: Settings,
         *,
         executor: RoutedExecutor | None = None,
+        on_progress: Callable[[float, str, int, int, str], None] | None = None,
     ) -> None:
         self.settings = settings
         self.config = load_literature_v2_config(settings.literature_v2_config)
@@ -196,6 +198,18 @@ class Stage3BPipelineService:
         self._usage: Stage3BUsageReport | None = None
         self._provider_runs: list[Any] = []
         self._budgeted_provider: BudgetedRoutedProvider | None = None
+        self._on_progress = on_progress
+
+    def _report_progress(
+        self,
+        percent: float,
+        phase: str,
+        completed: int,
+        total: int,
+        unit: str,
+    ) -> None:
+        if self._on_progress is not None:
+            self._on_progress(percent, phase, completed, total, unit)
 
     def run(
         self,
@@ -241,9 +255,7 @@ class Stage3BPipelineService:
             stage2_artifact_version=str(
                 artifacts["stage2_report"].get("artifact_version") or "unknown"
             ),
-            stage3a_artifact_version=str(
-                stage3a_report.get("artifact_version") or "unknown"
-            ),
+            stage3a_artifact_version=str(stage3a_report.get("artifact_version") or "unknown"),
             prompt_versions=STAGE3B_PROMPT_VERSIONS,
             routing_policy_version=load_routing_policy(self.settings).version,
             provider_provenance=provenance,
@@ -272,9 +284,7 @@ class Stage3BPipelineService:
                 status="planned",
                 warnings=["Dry-run performed no semantic provider execution."],
             )
-            return self._write_outputs(
-                output_dir, report, self._usage, None, _State(), {}
-            )
+            return self._write_outputs(output_dir, report, self._usage, None, _State(), {})
 
         ctx = _build_validation_context(document_id, artifacts)
         executor = self._executor(mode=mode, budget=budget)
@@ -289,6 +299,7 @@ class Stage3BPipelineService:
                 executor=executor,
                 state=state,
             )
+            self._report_progress(94.0, "Formal package reconciliation", 4, 5, "steps")
             package = self._build_document_package(
                 document_id=document_id,
                 source_hash=source_hash,
@@ -298,11 +309,7 @@ class Stage3BPipelineService:
                 state=state,
             )
             package_issues = validate_resolved_package(package)
-            orphan = sum(
-                1
-                for issue in package_issues
-                if issue.startswith("orphan")
-            )
+            orphan = sum(1 for issue in package_issues if issue.startswith("orphan"))
             graph_issues = validate_relation_graph(
                 document_id=document_id,
                 samples=state.samples,
@@ -342,19 +349,13 @@ class Stage3BPipelineService:
                     "aggregate_statistics": len(package.aggregate_statistics),
                 },
                 unresolved_count=sum(
-                    1
-                    for row in state.resolutions
-                    if row.status == ResolutionStatus.UNRESOLVED
+                    1 for row in state.resolutions if row.status == ResolutionStatus.UNRESOLVED
                 ),
                 quarantined_count=sum(
-                    1
-                    for row in state.resolutions
-                    if row.status == ResolutionStatus.QUARANTINED
+                    1 for row in state.resolutions if row.status == ResolutionStatus.QUARANTINED
                 ),
                 conflict_count=sum(
-                    1
-                    for row in state.resolutions
-                    if row.status == ResolutionStatus.CONFLICT
+                    1 for row in state.resolutions if row.status == ResolutionStatus.CONFLICT
                 ),
                 orphan_measurement_count=orphan,
                 cross_pack_dispositions={
@@ -363,8 +364,7 @@ class Stage3BPipelineService:
                     if row.details.get("cross_pack")
                 },
                 measurement_audit_dispositions={
-                    row.candidate_id: row.disposition.value
-                    for row in state.measurement_audits
+                    row.candidate_id: row.disposition.value for row in state.measurement_audits
                 },
                 procedure_unmapped_dispositions={
                     row.candidate_id: row.disposition
@@ -414,9 +414,7 @@ class Stage3BPipelineService:
             if payload.get("document"):
                 package = document_package_from_canonical_payload(payload)
         paths = {
-            path.stem: path
-            for path in output_dir.iterdir()
-            if path.suffix in {".json", ".jsonl"}
+            path.stem: path for path in output_dir.iterdir() if path.suffix in {".json", ".jsonl"}
         }
         return Stage3BRunResult(report, usage, output_dir, paths, package=package)
 
@@ -432,6 +430,7 @@ class Stage3BPipelineService:
         state: _State,
     ) -> None:
         # 1) Measurement evidence audit first.
+        self._report_progress(5.0, "Deterministic dependency audit", 0, 5, "steps")
         from backend.domain.literature_stage3b import UncertaintyType
 
         audits = audit_all_value_not_in_evidence_measurements(candidates, ctx=ctx)
@@ -444,9 +443,7 @@ class Stage3BPipelineService:
                 central_value=item.parsed.central_value if item.parsed else None,
                 uncertainty=item.parsed.uncertainty if item.parsed else None,
                 uncertainty_type=(
-                    item.parsed.uncertainty_type
-                    if item.parsed
-                    else UncertaintyType.NONE
+                    item.parsed.uncertainty_type if item.parsed else UncertaintyType.NONE
                 ),
                 evidence_ids=item.evidence_ids,
                 notes=item.notes,
@@ -506,10 +503,7 @@ class Stage3BPipelineService:
                 )
                 continue
             # Reject near-miss auto-merge against existing codes.
-            if any(
-                codes_similar_but_distinct(code, existing)
-                for existing in state.code_to_sample
-            ):
+            if any(codes_similar_but_distinct(code, existing) for existing in state.code_to_sample):
                 state.issues.append(
                     ResolutionIssue(
                         issue_id=stable_id("ISSUE", row["candidate_id"], "similar"),
@@ -568,11 +562,7 @@ class Stage3BPipelineService:
                     sample_ids=[sample.sample_id for sample in mla_samples],
                     variable_name="MLA content",
                     evidence_ids=sorted(
-                        {
-                            eid
-                            for sample in mla_samples
-                            for eid in sample.identity_evidence_ids
-                        }
+                        {eid for sample in mla_samples for eid in sample.identity_evidence_ids}
                     ),
                 )
             )
@@ -588,6 +578,7 @@ class Stage3BPipelineService:
             candidates=candidates,
         )
         self._apply_relation_response(document_id, relation_response, state, ctx)
+        self._report_progress(30.0, "Sample identity and relations", 1, 5, "steps")
 
         # 4) Cross-pack formulations.
         cross_rows = [
@@ -604,6 +595,7 @@ class Stage3BPipelineService:
             state=state,
         )
         self._apply_cross_pack(document_id, cross_rows, cross_response, state, ctx)
+        self._report_progress(50.0, "Formulation assignment", 2, 5, "steps")
 
         # 5) Procedure unmapped dispositions.
         proc_rows = [
@@ -619,6 +611,7 @@ class Stage3BPipelineService:
             rows=proc_rows,
         )
         self._apply_procedure_disposition(document_id, proc_rows, proc_response, state)
+        self._report_progress(70.0, "Procedure assignment", 3, 5, "steps")
 
         # 6) Record measurement audit dispositions into resolutions.
         for row in candidates:
@@ -661,6 +654,7 @@ class Stage3BPipelineService:
             executor=executor,
             state=state,
         )
+        self._report_progress(90.0, "Relation completeness audit", 4, 5, "steps")
         _ = artifacts
 
     def _apply_relation_response(
@@ -692,9 +686,7 @@ class Stage3BPipelineService:
                     continue
                 evidence_text = normalize_match_text(
                     " ".join(
-                        ctx.evidence[eid].text
-                        for eid in alias.evidence_ids
-                        if eid in ctx.evidence
+                        ctx.evidence[eid].text for eid in alias.evidence_ids if eid in ctx.evidence
                     )
                 )
                 if normalize_match_text(alias.alias) not in evidence_text:
@@ -708,9 +700,8 @@ class Stage3BPipelineService:
             tgt = state.code_to_sample.get(normalize_sample_code(rel.target_sample_code))
             if not src or not tgt or src == tgt:
                 continue
-            if (
-                rel.relation_type == SampleRelationType.SAME_AS
-                and codes_similar_but_distinct(rel.source_sample_code, rel.target_sample_code)
+            if rel.relation_type == SampleRelationType.SAME_AS and codes_similar_but_distinct(
+                rel.source_sample_code, rel.target_sample_code
             ):
                 continue
             state.relations.append(
@@ -841,9 +832,7 @@ class Stage3BPipelineService:
         proposals = {item.candidate_id: item for item in response.proposals}
         for row in rows:
             proposal = proposals.get(row["candidate_id"])
-            disposition = (
-                proposal.disposition if proposal else "evidence_valid_dictionary_gap"
-            )
+            disposition = proposal.disposition if proposal else "evidence_valid_dictionary_gap"
             promote = (
                 disposition == "map_existing_process_field"
                 and proposal
@@ -855,21 +844,11 @@ class Stage3BPipelineService:
                     document_id=document_id,
                     candidate_id=row["candidate_id"],
                     candidate_type="procedure_step",
-                    status=(
-                        ResolutionStatus.PROMOTED
-                        if promote
-                        else ResolutionStatus.UNRESOLVED
-                    ),
+                    status=(ResolutionStatus.PROMOTED if promote else ResolutionStatus.UNRESOLVED),
                     disposition=disposition,
                     formal_entity_type="procedure_step" if promote else None,
-                    formal_entity_id=(
-                        stable_id("STEP", row["candidate_id"]) if promote else None
-                    ),
-                    issue_codes=(
-                        []
-                        if promote
-                        else [Stage3BIssueCode.PROCEDURE_UNMAPPED_RETAINED]
-                    ),
+                    formal_entity_id=(stable_id("STEP", row["candidate_id"]) if promote else None),
+                    issue_codes=([] if promote else [Stage3BIssueCode.PROCEDURE_UNMAPPED_RETAINED]),
                     evidence_ids=list(row.get("evidence_ids") or []),
                     details={
                         "procedure_unmapped": True,
@@ -877,9 +856,7 @@ class Stage3BPipelineService:
                             proposal.canonical_field_code if proposal else None
                         ),
                         "reason": proposal.reason if proposal else "retained_unmapped",
-                        "unmapped_concept": (row.get("raw_payload") or {}).get(
-                            "unmapped_concept"
-                        )
+                        "unmapped_concept": (row.get("raw_payload") or {}).get("unmapped_concept")
                         or row.get("unmapped_concept"),
                     },
                 )
@@ -938,11 +915,7 @@ class Stage3BPipelineService:
             for eid in entry.identity_evidence_ids:
                 ensure_anchor(eid)
             relation = next(
-                (
-                    edge
-                    for edge in state.relations
-                    if edge.source_sample_id == entry.sample_id
-                ),
+                (edge for edge in state.relations if edge.source_sample_id == entry.sample_id),
                 None,
             )
             samples.append(
@@ -957,13 +930,9 @@ class Stage3BPipelineService:
                     sample_role=entry.sample_role,
                     base_sample_id=relation.target_sample_id if relation else None,
                     relation_type=relation.relation_type if relation else None,
-                    relation_evidence_ids=(
-                        list(relation.evidence_ids) if relation else []
-                    ),
+                    relation_evidence_ids=(list(relation.evidence_ids) if relation else []),
                     identity_evidence_ids=list(entry.identity_evidence_ids),
-                    evidence=[
-                        ensure_anchor(eid) for eid in entry.identity_evidence_ids
-                    ],
+                    evidence=[ensure_anchor(eid) for eid in entry.identity_evidence_ids],
                     schema_version=PU_SEMANTIC_SCHEMA_VERSION,
                     field_dictionary_version=PU_FIELD_DICTIONARY_VERSION,
                 )
@@ -980,9 +949,7 @@ class Stage3BPipelineService:
             if row.get("candidate_type") != "formulation_fact":
                 continue
             payload = row.get("raw_payload") or {}
-            field_code = payload.get("canonical_field_code") or row.get(
-                "canonical_field_code"
-            )
+            field_code = payload.get("canonical_field_code") or row.get("canonical_field_code")
             if not field_code:
                 continue
             sample_id = None
@@ -1012,10 +979,7 @@ class Stage3BPipelineService:
                 formulation_missing_reason is None
                 and payload.get("raw_value") is None
                 and payload.get("normalized_value") is None
-                and bool(
-                    payload.get("material_name_raw")
-                    or payload.get("material_name_canonical")
-                )
+                and bool(payload.get("material_name_raw") or payload.get("material_name_canonical"))
                 and bool(evidence_ids)
             ):
                 # A material-presence statement is still a source formulation fact
@@ -1055,8 +1019,7 @@ class Stage3BPipelineService:
         proc_promote = {
             row.candidate_id: row
             for row in state.resolutions
-            if row.details.get("procedure_unmapped")
-            and row.status == ResolutionStatus.PROMOTED
+            if row.details.get("procedure_unmapped") and row.status == ResolutionStatus.PROMOTED
         }
         steps: list[ProcedureStep] = []
         sequence = 1
@@ -1071,9 +1034,7 @@ class Stage3BPipelineService:
                 promoted_code = proc_promote[row["candidate_id"]].details.get(
                     "canonical_field_code"
                 )
-                procedure_field_code = (
-                    str(promoted_code) if promoted_code else None
-                )
+                procedure_field_code = str(promoted_code) if promoted_code else None
             else:
                 continue
             if not procedure_field_code:
@@ -1129,9 +1090,7 @@ class Stage3BPipelineService:
             if row.get("validation_status") != "validated":
                 continue
             payload = row.get("raw_payload") or {}
-            code = payload.get("canonical_property_code") or row.get(
-                "canonical_field_code"
-            )
+            code = payload.get("canonical_property_code") or row.get("canonical_field_code")
             if not code:
                 continue
             key = _test_method_identity_key(payload, code)
@@ -1188,9 +1147,7 @@ class Stage3BPipelineService:
             if not promote_validated and not promote_repaired:
                 continue
             sample_id = _resolve_sample_id_for_measurement(payload, state)
-            prop = payload.get("canonical_property_code") or row.get(
-                "canonical_field_code"
-            )
+            prop = payload.get("canonical_property_code") or row.get("canonical_field_code")
             if not sample_id or not prop:
                 state.resolutions.append(
                     CandidateResolutionRecord(
@@ -1278,9 +1235,7 @@ class Stage3BPipelineService:
             )
 
         aggregate_statistics: list[AggregateStatistic] = []
-        candidates_by_id = {
-            str(item.get("candidate_id")): item for item in candidates
-        }
+        candidates_by_id = {str(item.get("candidate_id")): item for item in candidates}
         for audit in state.measurement_audits:
             if audit.disposition != MeasurementAuditDisposition.AGGREGATE_STATISTIC:
                 continue
@@ -1292,9 +1247,7 @@ class Stage3BPipelineService:
             if not evid:
                 continue
             # Only promote when dictionary aggregate field is applicable; else keep audit-only.
-            hay = normalize_match_text(
-                f"{payload.get('property_name_raw') or ''} {audit.notes}"
-            )
+            hay = normalize_match_text(f"{payload.get('property_name_raw') or ''} {audit.notes}")
             if "mean" not in hay and "average" not in hay:
                 state.resolutions.append(
                     CandidateResolutionRecord(
@@ -1316,8 +1269,7 @@ class Stage3BPipelineService:
                     document_id=document_id,
                     canonical_field_code="aggregate.dataset.mean",
                     target_field_code=str(
-                        payload.get("canonical_property_code")
-                        or "aggregate.dataset.mean"
+                        payload.get("canonical_property_code") or "aggregate.dataset.mean"
                     ),
                     raw_value=audit.raw_value_text or payload.get("raw_value"),
                     evidence_ids=evid,
@@ -1384,9 +1336,7 @@ class Stage3BPipelineService:
             "hints": [
                 {
                     "candidate_id": row.get("candidate_id"),
-                    "sample_code_raw": (row.get("raw_payload") or {}).get(
-                        "sample_code_raw"
-                    ),
+                    "sample_code_raw": (row.get("raw_payload") or {}).get("sample_code_raw"),
                 }
                 for row in candidates
                 if row.get("candidate_type") == "sample_mention"
@@ -1496,9 +1446,7 @@ class Stage3BPipelineService:
             "candidates": [
                 {
                     "candidate_id": row["candidate_id"],
-                    "unmapped_concept": (row.get("raw_payload") or {}).get(
-                        "unmapped_concept"
-                    )
+                    "unmapped_concept": (row.get("raw_payload") or {}).get("unmapped_concept")
                     or row.get("unmapped_concept"),
                     "action_raw": (row.get("raw_payload") or {}).get("action_raw"),
                     "evidence_ids": row.get("evidence_ids"),
@@ -1633,9 +1581,7 @@ class Stage3BPipelineService:
             return None
         if budget is None:
             raise Stage3BBlockedError("Real Stage 3B requires an explicit API budget.")
-        routed_settings = self.settings.model_copy(
-            update={"aquapu_allow_real_api": True}
-        )
+        routed_settings = self.settings.model_copy(update={"aquapu_allow_real_api": True})
         provider = BudgetedRoutedProvider(
             DeepSeekClient(routed_settings, MockLLMClient()),
             budget,
@@ -1643,9 +1589,7 @@ class Stage3BPipelineService:
         self._budgeted_provider = provider
         return create_routed_executor(routed_settings, provider=provider)
 
-    def _require_real_safety(
-        self, *, allow_real_api: bool, budget: RealAPIBudget | None
-    ) -> None:
+    def _require_real_safety(self, *, allow_real_api: bool, budget: RealAPIBudget | None) -> None:
         if not allow_real_api or not self.settings.aquapu_allow_real_api:
             raise Stage3BBlockedError(
                 "Real Stage 3B requires --allow-real-api and AQUAPU_ALLOW_REAL_API."
@@ -1699,9 +1643,7 @@ class Stage3BPipelineService:
             "stage2": stage2_hashes,
             "stage3a": stage3a_hashes,
         }
-        return hashlib.sha256(
-            json.dumps(payload, sort_keys=True).encode("utf-8")
-        ).hexdigest()
+        return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
     def _write_checkpoint(
         self, path: Path, fingerprint: str, artifact_paths: dict[str, Path]
@@ -1724,9 +1666,7 @@ class Stage3BPipelineService:
         )
         temporary.replace(path)
 
-    def _checkpoint_outputs_valid(
-        self, checkpoint: dict[str, Any], output_dir: Path
-    ) -> bool:
+    def _checkpoint_outputs_valid(self, checkpoint: dict[str, Any], output_dir: Path) -> bool:
         for meta in (checkpoint.get("artifacts") or {}).values():
             path = output_dir / str(meta.get("path") or "")
             if not path.is_file():
@@ -1771,19 +1711,13 @@ class Stage3BPipelineService:
             )
             return path
 
-        written["experiment_series"] = write_jsonl(
-            "experiment_series.jsonl", state.series
-        )
+        written["experiment_series"] = write_jsonl("experiment_series.jsonl", state.series)
         written["sample_registry"] = write_jsonl("sample_registry.jsonl", state.samples)
-        written["sample_relations"] = write_jsonl(
-            "sample_relations.jsonl", state.relations
-        )
+        written["sample_relations"] = write_jsonl("sample_relations.jsonl", state.relations)
         written["candidate_resolution"] = write_jsonl(
             "candidate_resolution.jsonl", state.resolutions
         )
-        written["resolution_issues"] = write_jsonl(
-            "resolution_issues.jsonl", state.issues
-        )
+        written["resolution_issues"] = write_jsonl("resolution_issues.jsonl", state.issues)
         written["measurement_value_audit"] = write_jsonl(
             "measurement_value_audit.jsonl", state.measurement_audits
         )
@@ -1797,9 +1731,7 @@ class Stage3BPipelineService:
             package_path.write_text("{}", encoding="utf-8")
         written["resolved_document_package"] = package_path
         usage_path = output_dir / "usage_report.json"
-        usage_path.write_text(
-            usage.model_dump_json(indent=2), encoding="utf-8"
-        )
+        usage_path.write_text(usage.model_dump_json(indent=2), encoding="utf-8")
         written["usage_report"] = usage_path
         report_path = output_dir / "stage3b_report.json"
         report_path.write_text(report.model_dump_json(indent=2), encoding="utf-8")
@@ -1883,9 +1815,7 @@ def _load_stage3a_candidates(stage3a_dir: Path) -> list[dict[str, Any]]:
     if not validation.get("valid"):
         # Allow only duplicate-id corruption; other issues still block.
         soft = [
-            issue
-            for issue in (validation.get("issues") or [])
-            if "not unique" not in str(issue)
+            issue for issue in (validation.get("issues") or []) if "not unique" not in str(issue)
         ]
         if soft:
             raise Stage3BBlockedError(
@@ -1963,9 +1893,7 @@ def _infer_sample_code_for_fact(
     return None
 
 
-def _resolve_sample_id_for_payload(
-    payload: dict[str, Any], state: _State
-) -> str | None:
+def _resolve_sample_id_for_payload(payload: dict[str, Any], state: _State) -> str | None:
     header = " ".join(payload.get("header_path") or [])
     for sample in state.samples:
         if normalize_match_text(sample.sample_code) in normalize_match_text(header):
@@ -1976,9 +1904,7 @@ def _resolve_sample_id_for_payload(
     return _infer_sample_id_from_local_ref(str(payload.get("local_sample_ref") or ""), state)
 
 
-def _resolve_sample_id_for_measurement(
-    payload: dict[str, Any], state: _State
-) -> str | None:
+def _resolve_sample_id_for_measurement(payload: dict[str, Any], state: _State) -> str | None:
     for key in ("sample_code_raw", "local_sample_ref"):
         value = payload.get(key)
         if isinstance(value, str) and value.strip():
