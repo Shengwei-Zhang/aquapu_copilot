@@ -268,6 +268,64 @@ def test_duplicate_upload_prefers_deep_failed_checkpoint_over_newer_shadow(
     assert duplicate.usage["billable_calls"] == 48
 
 
+def test_task_budget_uses_remaining_checkpoint_units_not_fixed_defaults(
+    tmp_path: Path,
+) -> None:
+    service = LiteratureProductionJobService(_settings(tmp_path))
+    created = service.create(
+        content=("Checkpointed extraction task. " * 80).encode(),
+        filename="checkpointed.txt",
+        title="Checkpointed task",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    states = [
+        state.model_copy(
+            update={
+                "status": "completed",
+                "progress_percent": 100.0,
+            }
+        )
+        if state.stage == LiteratureTargetStage.STAGE2
+        else state.model_copy(
+            update={
+                "status": "failed",
+                "progress_percent": 61.0,
+                "progress_completed": 19,
+                "progress_total": 22,
+                "progress_unit": "execution units",
+            }
+        )
+        if state.stage == LiteratureTargetStage.STAGE3A
+        else state
+        for state in created.stage_states
+    ]
+    service.store.update(
+        created.job_id,
+        status=LiteratureJobStatus.FAILED,
+        stage_states=states,
+        usage={"billable_calls": 48, "input_tokens": 292_015, "output_tokens": 476_832},
+    )
+
+    estimate = service.estimate_budget(
+        created.job_id,
+        target_stage=LiteratureTargetStage.STAGE3A,
+    )
+
+    assert estimate.remaining_semantic_units == 3
+    assert estimate.structured_repair_reserve == 1
+    assert estimate.transport_retry_reserve == 2
+    assert [item.stage for item in estimate.stage_estimates] == [
+        LiteratureTargetStage.STAGE3A
+    ]
+    assert estimate.stage_estimates[0].basis == "checkpoint execution-unit progress"
+    assert estimate.minimum_cumulative_budget.max_billable_calls == 51
+    assert estimate.recommended_cumulative_budget.max_billable_calls == 54
+    assert estimate.recommended_cumulative_budget.max_input_tokens > 292_015
+    assert estimate.recommended_cumulative_budget.max_output_tokens > 476_832
+
+
 def test_duplicate_upload_preserves_original_frozen_metadata(tmp_path: Path) -> None:
     service = LiteratureProductionJobService(_settings(tmp_path))
     content = ("Same immutable source. " * 80).encode()

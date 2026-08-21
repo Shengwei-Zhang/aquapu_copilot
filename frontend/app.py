@@ -37,6 +37,7 @@ from frontend.api_client import (
     get_literature_analytics,
     get_literature_baseline_options,
     get_literature_batches,
+    get_literature_budget_estimate,
     get_literature_catalog,
     get_literature_job,
     get_literature_jobs,
@@ -2274,25 +2275,112 @@ def _render_literature_workspace(
                         )
                     )
                 budget: dict[str, int] | None = None
+                budget_estimate_error: str | None = None
                 if mode == "deepseek":
-                    budget_columns = st.columns(3)
-                    budget = {
-                        "max_billable_calls": int(
-                            budget_columns[0].number_input(
-                                "Max calls", min_value=1, value=80, step=1
+                    try:
+                        estimate = get_literature_budget_estimate(
+                            base_url,
+                            job_id=active["job_id"],
+                            target_stage=target,
+                        )
+                    except httpx.HTTPError as exc:
+                        estimate = None
+                        budget_estimate_error = _http_error_message(exc)
+                        st.error(
+                            "The task budget could not be calculated. Starting a billed "
+                            f"run is disabled. {budget_estimate_error}"
+                        )
+                    if estimate is not None:
+                        recommended = dict(estimate["recommended_cumulative_budget"])
+                        minimum = dict(estimate["minimum_cumulative_budget"])
+                        current_usage = dict(estimate.get("current_usage") or {})
+                        st.info(
+                            "Task-sized cumulative ceiling · "
+                            f"{recommended['max_billable_calls']:,} calls · "
+                            f"{recommended['max_input_tokens']:,} input tokens · "
+                            f"{recommended['max_output_tokens']:,} output tokens. "
+                            "Only actual provider usage is billed."
+                        )
+                        with st.expander("Budget calculation", expanded=False):
+                            budget_metrics = st.columns(4)
+                            budget_metrics[0].metric(
+                                "Remaining semantic units",
+                                int(estimate.get("remaining_semantic_units", 0)),
                             )
-                        ),
-                        "max_input_tokens": int(
-                            budget_columns[1].number_input(
-                                "Max input tokens", min_value=1, value=2_000_000, step=10_000
+                            budget_metrics[1].metric(
+                                "Structured repair reserve",
+                                int(estimate.get("structured_repair_reserve", 0)),
                             )
-                        ),
-                        "max_output_tokens": int(
-                            budget_columns[2].number_input(
-                                "Max output tokens", min_value=1, value=500_000, step=10_000
+                            budget_metrics[2].metric(
+                                "Transport retry reserve",
+                                int(estimate.get("transport_retry_reserve", 0)),
                             )
-                        ),
-                    }
+                            budget_metrics[3].metric(
+                                "Calls already used",
+                                int(current_usage.get("billable_calls", 0)),
+                            )
+                            stage_rows = [
+                                {
+                                    "stage": row["stage"],
+                                    "remaining requests": row["remaining_provider_units"],
+                                    "estimated input": row["estimated_input_tokens"],
+                                    "output ceiling": row["configured_output_ceiling"],
+                                    "basis": row["basis"],
+                                }
+                                for row in estimate.get("stage_estimates") or []
+                            ]
+                            if stage_rows:
+                                st.dataframe(stage_rows, use_container_width=True, hide_index=True)
+                            else:
+                                st.success("No remaining provider requests are projected.")
+                            st.caption(
+                                "Minimum cumulative ceiling: "
+                                f"{minimum['max_billable_calls']:,} calls / "
+                                f"{minimum['max_input_tokens']:,} input / "
+                                f"{minimum['max_output_tokens']:,} output. "
+                                "The recommendation adds bounded repair, retry, and token "
+                                "headroom without changing the task scope."
+                            )
+                        customize_budget = st.checkbox(
+                            "Customize task budget ceiling",
+                            key=f"lit_customize_budget_{active['job_id']}_{target}",
+                        )
+                        if customize_budget:
+                            budget_columns = st.columns(3)
+                            budget = {
+                                "max_billable_calls": int(
+                                    budget_columns[0].number_input(
+                                        "Max cumulative calls",
+                                        min_value=int(minimum["max_billable_calls"]),
+                                        value=int(recommended["max_billable_calls"]),
+                                        step=1,
+                                        key=f"lit_budget_calls_{active['job_id']}_{target}",
+                                    )
+                                ),
+                                "max_input_tokens": int(
+                                    budget_columns[1].number_input(
+                                        "Max cumulative input tokens",
+                                        min_value=int(minimum["max_input_tokens"]),
+                                        value=int(recommended["max_input_tokens"]),
+                                        step=10_000,
+                                        key=f"lit_budget_input_{active['job_id']}_{target}",
+                                    )
+                                ),
+                                "max_output_tokens": int(
+                                    budget_columns[2].number_input(
+                                        "Max cumulative output tokens",
+                                        min_value=int(minimum["max_output_tokens"]),
+                                        value=int(recommended["max_output_tokens"]),
+                                        step=10_000,
+                                        key=f"lit_budget_output_{active['job_id']}_{target}",
+                                    )
+                                ),
+                            }
+                        else:
+                            budget = {
+                                key: int(value)
+                                for key, value in recommended.items()
+                            }
                 start_blockers = literature_start_blockers(
                     mode=mode,
                     target_stage=target,
@@ -2301,6 +2389,8 @@ def _render_literature_workspace(
                     confirm_real_api=confirm_real,
                     confirm_ai_final_review=confirm_pipeline_ai,
                 )
+                if mode == "deepseek" and budget_estimate_error:
+                    start_blockers.append("A task-sized budget estimate is required.")
                 if start_blockers:
                     st.caption(" ".join(start_blockers))
                 if st.button(

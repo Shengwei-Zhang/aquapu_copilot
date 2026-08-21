@@ -37,6 +37,7 @@ from backend.domain.literature_jobs import (
     LiteratureCatalogResponse,
     LiteratureFactSearchResponse,
     LiteratureHybridSearchResponse,
+    LiteratureJobBudgetEstimate,
     LiteratureJobListResponse,
     LiteratureJobRecord,
     LiteratureJobStartRequest,
@@ -46,6 +47,7 @@ from backend.domain.literature_jobs import (
     LiteratureReleaseResponse,
     LiteratureReviewImportResponse,
     LiteratureReviewPreflightResponse,
+    LiteratureTargetStage,
 )
 from backend.domain.literature_v2 import DocumentLanguage, DocumentType
 from backend.repositories.document_repository import DocumentRepository
@@ -233,6 +235,25 @@ def start_literature_batch(
 def get_literature_job(job_id: str) -> LiteratureJobRecord:
     try:
         return LiteratureProductionJobService(get_settings()).read_with_live_progress(job_id)
+    except (KeyError, LiteratureJobError) as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found") from exc
+
+
+@router.get(
+    "/jobs/{job_id}/budget-estimate",
+    response_model=LiteratureJobBudgetEstimate,
+)
+def get_literature_job_budget_estimate(
+    job_id: str,
+    target_stage: Annotated[LiteratureTargetStage, Query()],
+) -> LiteratureJobBudgetEstimate:
+    """Return a cumulative budget ceiling sized to the remaining task graph."""
+
+    try:
+        return LiteratureProductionJobService(get_settings()).estimate_budget(
+            job_id,
+            target_stage=target_stage,
+        )
     except (KeyError, LiteratureJobError) as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found") from exc
 

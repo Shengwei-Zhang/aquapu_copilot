@@ -67,6 +67,34 @@ class LiteratureJobBudget(BaseModel):
     max_output_tokens: int = Field(gt=0, le=100_000_000)
 
 
+class LiteratureBudgetStageEstimate(BaseModel):
+    """Estimated remaining provider work for one requested pipeline stage."""
+
+    stage: LiteratureTargetStage
+    basis: str
+    remaining_provider_units: int = Field(ge=0)
+    estimated_input_tokens: int = Field(ge=0)
+    configured_output_ceiling: int = Field(ge=0)
+
+
+class LiteratureJobBudgetEstimate(BaseModel):
+    """Task-sized cumulative budget recommendation for one persisted job."""
+
+    schema_version: str = "literature-task-budget-estimate-v1"
+    job_id: str
+    document_id: str
+    target_stage: LiteratureTargetStage
+    current_usage: dict[str, int]
+    remaining_semantic_units: int = Field(ge=0)
+    structured_repair_reserve: int = Field(ge=0)
+    transport_retry_reserve: int = Field(ge=0)
+    stage_estimates: list[LiteratureBudgetStageEstimate]
+    minimum_cumulative_budget: LiteratureJobBudget
+    recommended_cumulative_budget: LiteratureJobBudget
+    estimation_policy: str = "task-derived-literature-budget-v1"
+    notes: list[str] = Field(default_factory=list)
+
+
 class LiteratureJobStartRequest(BaseModel):
     mode: LiteratureExecutionMode = LiteratureExecutionMode.MOCK_LOCAL
     target_stage: LiteratureTargetStage = LiteratureTargetStage.STAGE4A

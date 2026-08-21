@@ -11,6 +11,7 @@ def test_literature_routes_are_exposed() -> None:
 
     paths = schema["paths"]
     assert "/api/v1/literature/jobs" in paths
+    assert "/api/v1/literature/jobs/{job_id}/budget-estimate" in paths
     assert "/api/v1/literature/jobs/{job_id}/start" in paths
     assert "/api/v1/literature/batches" in paths
     assert "/api/v1/literature/batches/{batch_id}/start" in paths

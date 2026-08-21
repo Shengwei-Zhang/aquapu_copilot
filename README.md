@@ -437,8 +437,12 @@ The Compose stack runs two non-root containers:
 
 The writable deployment profile defaults to DeepSeek and the real-provider gate is
 enabled. A valid `DEEPSEEK_API_KEY` is still required, and every literature run still
-requires an explicit billed-run confirmation plus cumulative call/token budgets in the
-UI. Set `PUBLIC_DEMO=true` to disable write operations for a public read-only demo.
+requires an explicit billed-run confirmation. The UI derives the cumulative call/token
+ceiling from the selected target stage, persisted checkpoint progress, materialized
+context packs/candidates, and bounded repair/transport reserves. The recommendation is
+a safety ceiling, not prepaid usage; completed units are excluded and users may raise
+the ceiling without expanding the frozen task scope. Set `PUBLIC_DEMO=true` to disable
+write operations for a public read-only demo.
 
 `./data` is bind-mounted to `/app/data`, and `./model_cache/chroma` persists the embedding-model cache.
 
@@ -763,7 +767,10 @@ Inspect the current one-document contract before executing it:
 .venv/bin/python -m backend.cli literature process-one --help
 ```
 
-Real provider execution requires the environment gate, explicit real mode, and hard calls/input/output budgets. Supplying an API key alone does not bypass those controls.
+Real provider execution requires the environment gate, explicit real mode, and hard
+calls/input/output budgets. The web application obtains a task-sized recommendation
+from `GET /api/v1/literature/jobs/{job_id}/budget-estimate`; supplying an API key alone
+does not bypass those controls.
 
 ### Common API endpoints
 
@@ -778,6 +785,7 @@ The runtime OpenAPI document at <http://127.0.0.1:8000/docs> is authoritative. C
 - `POST /api/v1/documents/ingest`
 - `POST /api/v1/assistant/query`
 - `POST /api/v1/literature/jobs`
+- `GET /api/v1/literature/jobs/{job_id}/budget-estimate`
 - `GET /api/v1/literature/catalog`
 - `GET /api/v1/literature/releases`
 - `GET /api/v1/literature/search?query=peel`

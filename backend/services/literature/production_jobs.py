@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import threading
@@ -22,8 +23,10 @@ from backend.core.config import Settings
 from backend.domain.literature_jobs import (
     DEFAULT_PRODUCTION_ROUTING_PROFILE,
     LiteratureAIFinalReviewRequest,
+    LiteratureBudgetStageEstimate,
     LiteratureExecutionMode,
     LiteratureJobBudget,
+    LiteratureJobBudgetEstimate,
     LiteratureJobListResponse,
     LiteratureJobRecord,
     LiteratureJobStartRequest,
@@ -88,6 +91,44 @@ JOB_SCHEMA_VERSION = "literature-production-job-v1"
 _STORE_LOCK = threading.RLock()
 _EXECUTION_LOCK = threading.Lock()
 _STAGE_ORDER = tuple(LiteratureTargetStage)
+
+_TASK_BUDGET_STAGE_PROFILES: dict[LiteratureTargetStage, tuple[int, int]] = {
+    LiteratureTargetStage.STAGE2: (12_000, 6_000),
+    LiteratureTargetStage.STAGE3A: (18_000, 8_192),
+    LiteratureTargetStage.STAGE3B: (15_000, 8_192),
+    LiteratureTargetStage.STAGE4B_AI: (22_000, 6_000),
+}
+
+
+def _round_budget(value: int, quantum: int) -> int:
+    return max(quantum, math.ceil(value / quantum) * quantum)
+
+
+def _jsonl_record_count(path: Path) -> int:
+    if not path.is_file():
+        return 0
+    try:
+        with path.open(encoding="utf-8") as handle:
+            return sum(1 for line in handle if line.strip())
+    except OSError:
+        return 0
+
+
+def _checkpoint_candidate_count(path: Path) -> int:
+    if not path.is_file():
+        return 0
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    return len(
+        {
+            str(candidate_id)
+            for entry in (payload.get("completed_batches") or {}).values()
+            for candidate_id in entry.get("candidate_ids") or []
+            if candidate_id
+        }
+    )
 
 
 def _authoritative_job_score(record: LiteratureJobRecord) -> tuple[float, int, int, int, float]:
@@ -236,6 +277,164 @@ class LiteratureProductionJobService:
         self.settings = settings or Settings()
         self.store = LiteratureJobStore(self.settings)
         self.config = load_literature_v2_config(self.settings.literature_v2_config)
+
+    def estimate_budget(
+        self,
+        job_id: str,
+        *,
+        target_stage: LiteratureTargetStage,
+    ) -> LiteratureJobBudgetEstimate:
+        """Estimate a cumulative ceiling from the persisted task graph.
+
+        This is deliberately a planning ceiling, not a token prediction.  It
+        uses exact checkpoint totals whenever they exist and only falls back to
+        document/candidate scaling for stages that have not yet materialized.
+        Deterministic stages contribute no provider units.
+        """
+
+        record = self.store.read(job_id)
+        target_index = _STAGE_ORDER.index(target_stage)
+        included = set(_STAGE_ORDER[: target_index + 1])
+        states = {state.stage: state for state in record.stage_states}
+        stage2_dir = self.settings.literature_v2_stage2_root / "real" / record.document_id
+        stage3a_dir = self.settings.literature_v2_stage3a_root / "real" / record.document_id
+        context_pack_count = _jsonl_record_count(
+            stage2_dir / "candidate_context_packs.jsonl"
+        )
+        candidate_count = max(
+            _jsonl_record_count(stage3a_dir / "extraction_candidates.jsonl"),
+            _checkpoint_candidate_count(stage3a_dir / "stage3a_batch_progress.json"),
+        )
+
+        estimates: list[LiteratureBudgetStageEstimate] = []
+        for stage in _STAGE_ORDER:
+            if stage not in included or stage not in _TASK_BUDGET_STAGE_PROFILES:
+                continue
+            state = states.get(stage)
+            if state is not None and state.status in {
+                "completed",
+                "passed",
+                "passed_with_warnings",
+                "reused_validated",
+            }:
+                continue
+            remaining_units, basis = self._remaining_provider_units(
+                record=record,
+                stage=stage,
+                state=state,
+                context_pack_count=context_pack_count,
+                candidate_count=candidate_count,
+            )
+            input_per_unit, output_per_unit = _TASK_BUDGET_STAGE_PROFILES[stage]
+            estimates.append(
+                LiteratureBudgetStageEstimate(
+                    stage=stage,
+                    basis=basis,
+                    remaining_provider_units=remaining_units,
+                    estimated_input_tokens=remaining_units * input_per_unit,
+                    configured_output_ceiling=remaining_units * output_per_unit,
+                )
+            )
+
+        semantic_units = sum(item.remaining_provider_units for item in estimates)
+        repair_reserve = min(6, math.ceil(semantic_units * 0.1)) if semantic_units else 0
+        transport_reserve = (
+            min(10, max(2, math.ceil(semantic_units * 0.1))) if semantic_units else 0
+        )
+        current_calls = int(record.usage.get("billable_calls", 0))
+        current_input = int(record.usage.get("input_tokens", 0))
+        current_output = int(record.usage.get("output_tokens", 0))
+        base_input = sum(item.estimated_input_tokens for item in estimates)
+        base_output = sum(item.configured_output_ceiling for item in estimates)
+        largest_input = max(
+            (_TASK_BUDGET_STAGE_PROFILES[item.stage][0] for item in estimates),
+            default=0,
+        )
+        largest_output = max(
+            (_TASK_BUDGET_STAGE_PROFILES[item.stage][1] for item in estimates),
+            default=0,
+        )
+
+        minimum = LiteratureJobBudget(
+            max_billable_calls=max(1, current_calls + semantic_units),
+            max_input_tokens=max(1, current_input + base_input),
+            max_output_tokens=max(1, current_output + base_output),
+        )
+        recommended = LiteratureJobBudget(
+            max_billable_calls=max(
+                1,
+                current_calls + semantic_units + repair_reserve + transport_reserve,
+            ),
+            max_input_tokens=_round_budget(
+                current_input
+                + math.ceil(
+                    (base_input + (repair_reserve + transport_reserve) * largest_input)
+                    * 1.35
+                ),
+                10_000,
+            ),
+            max_output_tokens=_round_budget(
+                current_output
+                + math.ceil((base_output + repair_reserve * largest_output) * 1.25),
+                10_000,
+            ),
+        )
+        return LiteratureJobBudgetEstimate(
+            job_id=record.job_id,
+            document_id=record.document_id,
+            target_stage=target_stage,
+            current_usage={
+                "billable_calls": current_calls,
+                "input_tokens": current_input,
+                "output_tokens": current_output,
+            },
+            remaining_semantic_units=semantic_units,
+            structured_repair_reserve=repair_reserve,
+            transport_retry_reserve=transport_reserve,
+            stage_estimates=estimates,
+            minimum_cumulative_budget=minimum,
+            recommended_cumulative_budget=recommended,
+            notes=[
+                "Completed checkpoints are excluded from remaining work.",
+                "Input includes a 1.35x planning factor and bounded repair/transport reserve.",
+                "Output is based on configured per-request ceilings; unused capacity is not spent.",
+            ],
+        )
+
+    @staticmethod
+    def _remaining_provider_units(
+        *,
+        record: LiteratureJobRecord,
+        stage: LiteratureTargetStage,
+        state: LiteratureStageState | None,
+        context_pack_count: int,
+        candidate_count: int,
+    ) -> tuple[int, str]:
+        if state is not None and state.progress_total > 0:
+            remaining_progress = max(0, state.progress_total - state.progress_completed)
+            if remaining_progress == 0:
+                return 0, "checkpoint reports all provider units complete"
+            if stage == LiteratureTargetStage.STAGE2:
+                return math.ceil(remaining_progress / 3), "checkpoint pack progress"
+            return remaining_progress, "checkpoint execution-unit progress"
+        if stage == LiteratureTargetStage.STAGE2:
+            units = (
+                1
+                + math.ceil(record.block_count / 80)
+                + math.ceil(record.block_count / 16)
+                + math.ceil(record.table_count / 4)
+            )
+            return max(1, units), "native-text block/table preflight"
+        if stage == LiteratureTargetStage.STAGE3A:
+            packs = context_pack_count or max(1, math.ceil(record.block_count / 4))
+            return max(1, math.ceil(packs / 4)), "Stage2 context-pack count"
+        if stage == LiteratureTargetStage.STAGE3B:
+            candidates = candidate_count or max(8, math.ceil(record.block_count * 0.4))
+            return max(1, math.ceil(candidates / 8)), "Stage3A candidate count"
+        if stage == LiteratureTargetStage.STAGE4B_AI:
+            candidates = candidate_count or max(8, math.ceil(record.block_count * 0.4))
+            return max(1, math.ceil(candidates * 0.15 / 8)), "reviewable candidate projection"
+        return 0, "deterministic stage"
 
     def create(
         self,

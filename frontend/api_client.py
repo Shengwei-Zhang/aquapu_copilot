@@ -221,6 +221,21 @@ def get_literature_job(base_url: str, job_id: str) -> dict[str, Any]:
     return _get_json(base_url, f"/api/v1/literature/jobs/{job_id}")
 
 
+def get_literature_budget_estimate(
+    base_url: str,
+    *,
+    job_id: str,
+    target_stage: str,
+) -> dict[str, Any]:
+    """Fetch a task-sized cumulative provider budget recommendation."""
+
+    return _get_json(
+        base_url,
+        f"/api/v1/literature/jobs/{job_id}/budget-estimate",
+        parameters={"target_stage": target_stage},
+    )
+
+
 def create_literature_batch(
     base_url: str,
     *,
