@@ -167,15 +167,38 @@ class LiteratureJobStore:
         source_sha256: str,
         document_id: str,
     ) -> LiteratureJobRecord | None:
-        """Resolve the newest job for the same immutable source identity."""
+        """Resolve the authoritative job for the same immutable source identity.
 
-        return next(
-            (
-                record
-                for record in self.list().items
-                if record.source_sha256 == source_sha256 and record.document_id == document_id
+        Historical deployments could create more than one job before duplicate
+        registration became content-addressed.  A newer empty queued record must
+        never hide a worker that is already running (or a completed result).  The
+        status rank therefore wins first; recency only breaks ties within the
+        same lifecycle state.
+        """
+
+        matches = [
+            record
+            for record in self.list().items
+            if record.source_sha256 == source_sha256 and record.document_id == document_id
+        ]
+        if not matches:
+            return None
+        status_priority = {
+            LiteratureJobStatus.RUNNING: 0,
+            LiteratureJobStatus.QUEUED: 1,
+            LiteratureJobStatus.READY: 2,
+            LiteratureJobStatus.COMPLETED: 3,
+            LiteratureJobStatus.COMPLETED_WITH_ISSUES: 4,
+            LiteratureJobStatus.PREFLIGHTING: 5,
+            LiteratureJobStatus.OCR_REQUIRED: 6,
+            LiteratureJobStatus.FAILED: 7,
+        }
+        return min(
+            matches,
+            key=lambda record: (
+                status_priority.get(record.status, 99),
+                -record.created_at.timestamp(),
             ),
-            None,
         )
 
     def update(self, job_id: str, **updates: Any) -> LiteratureJobRecord:

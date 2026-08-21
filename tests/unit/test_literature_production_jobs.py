@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -122,6 +123,47 @@ def test_duplicate_upload_reuses_existing_job_and_checkpoint(tmp_path: Path) -> 
     assert duplicate.registration_disposition == "reused_existing_source"
     assert duplicate.usage["billable_calls"] == 2
     assert service.store.list().total == 1
+
+
+def test_duplicate_upload_prefers_running_job_over_newer_empty_queue(tmp_path: Path) -> None:
+    service = LiteratureProductionJobService(_settings(tmp_path))
+    content = ("Same source with a live provider worker. " * 80).encode()
+    running = service.create(
+        content=content,
+        filename="live.txt",
+        title="Live source",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    running = service.start(
+        running.job_id,
+        LiteratureJobStartRequest(mode="mock-local", target_stage="stage3a"),
+    )
+    running = service.store.update(running.job_id, status=LiteratureJobStatus.RUNNING)
+    shadow = running.model_copy(
+        update={
+            "job_id": "JOB-AAAAAAAAAAAAAAAAAAAA",
+            "status": LiteratureJobStatus.QUEUED,
+            "created_at": running.created_at + timedelta(seconds=1),
+            "updated_at": running.updated_at + timedelta(seconds=1),
+            "usage": {},
+        }
+    )
+    service.store.write(shadow)
+
+    duplicate = service.create(
+        content=content,
+        filename="renamed.txt",
+        title="Duplicate upload",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+
+    assert duplicate.job_id == running.job_id
+    assert duplicate.status == LiteratureJobStatus.RUNNING
+    assert duplicate.registration_disposition == "reused_existing_source"
 
 
 def test_duplicate_upload_preserves_original_frozen_metadata(tmp_path: Path) -> None:
