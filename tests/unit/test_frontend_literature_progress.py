@@ -1,6 +1,7 @@
 """Regression coverage for truthful literature job progress."""
 
 from frontend.literature_progress import (
+    authoritative_source_jobs,
     literature_job_progress,
     prefer_authoritative_source_job,
 )
@@ -100,6 +101,36 @@ def test_progressed_failed_job_is_preferred_over_newer_empty_failed_shadow() -> 
     }
 
     assert prefer_authoritative_source_job(shadow, [shadow, progressed]) == progressed
+
+
+def test_job_inventory_hides_same_source_shadow_from_primary_listing() -> None:
+    common = {
+        "document_id": "LIT-SAME",
+        "source_sha256": "a" * 64,
+        "status": "failed",
+    }
+    checkpoint_owner = {
+        **common,
+        "job_id": "JOB-CHECKPOINT",
+        "updated_at": "2026-08-21T02:00:00Z",
+        "usage": {"billable_calls": 48},
+        "stage_states": [
+            {"stage": "stage2", "status": "completed", "progress_percent": 100},
+            {"stage": "stage3a", "status": "failed", "progress_percent": 61},
+        ],
+    }
+    shadow = {
+        **common,
+        "job_id": "JOB-SHADOW",
+        "updated_at": "2026-08-21T03:00:00Z",
+        "usage": {},
+        "stage_states": [
+            {"stage": "stage2", "status": "completed", "progress_percent": 100},
+            {"stage": "stage3a", "status": "failed", "progress_percent": 0},
+        ],
+    }
+
+    assert authoritative_source_jobs([shadow, checkpoint_owner]) == [checkpoint_owner]
 
 
 def test_progress_uses_only_completed_stage_milestones() -> None:

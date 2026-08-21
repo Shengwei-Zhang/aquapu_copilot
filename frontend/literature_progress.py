@@ -30,6 +30,38 @@ PASSED_STAGE_STATUSES = {
 PROVIDER_STAGE_NAMES = {"stage2", "stage3a", "stage3b", "stage4b_ai"}
 
 
+def authoritative_source_jobs(inventory: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Collapse historical same-source shadows into one visible job per source."""
+
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    passthrough: list[dict[str, Any]] = []
+    for item in inventory:
+        if not isinstance(item, dict):
+            continue
+        identity = (
+            str(item.get("document_id") or ""),
+            str(item.get("source_sha256") or ""),
+        )
+        if not all(identity):
+            passthrough.append(item)
+            continue
+        groups.setdefault(identity, []).append(item)
+
+    authoritative = []
+    for matches in groups.values():
+        live = [
+            item
+            for item in matches
+            if str(item.get("status") or "") in {"running", "preflighting"}
+        ]
+        authoritative.append(max(live or matches, key=_authoritative_job_score))
+    return sorted(
+        [*authoritative, *passthrough],
+        key=lambda item: (str(item.get("updated_at") or ""), str(item.get("job_id") or "")),
+        reverse=True,
+    )
+
+
 def prefer_authoritative_source_job(
     selected: dict[str, Any],
     inventory: list[dict[str, Any]],

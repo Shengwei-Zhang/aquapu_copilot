@@ -77,6 +77,7 @@ literature_default_target_stage = _literature_controls.literature_default_target
 literature_target_stage_options = _literature_controls.literature_target_stage_options
 literature_job_progress = _literature_progress.literature_job_progress
 prefer_authoritative_source_job = _literature_progress.prefer_authoritative_source_job
+authoritative_source_jobs = _literature_progress.authoritative_source_jobs
 
 
 def _is_enabled(value: str | None) -> bool:
@@ -2335,10 +2336,17 @@ def _render_literature_workspace(
         except httpx.HTTPError as exc:
             st.error(_http_error_message(exc))
             inventory = st.session_state.get("literature_jobs", {"items": []})
-        job_items = inventory.get("items", [])
+        raw_job_items = inventory.get("items", [])
+        job_items = authoritative_source_jobs(raw_job_items)
         if not job_items:
             st.info("No literature jobs have been registered yet.")
         else:
+            shadow_count = len(raw_job_items) - len(job_items)
+            if shadow_count:
+                st.caption(
+                    f"Showing {len(job_items)} authoritative source jobs; "
+                    f"{shadow_count} historical shadow record(s) remain audit lineage."
+                )
             st.dataframe(
                 [
                     {
