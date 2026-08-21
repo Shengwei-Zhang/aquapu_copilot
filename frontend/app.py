@@ -76,6 +76,7 @@ literature_default_execution_mode = _literature_controls.literature_default_exec
 literature_default_target_stage = _literature_controls.literature_default_target_stage
 literature_target_stage_options = _literature_controls.literature_target_stage_options
 literature_job_progress = _literature_progress.literature_job_progress
+prefer_authoritative_source_job = _literature_progress.prefer_authoritative_source_job
 
 
 def _is_enabled(value: str | None) -> bool:
@@ -298,6 +299,19 @@ def _render_live_literature_progress(base_url: str, job_id: str) -> None:
     except httpx.HTTPError as exc:
         st.error(_http_error_message(exc))
         return
+    if latest.get("status") == "queued":
+        try:
+            inventory = get_literature_jobs(base_url).get("items") or []
+            preferred = prefer_authoritative_source_job(latest, inventory)
+        except httpx.HTTPError:
+            preferred = latest
+        if preferred.get("job_id") != latest.get("job_id"):
+            st.session_state["active_literature_job"] = preferred
+            st.info(
+                f"Reattached to active job {preferred['job_id']}; historical empty queue "
+                f"{latest['job_id']} remains inactive lineage."
+            )
+            st.rerun(scope="app")
     st.session_state["active_literature_job"] = latest
     _render_literature_job_summary(latest)
     _render_literature_progress_panel(latest)
@@ -2140,6 +2154,18 @@ def _render_literature_workspace(
                         index_for_rag=index_for_rag,
                     ),
                 )
+                selected_job = created
+                try:
+                    inventory = get_literature_jobs(base_url).get("items") or []
+                    selected_job = prefer_authoritative_source_job(created, inventory)
+                except httpx.HTTPError:
+                    pass
+                if selected_job.get("job_id") != created.get("job_id"):
+                    st.info(
+                        f"Reattached to active job {selected_job['job_id']} instead of "
+                        f"historical empty queue {created['job_id']}."
+                    )
+                created = selected_job
                 st.session_state["active_literature_job"] = created
                 disposition = str(created.get("registration_disposition") or "new")
                 if disposition == "reused_existing_source":

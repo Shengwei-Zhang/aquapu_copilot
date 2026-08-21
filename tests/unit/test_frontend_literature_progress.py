@@ -1,6 +1,74 @@
 """Regression coverage for truthful literature job progress."""
 
-from frontend.literature_progress import literature_job_progress
+from frontend.literature_progress import (
+    literature_job_progress,
+    prefer_authoritative_source_job,
+)
+
+
+def test_queued_shadow_is_replaced_by_running_job_for_same_source() -> None:
+    queued = {
+        "job_id": "JOB-QUEUED",
+        "document_id": "LIT-SAME",
+        "source_sha256": "a" * 64,
+        "status": "queued",
+        "updated_at": "2026-08-21T02:10:00Z",
+    }
+    running = {
+        "job_id": "JOB-RUNNING",
+        "document_id": "LIT-SAME",
+        "source_sha256": "a" * 64,
+        "status": "running",
+        "updated_at": "2026-08-21T02:09:00Z",
+    }
+
+    assert prefer_authoritative_source_job(queued, [queued, running]) == running
+
+
+def test_queued_job_is_unchanged_without_exact_running_source_match() -> None:
+    queued = {
+        "job_id": "JOB-QUEUED",
+        "document_id": "LIT-SAME",
+        "source_sha256": "a" * 64,
+        "status": "queued",
+    }
+    different_source = {
+        "job_id": "JOB-RUNNING",
+        "document_id": "LIT-SAME",
+        "source_sha256": "b" * 64,
+        "status": "running",
+    }
+
+    assert prefer_authoritative_source_job(queued, [different_source]) is queued
+
+
+def test_nonqueued_selection_is_never_replaced() -> None:
+    completed = {
+        "job_id": "JOB-COMPLETED",
+        "document_id": "LIT-SAME",
+        "source_sha256": "a" * 64,
+        "status": "completed",
+    }
+    running = {**completed, "job_id": "JOB-RUNNING", "status": "running"}
+
+    assert prefer_authoritative_source_job(completed, [running]) is completed
+
+
+def test_completed_result_is_preferred_over_empty_queued_shadow() -> None:
+    queued = {
+        "job_id": "JOB-QUEUED",
+        "document_id": "LIT-SAME",
+        "source_sha256": "a" * 64,
+        "status": "queued",
+    }
+    completed = {
+        "job_id": "JOB-COMPLETED",
+        "document_id": "LIT-SAME",
+        "source_sha256": "a" * 64,
+        "status": "completed",
+    }
+
+    assert prefer_authoritative_source_job(queued, [queued, completed]) == completed
 
 
 def test_progress_uses_only_completed_stage_milestones() -> None:

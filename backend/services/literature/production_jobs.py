@@ -185,11 +185,11 @@ class LiteratureJobStore:
             return None
         status_priority = {
             LiteratureJobStatus.RUNNING: 0,
-            LiteratureJobStatus.QUEUED: 1,
-            LiteratureJobStatus.READY: 2,
-            LiteratureJobStatus.COMPLETED: 3,
-            LiteratureJobStatus.COMPLETED_WITH_ISSUES: 4,
-            LiteratureJobStatus.PREFLIGHTING: 5,
+            LiteratureJobStatus.PREFLIGHTING: 1,
+            LiteratureJobStatus.COMPLETED: 2,
+            LiteratureJobStatus.COMPLETED_WITH_ISSUES: 3,
+            LiteratureJobStatus.QUEUED: 4,
+            LiteratureJobStatus.READY: 5,
             LiteratureJobStatus.OCR_REQUIRED: 6,
             LiteratureJobStatus.FAILED: 7,
         }

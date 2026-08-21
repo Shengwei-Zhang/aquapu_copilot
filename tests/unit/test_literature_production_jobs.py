@@ -166,6 +166,45 @@ def test_duplicate_upload_prefers_running_job_over_newer_empty_queue(tmp_path: P
     assert duplicate.registration_disposition == "reused_existing_source"
 
 
+def test_duplicate_upload_prefers_completed_result_over_empty_queue(tmp_path: Path) -> None:
+    service = LiteratureProductionJobService(_settings(tmp_path))
+    content = ("Same source with a completed authoritative result. " * 80).encode()
+    completed = service.create(
+        content=content,
+        filename="complete.txt",
+        title="Completed source",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    completed = service.store.update(
+        completed.job_id,
+        status=LiteratureJobStatus.COMPLETED,
+    )
+    shadow = completed.model_copy(
+        update={
+            "job_id": "JOB-BBBBBBBBBBBBBBBBBBBB",
+            "status": LiteratureJobStatus.QUEUED,
+            "created_at": completed.created_at + timedelta(seconds=1),
+            "updated_at": completed.updated_at + timedelta(seconds=1),
+            "usage": {},
+        }
+    )
+    service.store.write(shadow)
+
+    duplicate = service.create(
+        content=content,
+        filename="renamed.txt",
+        title="Duplicate upload",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+
+    assert duplicate.job_id == completed.job_id
+    assert duplicate.status == LiteratureJobStatus.COMPLETED
+
+
 def test_duplicate_upload_preserves_original_frozen_metadata(tmp_path: Path) -> None:
     service = LiteratureProductionJobService(_settings(tmp_path))
     content = ("Same immutable source. " * 80).encode()

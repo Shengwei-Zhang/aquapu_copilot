@@ -30,6 +30,53 @@ PASSED_STAGE_STATUSES = {
 PROVIDER_STAGE_NAMES = {"stage2", "stage3a", "stage3b", "stage4b_ai"}
 
 
+def prefer_authoritative_source_job(
+    selected: dict[str, Any],
+    inventory: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Replace an empty queued shadow with an authoritative same-source job.
+
+    Older backends could briefly create duplicate records for a repeated upload.
+    The UI must not keep polling the newer empty record when an immutable-source
+    sibling already owns active work or a completed result.  This is intentionally
+    a narrow compatibility rule: it changes only a queued selection and only for
+    an exact document/source identity match.
+    """
+
+    if str(selected.get("status") or "") != "queued":
+        return selected
+    document_id = str(selected.get("document_id") or "")
+    source_sha256 = str(selected.get("source_sha256") or "")
+    if not document_id or not source_sha256:
+        return selected
+    status_priority = {
+        "running": 0,
+        "preflighting": 1,
+        "completed": 2,
+        "completed_with_issues": 3,
+    }
+    matches = [
+        item
+        for item in inventory
+        if isinstance(item, dict)
+        and str(item.get("status") or "") in status_priority
+        and str(item.get("document_id") or "") == document_id
+        and str(item.get("source_sha256") or "") == source_sha256
+    ]
+    if not matches:
+        return selected
+    best_priority = min(status_priority[str(item.get("status"))] for item in matches)
+    best_matches = [
+        item
+        for item in matches
+        if status_priority[str(item.get("status"))] == best_priority
+    ]
+    return max(
+        best_matches,
+        key=lambda item: (str(item.get("updated_at") or ""), str(item.get("job_id") or "")),
+    )
+
+
 def literature_job_progress(job: dict[str, Any]) -> dict[str, Any]:
     """Build milestone progress strictly from the persisted job contract."""
 
