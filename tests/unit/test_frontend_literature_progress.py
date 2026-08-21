@@ -71,6 +71,37 @@ def test_completed_result_is_preferred_over_empty_queued_shadow() -> None:
     assert prefer_authoritative_source_job(queued, [queued, completed]) == completed
 
 
+def test_progressed_failed_job_is_preferred_over_newer_empty_failed_shadow() -> None:
+    source = {
+        "document_id": "LIT-SAME",
+        "source_sha256": "a" * 64,
+        "status": "failed",
+        "artifacts": {"stage2": "/stage2"},
+    }
+    progressed = {
+        **source,
+        "job_id": "JOB-PROGRESSED",
+        "updated_at": "2026-08-21T02:00:00Z",
+        "usage": {"billable_calls": 48},
+        "stage_states": [
+            {"stage": "stage2", "status": "completed", "progress_percent": 100},
+            {"stage": "stage3a", "status": "failed", "progress_percent": 61},
+        ],
+    }
+    shadow = {
+        **source,
+        "job_id": "JOB-SHADOW",
+        "updated_at": "2026-08-21T03:00:00Z",
+        "usage": {},
+        "stage_states": [
+            {"stage": "stage2", "status": "completed", "progress_percent": 100},
+            {"stage": "stage3a", "status": "failed", "progress_percent": 0},
+        ],
+    }
+
+    assert prefer_authoritative_source_job(shadow, [shadow, progressed]) == progressed
+
+
 def test_progress_uses_only_completed_stage_milestones() -> None:
     progress = literature_job_progress(
         {

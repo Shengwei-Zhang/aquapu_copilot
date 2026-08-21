@@ -90,6 +90,32 @@ _EXECUTION_LOCK = threading.Lock()
 _STAGE_ORDER = tuple(LiteratureTargetStage)
 
 
+def _authoritative_job_score(record: LiteratureJobRecord) -> tuple[float, int, int, int, float]:
+    """Rank immutable-source siblings by recoverable, persisted work."""
+
+    passed = {"completed", "passed", "passed_with_warnings", "reused_validated"}
+    progress = 0.0
+    states = {state.stage: state for state in record.stage_states}
+    for stage in _STAGE_ORDER:
+        state = states.get(stage)
+        if state is None:
+            continue
+        progress += 100.0 if state.status in passed else float(state.progress_percent)
+    completed_bonus = int(
+        record.status
+        in {LiteratureJobStatus.COMPLETED, LiteratureJobStatus.COMPLETED_WITH_ISSUES}
+    )
+    calls = int(record.usage.get("billable_calls", 0))
+    persisted_outputs = len(record.artifacts)
+    return (
+        progress,
+        completed_bonus,
+        calls,
+        persisted_outputs,
+        record.updated_at.timestamp(),
+    )
+
+
 class LiteratureJobError(RuntimeError):
     """Fail-closed production job error."""
 
@@ -171,10 +197,10 @@ class LiteratureJobStore:
         """Resolve the authoritative job for the same immutable source identity.
 
         Historical deployments could create more than one job before duplicate
-        registration became content-addressed.  A newer empty queued record must
-        never hide a worker that is already running (or a completed result).  The
-        status rank therefore wins first; recency only breaks ties within the
-        same lifecycle state.
+        registration became content-addressed.  A newer empty or failed shadow
+        must never hide the record that owns the deepest checkpoint and provider
+        ledger.  A live worker wins first; otherwise persisted stage progress,
+        usage and artifacts decide before timestamps.
         """
 
         matches = [
@@ -184,23 +210,15 @@ class LiteratureJobStore:
         ]
         if not matches:
             return None
-        status_priority = {
-            LiteratureJobStatus.RUNNING: 0,
-            LiteratureJobStatus.PREFLIGHTING: 1,
-            LiteratureJobStatus.COMPLETED: 2,
-            LiteratureJobStatus.COMPLETED_WITH_ISSUES: 3,
-            LiteratureJobStatus.QUEUED: 4,
-            LiteratureJobStatus.READY: 5,
-            LiteratureJobStatus.OCR_REQUIRED: 6,
-            LiteratureJobStatus.FAILED: 7,
-        }
-        return min(
-            matches,
-            key=lambda record: (
-                status_priority.get(record.status, 99),
-                -record.created_at.timestamp(),
-            ),
-        )
+        live = [
+            record
+            for record in matches
+            if record.status
+            in {LiteratureJobStatus.RUNNING, LiteratureJobStatus.PREFLIGHTING}
+        ]
+        if live:
+            return max(live, key=_authoritative_job_score)
+        return max(matches, key=_authoritative_job_score)
 
     def update(self, job_id: str, **updates: Any) -> LiteratureJobRecord:
         with _STORE_LOCK:

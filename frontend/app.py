@@ -2184,6 +2184,19 @@ def _render_literature_workspace(
 
         active: dict[str, Any] | None = st.session_state.get("active_literature_job")
         if active:
+            if active.get("status") in {"queued", "failed"}:
+                try:
+                    inventory = get_literature_jobs(base_url).get("items") or []
+                    preferred = prefer_authoritative_source_job(active, inventory)
+                except httpx.HTTPError:
+                    preferred = active
+                if preferred.get("job_id") != active.get("job_id"):
+                    st.info(
+                        f"Reattached to checkpoint owner {preferred['job_id']}; historical "
+                        f"shadow job {active['job_id']} remains inactive lineage."
+                    )
+                    active = preferred
+                    st.session_state["active_literature_job"] = active
             if active["status"] in {"queued", "running"}:
                 _render_live_literature_progress(base_url, active["job_id"])
             else:

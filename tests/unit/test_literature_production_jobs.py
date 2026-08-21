@@ -205,6 +205,69 @@ def test_duplicate_upload_prefers_completed_result_over_empty_queue(tmp_path: Pa
     assert duplicate.status == LiteratureJobStatus.COMPLETED
 
 
+def test_duplicate_upload_prefers_deep_failed_checkpoint_over_newer_shadow(
+    tmp_path: Path,
+) -> None:
+    service = LiteratureProductionJobService(_settings(tmp_path))
+    content = ("Same source with recoverable Stage 3A work. " * 80).encode()
+    progressed = service.create(
+        content=content,
+        filename="progressed.txt",
+        title="Progressed source",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    progressed_states = [
+        state.model_copy(
+            update={
+                "status": "completed" if state.stage == LiteratureTargetStage.STAGE2 else "failed",
+                "progress_percent": 100.0 if state.stage == LiteratureTargetStage.STAGE2 else 61.0,
+            }
+        )
+        if state.stage in {LiteratureTargetStage.STAGE2, LiteratureTargetStage.STAGE3A}
+        else state
+        for state in progressed.stage_states
+    ]
+    progressed = service.store.update(
+        progressed.job_id,
+        status=LiteratureJobStatus.FAILED,
+        stage_states=progressed_states,
+        usage={"billable_calls": 48, "input_tokens": 1000, "output_tokens": 500},
+        artifacts={"stage2": "/stage2"},
+    )
+    shadow = progressed.model_copy(
+        update={
+            "job_id": "JOB-CCCCCCCCCCCCCCCCCCCC",
+            "created_at": progressed.created_at + timedelta(seconds=1),
+            "updated_at": progressed.updated_at + timedelta(seconds=1),
+            "usage": {},
+            "artifacts": {"stage2": "/stage2"},
+            "stage_states": [
+                state.model_copy(
+                    update={"progress_percent": 0.0}
+                    if state.stage == LiteratureTargetStage.STAGE3A
+                    else {}
+                )
+                for state in progressed.stage_states
+            ],
+        }
+    )
+    service.store.write(shadow)
+
+    duplicate = service.create(
+        content=content,
+        filename="same-source.txt",
+        title="Same source",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+
+    assert duplicate.job_id == progressed.job_id
+    assert duplicate.usage["billable_calls"] == 48
+
+
 def test_duplicate_upload_preserves_original_frozen_metadata(tmp_path: Path) -> None:
     service = LiteratureProductionJobService(_settings(tmp_path))
     content = ("Same immutable source. " * 80).encode()
