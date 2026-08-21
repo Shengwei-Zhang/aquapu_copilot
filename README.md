@@ -289,9 +289,20 @@ LLM_PROVIDER=deepseek
 DEEPSEEK_API_KEY=your-secret-key
 DEEPSEEK_BASE_URL=https://api.deepseek.com
 AQUAPU_ALLOW_REAL_API=true
+DEEPSEEK_MAX_CONCURRENCY=3
+DEEPSEEK_FLASH_MAX_CONCURRENCY=4
+DEEPSEEK_PRO_MAX_CONCURRENCY=3
 DEEPSEEK_ALLOW_MODEL_FALLBACK=false
 DEEPSEEK_ENABLE_REAL_API_TESTS=false
 ```
+
+Production literature jobs keep one active document worker, while independent
+Stage 2 and Stage 3A evidence packs run concurrently inside that document. The
+defaults above are conservative for a single DeepSeek account; all three values
+accept `1` through `8`. Start at `3/4/3`, monitor 429 responses and timeouts, and
+reduce the limits before changing retry or semantic scope. Raw capture, hard
+budgets, request identity, and atomic checkpoints remain fail-closed under
+parallel execution.
 
 Never commit `.env`, API keys, sensitive full payloads, or raw provider responses.
 

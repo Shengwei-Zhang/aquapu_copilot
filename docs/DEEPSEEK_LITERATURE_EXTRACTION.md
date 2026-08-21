@@ -51,7 +51,7 @@ python scripts/extract_literature_experiments.py \
   --interim-dir data/interim \
   --output data/review/experiments \
   --limit 3 \
-  --max-concurrency 1
+  --max-concurrency 3
 ```
 
 Metadata context contains parser metadata, deterministic DOI candidates, the
@@ -77,9 +77,12 @@ width; unknown units become `needs_review`.
 
 Cache identity includes document, task, page range, table IDs, content hash,
 prompt version, schema version, and model. `--resume` retains completed output;
-`--force` bypasses cache. Concurrency defaults to one and cannot exceed two.
+`--force` bypasses cache. Production jobs keep one active document worker and
+run independent Stage 2 and Stage 3A packs concurrently. The default global,
+Flash, and Pro limits are `3`, `4`, and `3`; each accepts values from `1` to `8`.
 Calls are summarized in `data/evaluation/llm_usage_report.csv` without source
-content.
+content. Concurrent provider calls still reserve hard budget envelopes before
+execution and atomically capture each raw response before parsing.
 
 ## Human review and import
 

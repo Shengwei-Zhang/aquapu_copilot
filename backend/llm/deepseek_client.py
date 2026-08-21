@@ -88,6 +88,7 @@ class DeepSeekClient:
         self._backoff_seconds = settings.deepseek_backoff_seconds
         self._repair_retries = settings.deepseek_repair_retries
         self._embedding_client = embedding_client
+        self._thread_state = threading.local()
         self.last_call_metrics: ProviderCallMetrics | None = None
         self._client = http_client or httpx.Client(
             timeout=httpx.Timeout(
@@ -99,6 +100,21 @@ class DeepSeekClient:
                 "Content-Type": "application/json",
             },
         )
+
+    @property
+    def last_call_metrics(self) -> ProviderCallMetrics | None:
+        """Return metrics for the current request thread.
+
+        Routed literature packs can execute concurrently.  Keeping this value
+        thread-local prevents one completed response from being attributed to a
+        different in-flight request while retaining the existing provider API.
+        """
+
+        return getattr(self._thread_state, "last_call_metrics", None)
+
+    @last_call_metrics.setter
+    def last_call_metrics(self, value: ProviderCallMetrics | None) -> None:
+        self._thread_state.last_call_metrics = value
 
     def generate_text(self, system_prompt: str, user_prompt: str) -> str:
         payload = self._completion_payload(system_prompt, user_prompt)

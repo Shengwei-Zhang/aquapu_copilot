@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import threading
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -80,9 +81,34 @@ class RawCapturingRoutedProvider:
         self._capture_root = capture_root
         self._forbidden_secrets = tuple(value for value in forbidden_secrets if value)
         self._execution_unit_ids = dict(execution_unit_ids or {})
+        self._thread_state = threading.local()
         self._context: RawCaptureContext | None = None
         self.last_capture: dict[str, Any] | None = None
         self.last_call_metrics: ProviderCallMetrics | None = None
+
+    @property
+    def _context(self) -> RawCaptureContext | None:
+        return getattr(self._thread_state, "context", None)
+
+    @_context.setter
+    def _context(self, value: RawCaptureContext | None) -> None:
+        self._thread_state.context = value
+
+    @property
+    def last_capture(self) -> dict[str, Any] | None:
+        return getattr(self._thread_state, "last_capture", None)
+
+    @last_capture.setter
+    def last_capture(self, value: dict[str, Any] | None) -> None:
+        self._thread_state.last_capture = value
+
+    @property
+    def last_call_metrics(self) -> ProviderCallMetrics | None:
+        return getattr(self._thread_state, "last_call_metrics", None)
+
+    @last_call_metrics.setter
+    def last_call_metrics(self, value: ProviderCallMetrics | None) -> None:
+        self._thread_state.last_call_metrics = value
 
     def bind(self, context: RawCaptureContext) -> None:
         self._context = context

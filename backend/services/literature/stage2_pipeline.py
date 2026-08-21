@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 import uuid
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, TypeVar
@@ -170,6 +172,7 @@ class Stage2PipelineService:
         self._usage: Stage2UsageReport | None = None
         self._provider_runs: list[ProviderProvenance] = []
         self._on_progress = on_progress
+        self._state_lock = threading.RLock()
 
     def _report_progress(
         self,
@@ -181,6 +184,22 @@ class Stage2PipelineService:
     ) -> None:
         if self._on_progress is not None:
             self._on_progress(percent, phase, completed, total, unit)
+
+    def _provider_concurrency(
+        self,
+        *,
+        mode: Stage2Mode,
+        executor: RoutedExecutor | None,
+    ) -> int:
+        if mode != "real" or executor is None:
+            return 1
+        return max(
+            1,
+            min(
+                self.settings.deepseek_max_concurrency,
+                self.settings.deepseek_pro_max_concurrency,
+            ),
+        )
 
     def run(
         self,
@@ -669,46 +688,178 @@ class Stage2PipelineService:
             total_batch_count,
             "batches",
         )
-        for blocks, _ in batches:
+        batch_results: dict[int, list[SectionMapEntry]] = {}
+        pending: list[tuple[int, list[SourceBlock], str]] = []
+        completed = progress.get("completed_batches") or {}
+        for batch_index, (blocks, _) in enumerate(batches):
             batch_key = hashlib.sha256(
                 ",".join(block.block_id for block in blocks).encode("utf-8")
             ).hexdigest()[:16]
-            completed = progress.get("completed_batches") or {}
             if batch_key in completed:
                 saved = completed[batch_key].get("sections") or []
-                sections.extend(SectionMapEntry.model_validate(row) for row in saved)
+                batch_results[batch_index] = [
+                    SectionMapEntry.model_validate(row) for row in saved
+                ]
                 completed_batch_count += 1
-                self._report_progress(
-                    12.0 + (48.0 * completed_batch_count / max(1, total_batch_count)),
-                    "Section mapping",
-                    completed_batch_count,
-                    total_batch_count,
-                    "batches",
+            else:
+                pending.append((batch_index, list(blocks), batch_key))
+
+        if completed_batch_count:
+            self._report_progress(
+                12.0 + (48.0 * completed_batch_count / max(1, total_batch_count)),
+                "Section mapping · resumed checkpoints",
+                completed_batch_count,
+                total_batch_count,
+                "batches",
+            )
+
+        def persist_section_batch(
+            result: tuple[int, list[SourceBlock], str, list[SectionMapEntry], list[dict[str, Any]]],
+        ) -> None:
+            nonlocal completed_batch_count
+            batch_index, blocks, batch_key, batch_sections, batch_audit = result
+            batch_results[batch_index] = batch_sections
+            recovery_audit.extend(batch_audit)
+            progress.setdefault("completed_batches", {})[batch_key] = {
+                "block_ids": [block.block_id for block in blocks],
+                "sections": [section.model_dump(mode="json") for section in batch_sections],
+            }
+            self._write_section_map_batch_progress(progress_path, progress)
+            completed_batch_count += 1
+            self._report_progress(
+                12.0 + (48.0 * completed_batch_count / max(1, total_batch_count)),
+                "Section mapping",
+                completed_batch_count,
+                total_batch_count,
+                "batches",
+            )
+
+        max_workers = self._provider_concurrency(mode=mode, executor=executor)
+        if max_workers <= 1 or len(pending) <= 1:
+            for batch_index, blocks, batch_key in pending:
+                persist_section_batch(
+                    self._map_section_batch(
+                        batch_index=batch_index,
+                        blocks=blocks,
+                        batch_key=batch_key,
+                        artifact=artifact,
+                        executor=executor,
+                        mode=mode,
+                        profile_max_output=profile.max_output_tokens,
+                        model_context=model_context,
+                    )
                 )
-                continue
-            remaining = list(blocks)
-            batch_sections: list[SectionMapEntry] = []
+        else:
+            failures: list[tuple[int, BaseException]] = []
+            with ThreadPoolExecutor(
+                max_workers=min(max_workers, len(pending)),
+                thread_name_prefix="stage2-section",
+            ) as pool:
+                futures: dict[
+                    Future[
+                        tuple[
+                            int,
+                            list[SourceBlock],
+                            str,
+                            list[SectionMapEntry],
+                            list[dict[str, Any]],
+                        ]
+                    ],
+                    int,
+                ] = {
+                    pool.submit(
+                        self._map_section_batch,
+                        batch_index=batch_index,
+                        blocks=blocks,
+                        batch_key=batch_key,
+                        artifact=artifact,
+                        executor=executor,
+                        mode=mode,
+                        profile_max_output=profile.max_output_tokens,
+                        model_context=model_context,
+                    ): batch_index
+                    for batch_index, blocks, batch_key in pending
+                }
+                for future in as_completed(futures):
+                    try:
+                        persist_section_batch(future.result())
+                    except BaseException as exc:  # noqa: BLE001
+                        recovery_audit.extend(getattr(exc, "recovery_audit", []))
+                        failures.append((futures[future], exc))
+            if failures:
+                self._write_section_map_recovery_audit(document_id, mode, recovery_audit)
+                failures.sort(key=lambda item: item[0])
+                raise failures[0][1]
+
+        sections = [
+            section
+            for batch_index in range(total_batch_count)
+            for section in batch_results[batch_index]
+        ]
+        self._write_section_map_recovery_audit(document_id, mode, recovery_audit)
+        section_map = SectionMapResponse(
+            document_id=document_id,
+            sections=[
+                section.model_copy(
+                    update={
+                        "section_id": (
+                            "SEC-"
+                            + hashlib.sha256("|".join(section.source_block_ids).encode())
+                            .hexdigest()[:16]
+                            .upper()
+                        )
+                    }
+                )
+                for section in sections
+            ],
+        )
+        _validate_section_map(section_map, artifact)
+        return section_map
+
+    def _map_section_batch(
+        self,
+        *,
+        batch_index: int,
+        blocks: list[SourceBlock],
+        batch_key: str,
+        artifact: ParsedDocumentArtifact,
+        executor: RoutedExecutor,
+        mode: Stage2Mode,
+        profile_max_output: int,
+        model_context: int,
+    ) -> tuple[
+        int,
+        list[SourceBlock],
+        str,
+        list[SectionMapEntry],
+        list[dict[str, Any]],
+    ]:
+        """Map one independent source-block batch without mutating checkpoints."""
+
+        document_id = artifact.source_document.document_id
+        remaining = list(blocks)
+        batch_sections: list[SectionMapEntry] = []
+        all_audit: list[dict[str, Any]] = []
+        try:
             for completeness_attempt in range(3):
                 batch_audit: list[dict[str, Any]] = []
 
-                def _execute_batch(
+                def execute_batch(
                     *,
                     context: TaskContext,
                     user_payload: dict[str, Any],
-                    _executor: RoutedExecutor = executor,
-                    _mode: Stage2Mode = mode,
                 ) -> RoutedExecutionResult[Any]:
                     return self._execute(
-                        _executor,
+                        executor,
                         context=context,
                         prompt_name="section_map",
                         user_payload=user_payload,
                         response_model=SectionMapResponse,
                         prompt_version=SECTION_MAP_PROMPT_VERSION,
-                        mode=_mode,
+                        mode=mode,
                     )
 
-                def _build_context(
+                def build_context(
                     batch: list[SourceBlock],
                     metadata: dict[str, Any],
                     *,
@@ -729,7 +880,7 @@ class Stage2PipelineService:
                         metadata=dict(metadata),
                     )
 
-                def _build_payload(
+                def build_payload(
                     batch: list[SourceBlock],
                     metadata: dict[str, Any],
                     *,
@@ -751,80 +902,32 @@ class Stage2PipelineService:
                         document_id=document_id,
                         blocks=remaining,
                         artifact=artifact,
-                        execute=_execute_batch,
+                        execute=execute_batch,
                         parse=lambda result: _normalize_section_evidence(
                             _parsed(result, SectionMapResponse)
                         ),
                         validate_partial=_validate_partial_section_map,
-                        build_context=_build_context,
-                        build_payload=_build_payload,
-                        base_max_output=profile.max_output_tokens,
+                        build_context=build_context,
+                        build_payload=build_payload,
+                        base_max_output=profile_max_output,
                         model_context_window=model_context,
                         audit=batch_audit,
                     )
-                except ProviderBlockedError:
-                    recovery_audit.extend(batch_audit)
-                    self._write_section_map_recovery_audit(
-                        artifact.source_document.document_id,
-                        mode,
-                        recovery_audit,
-                    )
-                    raise
-                except SectionMapRecoveryExhausted:
-                    recovery_audit.extend(batch_audit)
-                    self._write_section_map_recovery_audit(
-                        artifact.source_document.document_id,
-                        mode,
-                        recovery_audit,
-                    )
-                    raise
-                recovery_audit.extend(batch_audit)
+                finally:
+                    all_audit.extend(batch_audit)
                 batch_sections.extend(partial_map.sections)
                 missing = _validate_partial_section_map(partial_map, remaining, artifact)
                 if not missing:
                     break
                 remaining = [block for block in remaining if block.block_id in missing]
             else:
-                self._write_section_map_recovery_audit(document_id, mode, recovery_audit)
                 raise ValueError("Section-map repair did not cover all supplied blocks")
-            batch_map = SectionMapResponse(
-                document_id=document_id,
-                sections=batch_sections,
-            )
+            batch_map = SectionMapResponse(document_id=document_id, sections=batch_sections)
             _validate_section_subset(batch_map, blocks, artifact)
-            sections.extend(batch_sections)
-            progress.setdefault("completed_batches", {})[batch_key] = {
-                "block_ids": [block.block_id for block in blocks],
-                "sections": [section.model_dump(mode="json") for section in batch_sections],
-            }
-            self._write_section_map_batch_progress(progress_path, progress)
-            completed_batch_count += 1
-            self._report_progress(
-                12.0 + (48.0 * completed_batch_count / max(1, total_batch_count)),
-                "Section mapping",
-                completed_batch_count,
-                total_batch_count,
-                "batches",
-            )
-        self._write_section_map_recovery_audit(document_id, mode, recovery_audit)
-        section_map = SectionMapResponse(
-            document_id=document_id,
-            sections=[
-                section.model_copy(
-                    update={
-                        "section_id": (
-                            "SEC-"
-                            + hashlib.sha256("|".join(section.source_block_ids).encode())
-                            .hexdigest()[:16]
-                            .upper()
-                        )
-                    }
-                )
-                for section in sections
-            ],
-        )
-        _validate_section_map(section_map, artifact)
-        return section_map
+            return batch_index, blocks, batch_key, batch_sections, all_audit
+        except (ProviderBlockedError, SectionMapRecoveryExhausted, ValueError) as exc:
+            setattr(exc, "recovery_audit", all_audit)  # noqa: B010
+            raise
 
     def _load_section_map_batch_progress(self, path: Path) -> dict[str, Any]:
         if not path.is_file():
@@ -1051,11 +1154,18 @@ class Stage2PipelineService:
             total_chunks,
             "chunks",
         )
-        for batch in _classification_batches(
-            model_chunks,
-            maximum=self.config.stage2_chunking.classification_batch_max,
-            max_context_tokens=self.config.stage2_chunking.max_context_pack_tokens,
-        ):
+        batches = list(
+            _classification_batches(
+                model_chunks,
+                maximum=self.config.stage2_chunking.classification_batch_max,
+                max_context_tokens=self.config.stage2_chunking.max_context_pack_tokens,
+            )
+        )
+
+        def classify_batch(
+            batch_index: int,
+            batch: list[StructureAwareChunk],
+        ) -> tuple[int, list[StructureAwareChunk], list[ChunkClassification], list[str]]:
             if executor is None:
                 response = ChunkClassificationBatch(
                     results=[_mock_chunk_classification(chunk) for chunk in batch]
@@ -1070,15 +1180,31 @@ class Stage2PipelineService:
                 batch,
                 response,
             )
-            self._runtime_warnings.extend(_validate_classification_batch(batch, response))
+            warnings = _validate_classification_batch(batch, response)
             response_by_id = {result.chunk_id: result for result in response.results}
-            results.extend(
+            normalized = [
                 _normalize_secondary_classification(
                     chunk,
                     response_by_id[chunk.chunk_id],
                 )
                 for chunk in batch
-            )
+            ]
+            return batch_index, batch, normalized, warnings
+
+        classified: dict[int, list[ChunkClassification]] = {}
+
+        def persist_classification(
+            result: tuple[
+                int,
+                list[StructureAwareChunk],
+                list[ChunkClassification],
+                list[str],
+            ],
+        ) -> None:
+            nonlocal completed_chunks
+            batch_index, batch, normalized, warnings = result
+            classified[batch_index] = normalized
+            self._runtime_warnings.extend(warnings)
             completed_chunks += len(batch)
             self._report_progress(
                 79.0 + 16.0 * completed_chunks / max(1, total_chunks),
@@ -1087,6 +1213,42 @@ class Stage2PipelineService:
                 total_chunks,
                 "chunks",
             )
+
+        max_workers = self._provider_concurrency(mode=mode, executor=executor)
+        if max_workers <= 1 or len(batches) <= 1:
+            for batch_index, batch in enumerate(batches):
+                persist_classification(classify_batch(batch_index, batch))
+        else:
+            failures: list[tuple[int, BaseException]] = []
+            with ThreadPoolExecutor(
+                max_workers=min(max_workers, len(batches)),
+                thread_name_prefix="stage2-chunk",
+            ) as pool:
+                futures: dict[
+                    Future[
+                        tuple[
+                            int,
+                            list[StructureAwareChunk],
+                            list[ChunkClassification],
+                            list[str],
+                        ]
+                    ],
+                    int,
+                ] = {
+                    pool.submit(classify_batch, batch_index, batch): batch_index
+                    for batch_index, batch in enumerate(batches)
+                }
+                for future in as_completed(futures):
+                    try:
+                        persist_classification(future.result())
+                    except BaseException as exc:  # noqa: BLE001
+                        failures.append((futures[future], exc))
+            if failures:
+                failures.sort(key=lambda item: item[0])
+                raise failures[0][1]
+
+        for batch_index in range(len(batches)):
+            results.extend(classified[batch_index])
         by_chunk = {result.chunk_id: result for result in results}
         return [by_chunk[chunk.chunk_id] for chunk in chunks]
 
@@ -1130,11 +1292,12 @@ class Stage2PipelineService:
         except ContextWindowExceeded:
             if len(batch) == 1:
                 chunk = batch[0]
-                self._runtime_warnings.append(
-                    "Chunk classification retained as explicit unresolved because "
-                    f"the single complete chunk exceeds the routed context gate: "
-                    f"{chunk.chunk_id}."
-                )
+                with self._state_lock:
+                    self._runtime_warnings.append(
+                        "Chunk classification retained as explicit unresolved because "
+                        f"the single complete chunk exceeds the routed context gate: "
+                        f"{chunk.chunk_id}."
+                    )
                 return ChunkClassificationBatch(
                     results=[_unresolved_oversized_chunk_classification(chunk)]
                 )
@@ -1180,24 +1343,26 @@ class Stage2PipelineService:
                 allow_model_fallback=False,
             )
         except Exception:
-            self._require_usage().failures += 1
+            with self._state_lock:
+                self._require_usage().failures += 1
             raise
-        usage = self._require_usage()
-        usage.cache_hits += int(result.cache_hit)
-        usage.provider_calls += int(not result.cache_hit)
-        usage.real_provider_calls += int(mode == "real" and not result.cache_hit)
-        usage.input_tokens += result.input_tokens or 0
-        usage.output_tokens += result.output_tokens or 0
-        usage.maximum_full_request_tokens = max(
-            usage.maximum_full_request_tokens,
-            result.full_request_token_estimate,
-        )
-        usage.soft_limit_exceeded_count += int(result.soft_limit_exceeded)
-        self._provider_runs.extend(result.provider_provenance)
-        usage.routes.append(
-            f"{context.task_type.value}:{result.route_decision.model_tier.value}:"
-            f"{result.route_decision.thinking_mode.value}"
-        )
+        with self._state_lock:
+            usage = self._require_usage()
+            usage.cache_hits += int(result.cache_hit)
+            usage.provider_calls += int(not result.cache_hit)
+            usage.real_provider_calls += int(mode == "real" and not result.cache_hit)
+            usage.input_tokens += result.input_tokens or 0
+            usage.output_tokens += result.output_tokens or 0
+            usage.maximum_full_request_tokens = max(
+                usage.maximum_full_request_tokens,
+                result.full_request_token_estimate,
+            )
+            usage.soft_limit_exceeded_count += int(result.soft_limit_exceeded)
+            self._provider_runs.extend(result.provider_provenance)
+            usage.routes.append(
+                f"{context.task_type.value}:{result.route_decision.model_tier.value}:"
+                f"{result.route_decision.thinking_mode.value}"
+            )
         return result
 
     def _metadata_with_provider_runs(

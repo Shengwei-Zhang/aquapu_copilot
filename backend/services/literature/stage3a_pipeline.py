@@ -6,7 +6,9 @@ import hashlib
 import json
 import math
 import re
+import threading
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, TypeVar
@@ -288,6 +290,7 @@ class Stage3APipelineService:
         self._strict_completeness_provider_once = False
         self._approved_provider_unit_ids: set[str] = set()
         self._on_progress = on_progress
+        self._state_lock = threading.RLock()
 
     def _report_progress(
         self,
@@ -299,6 +302,69 @@ class Stage3APipelineService:
     ) -> None:
         if self._on_progress is not None:
             self._on_progress(percent, phase, completed, total, unit)
+
+    def _provider_concurrency(
+        self,
+        *,
+        mode: Stage3AMode,
+        executor: RoutedExecutor | None,
+    ) -> int:
+        """Return the bounded number of independent provider packs to run."""
+
+        if mode != "real" or executor is None:
+            return 1
+        return max(
+            1,
+            min(
+                self.settings.deepseek_max_concurrency,
+                self.settings.deepseek_pro_max_concurrency,
+            ),
+        )
+
+    @staticmethod
+    def _merge_batch_state(target: _BatchState, source: _BatchState) -> None:
+        target.candidates.extend(source.candidates)
+        target.issues.extend(source.issues)
+
+    @staticmethod
+    def _seed_batch_registry(target: _BatchState, source: _BatchState) -> None:
+        """Give one parallel pack a read-only snapshot of prior-wave dependencies."""
+
+        target.local_sample_status = dict(source.local_sample_status)
+        target.local_method_status = dict(source.local_method_status)
+        target.local_to_candidate = dict(source.local_to_candidate)
+        target.sample_code_by_local = dict(source.sample_code_by_local)
+
+    @staticmethod
+    def _rebuild_batch_registry(state: _BatchState) -> None:
+        """Rebuild cross-pack dependency IDs after deterministic result ordering."""
+
+        state.local_sample_status.clear()
+        state.local_method_status.clear()
+        state.local_to_candidate.clear()
+        state.sample_code_by_local.clear()
+        for candidate in state.candidates:
+            if candidate.candidate_type == CandidateType.SAMPLE_MENTION:
+                try:
+                    mention = LocalSampleMention.model_validate(candidate.raw_payload)
+                except ValueError:
+                    continue
+                state.bind_sample(
+                    local_ref=mention.local_ref,
+                    sample_code_raw=mention.sample_code_raw,
+                    status=candidate.validation_status,
+                    candidate_id=candidate.candidate_id,
+                )
+            elif candidate.candidate_type == CandidateType.TEST_METHOD:
+                try:
+                    method = LocalTestMethod.model_validate(candidate.raw_payload)
+                except ValueError:
+                    continue
+                state.bind_method(
+                    local_ref=method.local_ref,
+                    status=candidate.validation_status,
+                    candidate_id=candidate.candidate_id,
+                )
 
     def run(
         self,
@@ -473,38 +539,42 @@ class Stage3APipelineService:
                 total_extraction_batches,
                 "batches",
             )
+            completed = progress.get("completed_batches") or {}
+            completed_packs = set(progress.get("completed_pack_keys") or [])
+            pending_batches: list[
+                tuple[int, Stage3AExtractorKind, list[CandidateContextPack], str, list[str]]
+            ] = []
+            resumed_indices: set[int] = set()
             for extraction_index, (kind, batch) in enumerate(planned_batches):
-                self._report_progress(
-                    5.0 + 65.0 * extraction_index / max(1, total_extraction_batches),
-                    f"Candidate extraction · {kind.value}",
-                    extraction_index,
-                    total_extraction_batches,
-                    "batches",
-                )
                 batch_id = _batch_id(kind, [pack.context_pack_id for pack in batch])
-                completed = progress.get("completed_batches") or {}
-                completed_packs = set(progress.get("completed_pack_keys") or [])
                 pack_keys = [f"{kind.value}:{pack.context_pack_id}" for pack in batch]
                 if batch_id in completed or (
                     pack_keys and all(key in completed_packs for key in pack_keys)
                 ):
-                    for pack in batch:
-                        pack_coverage.append(
-                            PackCoverage(
-                                context_pack_id=pack.context_pack_id,
-                                extractor_kind=kind,
-                                processed=True,
-                                candidate_count=sum(
-                                    1
-                                    for candidate in batch_state.candidates
-                                    if candidate.context_pack_id == pack.context_pack_id
-                                ),
-                                notes="resumed_from_batch_progress",
-                            )
-                        )
+                    resumed_indices.add(extraction_index)
                     continue
-                before_count = len(batch_state.candidates)
-                before_issue_count = len(batch_state.issues)
+                pending_batches.append((extraction_index, kind, batch, batch_id, pack_keys))
+
+            finished_count = len(resumed_indices)
+            if finished_count:
+                self._report_progress(
+                    5.0 + 65.0 * finished_count / max(1, total_extraction_batches),
+                    "Candidate extraction · resumed checkpoints",
+                    finished_count,
+                    total_extraction_batches,
+                    "batches",
+                )
+
+            def run_batch(
+                item: tuple[
+                    int, Stage3AExtractorKind, list[CandidateContextPack], str, list[str]
+                ],
+            ) -> tuple[
+                int, Stage3AExtractorKind, list[CandidateContextPack], str, list[str], _BatchState
+            ]:
+                extraction_index, kind, batch, batch_id, pack_keys = item
+                local_state = _BatchState()
+                self._seed_batch_registry(local_state, batch_state)
                 self._extract_batch(
                     kind=kind,
                     packs=batch,
@@ -512,10 +582,24 @@ class Stage3APipelineService:
                     ctx=ctx,
                     executor=executor,
                     mode=mode,
-                    state=batch_state,
+                    state=local_state,
                 )
-                new_candidates = batch_state.candidates[before_count:]
-                new_issues = batch_state.issues[before_issue_count:]
+                return extraction_index, kind, batch, batch_id, pack_keys, local_state
+
+            def persist_batch_result(
+                result: tuple[
+                    int,
+                    Stage3AExtractorKind,
+                    list[CandidateContextPack],
+                    str,
+                    list[str],
+                    _BatchState,
+                ],
+            ) -> None:
+                nonlocal finished_count
+                extraction_index, kind, batch, batch_id, pack_keys, local_state = result
+                new_candidates = local_state.candidates
+                new_issues = local_state.issues
                 candidate_payloads = [
                     candidate.model_dump(mode="json") for candidate in new_candidates
                 ]
@@ -542,6 +626,67 @@ class Stage3APipelineService:
                     if key not in progress["completed_pack_keys"]:
                         progress["completed_pack_keys"].append(key)
                 self._write_batch_progress(progress_path, progress)
+                finished_count += 1
+                self._report_progress(
+                    5.0 + 65.0 * finished_count / max(1, total_extraction_batches),
+                    f"Candidate extraction · {kind.value}",
+                    finished_count,
+                    total_extraction_batches,
+                    "batches",
+                )
+
+            max_workers = self._provider_concurrency(mode=mode, executor=executor)
+            # Preserve the original semantic dependency order while allowing
+            # independent packs within each kind to overlap:
+            # sample/formulation -> procedure -> test/measurement.  This keeps
+            # ProcedureStep sample links available without serializing every
+            # provider request.
+            for wave_kind, _selected in extraction_plan:
+                wave = [item for item in pending_batches if item[1] == wave_kind]
+                if not wave:
+                    continue
+                wave_results: dict[int, _BatchState] = {}
+                failures: list[tuple[int, BaseException]] = []
+                if max_workers <= 1 or len(wave) <= 1:
+                    for item in wave:
+                        try:
+                            batch_result = run_batch(item)
+                            persist_batch_result(batch_result)
+                            wave_results[batch_result[0]] = batch_result[-1]
+                        except BaseException as exc:  # noqa: BLE001
+                            failures.append((item[0], exc))
+                else:
+                    with ThreadPoolExecutor(
+                        max_workers=min(max_workers, len(wave)),
+                        thread_name_prefix=f"stage3a-{wave_kind.value}",
+                    ) as pool:
+                        futures: dict[
+                            Future[
+                                tuple[
+                                    int,
+                                    Stage3AExtractorKind,
+                                    list[CandidateContextPack],
+                                    str,
+                                    list[str],
+                                    _BatchState,
+                                ]
+                            ],
+                            int,
+                        ] = {pool.submit(run_batch, item): item[0] for item in wave}
+                        for future in as_completed(futures):
+                            try:
+                                batch_result = future.result()
+                                persist_batch_result(batch_result)
+                                wave_results[batch_result[0]] = batch_result[-1]
+                            except BaseException as exc:  # noqa: BLE001
+                                failures.append((futures[future], exc))
+                for extraction_index in sorted(wave_results):
+                    self._merge_batch_state(batch_state, wave_results[extraction_index])
+                self._rebuild_batch_registry(batch_state)
+                if failures:
+                    failures.sort(key=lambda item: item[0])
+                    raise failures[0][1]
+            for extraction_index, (kind, batch) in enumerate(planned_batches):
                 for pack in batch:
                     pack_coverage.append(
                         PackCoverage(
@@ -552,6 +697,11 @@ class Stage3APipelineService:
                                 1
                                 for candidate in batch_state.candidates
                                 if candidate.context_pack_id == pack.context_pack_id
+                            ),
+                            notes=(
+                                "resumed_from_batch_progress"
+                                if extraction_index in resumed_indices
+                                else None
                             ),
                         )
                     )
@@ -1380,19 +1530,22 @@ class Stage3APipelineService:
             raise
         output_dir = self._output_dir(ctx.document_id, mode)
         output_dir.mkdir(parents=True, exist_ok=True)
-        (output_dir / "stage3a_extraction_recovery_audit.json").write_text(
-            json.dumps(
+        audit_path = output_dir / "stage3a_extraction_recovery_audit.json"
+        with self._state_lock:
+            try:
+                previous = json.loads(audit_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                previous = {}
+            attempts = list(previous.get("attempts") or [])
+            attempts.extend(audit)
+            _atomic_write_json(
+                audit_path,
                 {
                     "document_id": ctx.document_id,
                     "recovery_version": STAGE3A_EXTRACTION_RECOVERY_VERSION,
-                    "attempts": audit,
+                    "attempts": attempts,
                 },
-                ensure_ascii=False,
-                indent=2,
             )
-            + "\n",
-            encoding="utf-8",
-        )
         return response, run_ids
 
     def _ingest_sample(
@@ -2764,24 +2917,26 @@ class Stage3APipelineService:
                 parsed_result_validator=parsed_result_validator,
             )
         except Exception:
-            self._require_usage().failures += 1
+            with self._state_lock:
+                self._require_usage().failures += 1
             raise
-        usage = self._require_usage()
-        usage.cache_hits += int(result.cache_hit)
-        usage.provider_calls += int(not result.cache_hit)
-        usage.real_provider_calls += int(mode == "real" and not result.cache_hit)
-        usage.input_tokens += result.input_tokens or 0
-        usage.output_tokens += result.output_tokens or 0
-        usage.maximum_full_request_tokens = max(
-            usage.maximum_full_request_tokens,
-            result.full_request_token_estimate,
-        )
-        usage.soft_limit_exceeded_count += int(result.soft_limit_exceeded)
-        self._provider_runs.extend(result.provider_provenance)
-        usage.routes.append(
-            f"{context.task_type.value}:{result.route_decision.model_tier.value}:"
-            f"{result.route_decision.thinking_mode.value}"
-        )
+        with self._state_lock:
+            usage = self._require_usage()
+            usage.cache_hits += int(result.cache_hit)
+            usage.provider_calls += int(not result.cache_hit)
+            usage.real_provider_calls += int(mode == "real" and not result.cache_hit)
+            usage.input_tokens += result.input_tokens or 0
+            usage.output_tokens += result.output_tokens or 0
+            usage.maximum_full_request_tokens = max(
+                usage.maximum_full_request_tokens,
+                result.full_request_token_estimate,
+            )
+            usage.soft_limit_exceeded_count += int(result.soft_limit_exceeded)
+            self._provider_runs.extend(result.provider_provenance)
+            usage.routes.append(
+                f"{context.task_type.value}:{result.route_decision.model_tier.value}:"
+                f"{result.route_decision.thinking_mode.value}"
+            )
         return result
 
     def _executor(

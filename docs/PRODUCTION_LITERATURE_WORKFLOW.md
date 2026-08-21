@@ -170,8 +170,10 @@ the released evidence record.
 Register native-text sources as jobs, then select the ready jobs in the
 **Batches** tab. A batch freezes document order, target stage, per-document
 budgets, and an aggregate budget before it can start. Documents execute with
-provider concurrency 1. An ordinary parse, extraction, or validation failure is
-recorded against that document and does not discard successful sibling results.
+one active document worker. Within that document, independent Stage 2 and
+Stage 3A evidence packs use bounded provider concurrency. An ordinary parse,
+extraction, or validation failure is recorded against that document and does
+not discard successful sibling results.
 
 Each batch writes `batch.json` plus `batch_quality_report.json` beneath
 `data/real_data/literature/12_jobs/batches/`. The report separates valid,
@@ -190,7 +192,9 @@ approved.
 - The source hash determines the document ID; job IDs are unique.
 - Upload manifests are isolated per job and existing corpus manifests are not
   overwritten.
-- A process-wide execution lock keeps provider concurrency at one.
+- A process-wide execution lock prevents simultaneous document workers;
+  independent evidence packs inside the active document use the configured
+  bounded DeepSeek concurrency.
 - Every completed stage is validated before the next stage begins.
 - All real semantic stages share one `BudgetedRoutedProvider`; failed attempts
   cannot reset the document budget at a stage boundary.

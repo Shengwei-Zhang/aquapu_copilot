@@ -125,8 +125,8 @@ class Settings(BaseSettings):
     deepseek_flash_read_timeout_seconds: float = 120.0
     deepseek_pro_read_timeout_seconds: float = 240.0
     deepseek_pro_max_read_timeout_seconds: float = 300.0
-    deepseek_flash_max_concurrency: int = Field(default=2, ge=1, le=2)
-    deepseek_pro_max_concurrency: int = Field(default=1, ge=1, le=1)
+    deepseek_flash_max_concurrency: int = Field(default=4, ge=1, le=8)
+    deepseek_pro_max_concurrency: int = Field(default=3, ge=1, le=8)
     deepseek_allow_model_fallback: bool = False
     deepseek_enable_real_api_tests: bool = False
     aquapu_allow_real_api: bool = False
@@ -141,7 +141,7 @@ class Settings(BaseSettings):
     deepseek_complex_model: str | None = None
     deepseek_timeout_seconds: float = 60.0
     deepseek_max_retries: int = 2
-    deepseek_max_concurrency: int = Field(default=1, ge=1, le=2)
+    deepseek_max_concurrency: int = Field(default=3, ge=1, le=8)
     deepseek_backoff_seconds: float = 0.5
     deepseek_repair_retries: int = 1
     llm_cache_dir: Path = Path("./data/cache/llm")

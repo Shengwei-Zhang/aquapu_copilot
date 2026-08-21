@@ -592,6 +592,40 @@ def test_production_routing_profile_disables_default_pro_reasoning(
     assert decision.route_override is True
 
 
+@pytest.mark.parametrize(
+    ("document_type", "expected_profile"),
+    [
+        (DocumentType.JOURNAL_ARTICLE, "journal-flash-plus-pro-disabled"),
+        (DocumentType.PATENT, "patent-pro-disabled-with-medium-inheritance-only"),
+        (
+            DocumentType.MASTER_THESIS,
+            "thesis-local-projection-pro-disabled-with-medium-cross-chapter",
+        ),
+    ],
+)
+def test_job_start_applies_default_production_routing_profile(
+    tmp_path: Path,
+    document_type: DocumentType,
+    expected_profile: str,
+) -> None:
+    service = LiteratureProductionJobService(_settings(tmp_path))
+    created = service.create(
+        content=("Native text sample and method evidence. " * 80).encode(),
+        filename="source.txt",
+        title="Source",
+        document_type=document_type,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+
+    queued = service.start(
+        created.job_id,
+        LiteratureJobStartRequest(mode="mock-local", target_stage="stage2"),
+    )
+
+    assert queued.routing_profile == expected_profile
+
+
 def test_batch_contract_rejects_document_budgets_above_aggregate() -> None:
     with pytest.raises(ValueError, match="exceeds aggregate"):
         LiteratureBatchCreateRequest(

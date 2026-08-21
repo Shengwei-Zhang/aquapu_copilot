@@ -20,6 +20,7 @@ from typing import Any, Literal
 
 from backend.core.config import Settings
 from backend.domain.literature_jobs import (
+    DEFAULT_PRODUCTION_ROUTING_PROFILE,
     LiteratureAIFinalReviewRequest,
     LiteratureExecutionMode,
     LiteratureJobBudget,
@@ -368,13 +369,16 @@ class LiteratureProductionJobService:
                 raise LiteratureJobError("AQUAPU_ALLOW_REAL_API=true is required")
             if not self.settings.deepseek_api_key:
                 raise LiteratureJobError("DEEPSEEK_API_KEY is required")
+        routing_profile = request.routing_profile or DEFAULT_PRODUCTION_ROUTING_PROFILE.get(
+            current.document_type
+        )
         return self.store.update(
             job_id,
             status=LiteratureJobStatus.QUEUED,
             execution_mode=request.mode,
             target_stage=request.target_stage,
             budget=request.budget,
-            routing_profile=request.routing_profile,
+            routing_profile=routing_profile,
             ai_final_review_delegated=request.confirm_ai_final_review,
             ai_final_minimum_confidence=request.ai_final_minimum_confidence,
             stage_states=_complete_stage_state_contract(current.stage_states),

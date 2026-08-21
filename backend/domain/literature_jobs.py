@@ -16,6 +16,13 @@ PRODUCTION_ROUTING_PROFILES = {
     "thesis-local-projection-pro-disabled-with-medium-cross-chapter",
 }
 
+DEFAULT_PRODUCTION_ROUTING_PROFILE = {
+    DocumentType.JOURNAL_ARTICLE: "journal-flash-plus-pro-disabled",
+    DocumentType.PATENT: "patent-pro-disabled-with-medium-inheritance-only",
+    DocumentType.MASTER_THESIS: "thesis-local-projection-pro-disabled-with-medium-cross-chapter",
+    DocumentType.DOCTORAL_THESIS: "thesis-local-projection-pro-disabled-with-medium-cross-chapter",
+}
+
 
 class LiteratureJobStatus(StrEnum):
     PREFLIGHTING = "preflighting"

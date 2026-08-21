@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +14,7 @@ from pydantic import BaseModel
 
 from backend.domain.single_document_pipeline import RealAPIBudget
 from backend.llm.base import ProviderCallMetrics
-from backend.llm.budget import BudgetedRoutedProvider
+from backend.llm.budget import BudgetedRoutedProvider, ProviderBudgetExceeded
 from backend.llm.routing.executor import canonical_request_payload_hash
 from backend.services.literature.provider_raw_capture import (
     CAPTURE_POLICY_VERSION,
@@ -59,6 +61,42 @@ class _Provider:
         return self.content
 
 
+class _ConcurrentProvider:
+    def __init__(self) -> None:
+        self._state = threading.local()
+        self.barrier = threading.Barrier(2)
+
+    @property
+    def last_call_metrics(self) -> ProviderCallMetrics | None:
+        return getattr(self._state, "metrics", None)
+
+    def generate_routed(
+        self,
+        payload: dict[str, Any],
+        response_model: type[BaseModel],
+        *,
+        timeout_seconds: float,
+        max_retries: int,
+    ) -> str:
+        del payload, response_model, timeout_seconds, max_retries
+        self.barrier.wait(timeout=2)
+        self._state.metrics = ProviderCallMetrics(
+            model="deepseek-v4-pro",
+            latency_seconds=0.1,
+            retry_count=0,
+            repair_count=0,
+            input_character_count=40,
+            output_character_count=16,
+            success=True,
+            prompt_tokens=10,
+            completion_tokens=4,
+            provider_request_id=f"request-{threading.get_ident()}",
+            finish_reason="stop",
+            reasoning_content_length=0,
+        )
+        return '{"value":"ok"}'
+
+
 def _context() -> RawCaptureContext:
     return RawCaptureContext(
         document_id="DOC",
@@ -99,6 +137,41 @@ def test_raw_content_is_persisted_before_schema_validation(tmp_path: Path) -> No
     capture = provider.last_capture
     assert capture is not None
     assert Path(capture["artifact_path"]).is_file()
+
+
+def test_budget_reservations_allow_bounded_parallel_provider_calls() -> None:
+    provider = BudgetedRoutedProvider(
+        _ConcurrentProvider(),
+        RealAPIBudget(
+            max_billable_calls=2,
+            max_input_tokens=100,
+            max_output_tokens=20,
+        ),
+    )
+    payload = {"model": "deepseek-v4-pro", "max_tokens": 10, "messages": []}
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outputs = list(
+            pool.map(
+                lambda _: provider.generate_routed(
+                    payload,
+                    _Response,
+                    timeout_seconds=1,
+                    max_retries=0,
+                ),
+                range(2),
+            )
+        )
+
+    assert outputs == ['{"value":"ok"}', '{"value":"ok"}']
+    assert provider.snapshot()["billable_calls"] == 2
+    with pytest.raises(ProviderBudgetExceeded, match="max_billable_calls"):
+        provider.generate_routed(
+            payload,
+            _Response,
+            timeout_seconds=1,
+            max_retries=0,
+        )
 
 
 def test_note_validation_failure_keeps_raw_response(tmp_path: Path) -> None:
