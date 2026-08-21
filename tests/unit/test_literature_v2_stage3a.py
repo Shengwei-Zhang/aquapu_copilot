@@ -829,6 +829,161 @@ def test_batch_progress_embeds_and_hydrates_candidate_payloads(
     assert service._invalidate_unhydrated_batches(progress, state) is False
 
 
+def test_checkpoint_hydration_folds_exact_sample_aliases_from_overlapping_packs(
+    tmp_path: Path,
+) -> None:
+    base = ExtractionCandidate(
+        candidate_id="C-SAMPLE",
+        candidate_type=CandidateType.SAMPLE_MENTION,
+        document_id="DOC-1",
+        context_pack_id="PACK-2",
+        origin_context_pack_id="PACK-2",
+        supporting_context_pack_ids=["PACK-2"],
+        extraction_batch_id="BATCH-2",
+        raw_payload={
+            "local_ref": "S2",
+            "sample_code_raw": "PU1-2",
+            "sample_role": "unknown",
+            "creation_basis": "exact_sample_code",
+            "evidence_ids": ["EV-1"],
+            "source_quote": "PU1-2",
+            "reason": "Exact code in the second overlapping pack.",
+            "review_required": False,
+        },
+        evidence_ids=["EV-1"],
+        source_scope=CandidateSourceScope.PRIMARY,
+        validation_status=CandidateValidationStatus.VALIDATED,
+        disposition="mapped_existing_field",
+        provider_run_ids=["RUN-2"],
+        prompt_version="v2",
+        routing_policy_version="ds-routing-v1.4",
+        local_ref="S2",
+        sample_creation_basis="exact_sample_code",
+    )
+    alias = base.model_copy(
+        update={
+            "context_pack_id": "PACK-1",
+            "origin_context_pack_id": "PACK-1",
+            "supporting_context_pack_ids": ["PACK-1"],
+            "extraction_batch_id": "BATCH-1",
+            "raw_payload": {
+                **base.raw_payload,
+                "local_ref": "S1",
+                "reason": "Exact code in the first overlapping pack.",
+            },
+            "provider_run_ids": ["RUN-1"],
+            "local_ref": "S1",
+        }
+    )
+    progress = {
+        "completed_batches": {
+            "BATCH-2": {
+                "kind": "sample_formulation",
+                "pack_ids": ["PACK-2"],
+                "candidate_ids": ["C-SAMPLE"],
+                "candidates": [base.model_dump(mode="json")],
+                "issues": [],
+            },
+            "BATCH-1": {
+                "kind": "sample_formulation",
+                "pack_ids": ["PACK-1"],
+                "candidate_ids": ["C-SAMPLE"],
+                "candidates": [alias.model_dump(mode="json")],
+                "issues": [],
+            },
+        },
+        "completed_pack_keys": ["sample_formulation:PACK-2", "sample_formulation:PACK-1"],
+    }
+    state = _BatchState()
+    service = Stage3APipelineService(
+        Settings(project_root=Path(__file__).resolve().parents[2])
+    )
+
+    service._hydrate_batch_state_from_progress(state, progress, tmp_path)
+
+    assert len(state.candidates) == 1
+    merged = state.candidates[0]
+    assert merged.context_pack_id == "PACK-1"
+    assert merged.raw_payload["reason"] == "Exact code in the first overlapping pack."
+    assert merged.supporting_context_pack_ids == ["PACK-1", "PACK-2"]
+    assert merged.provider_run_ids == ["RUN-1", "RUN-2"]
+    assert state.sample_candidate_id("S1") == "C-SAMPLE"
+    assert state.sample_candidate_id("S2") == "C-SAMPLE"
+
+
+def test_checkpoint_hydration_rejects_semantically_different_sample_collision(
+    tmp_path: Path,
+) -> None:
+    base = ExtractionCandidate(
+        candidate_id="C-SAMPLE",
+        candidate_type=CandidateType.SAMPLE_MENTION,
+        document_id="DOC-1",
+        context_pack_id="PACK-1",
+        origin_context_pack_id="PACK-1",
+        supporting_context_pack_ids=["PACK-1"],
+        extraction_batch_id="BATCH-1",
+        raw_payload={
+            "local_ref": "S1",
+            "sample_code_raw": "PU1-2",
+            "sample_role": "example",
+            "creation_basis": "exact_sample_code",
+            "evidence_ids": ["EV-1"],
+            "source_quote": "PU1-2",
+            "reason": "Exact sample code in the first pack.",
+            "review_required": False,
+        },
+        evidence_ids=["EV-1"],
+        source_scope=CandidateSourceScope.PRIMARY,
+        validation_status=CandidateValidationStatus.VALIDATED,
+        disposition="mapped_existing_field",
+        provider_run_ids=["RUN-1"],
+        prompt_version="v2",
+        routing_policy_version="ds-routing-v1.4",
+        local_ref="S1",
+        sample_creation_basis="exact_sample_code",
+    )
+    conflicting = base.model_copy(
+        update={
+            "context_pack_id": "PACK-2",
+            "origin_context_pack_id": "PACK-2",
+            "supporting_context_pack_ids": ["PACK-2"],
+            "extraction_batch_id": "BATCH-2",
+            "raw_payload": {
+                **base.raw_payload,
+                "local_ref": "S2",
+                "sample_role": "control",
+            },
+            "provider_run_ids": ["RUN-2"],
+            "local_ref": "S2",
+        }
+    )
+    progress = {
+        "completed_batches": {
+            "BATCH-1": {
+                "kind": "sample_formulation",
+                "pack_ids": ["PACK-1"],
+                "candidate_ids": ["C-SAMPLE"],
+                "candidates": [base.model_dump(mode="json")],
+                "issues": [],
+            },
+            "BATCH-2": {
+                "kind": "sample_formulation",
+                "pack_ids": ["PACK-2"],
+                "candidate_ids": ["C-SAMPLE"],
+                "candidates": [conflicting.model_dump(mode="json")],
+                "issues": [],
+            },
+        },
+        "completed_pack_keys": ["sample_formulation:PACK-1", "sample_formulation:PACK-2"],
+    }
+    service = Stage3APipelineService(
+        Settings(project_root=Path(__file__).resolve().parents[2])
+    )
+
+    with pytest.raises(Stage3ABlockedError, match="same candidate_id"):
+        service._hydrate_batch_state_from_progress(_BatchState(), progress, tmp_path)
+
+
 def test_legacy_batch_without_candidate_payload_is_replayed(tmp_path: Path) -> None:
     progress = {
         "completed_batches": {

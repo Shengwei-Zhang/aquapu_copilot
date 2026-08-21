@@ -160,6 +160,78 @@ def _canonical_json_hash(payload: Any) -> str:
     ).hexdigest()
 
 
+def _merge_compatible_checkpoint_sample_mentions(
+    left: ExtractionCandidate,
+    right: ExtractionCandidate,
+) -> ExtractionCandidate | None:
+    """Fold the same exact sample assertion recovered from overlapping packs.
+
+    A sample candidate ID is intentionally evidence-bound and can therefore be
+    emitted by more than one overlapping context pack.  Pack-local refs and
+    verbatim reasons are provenance, not a second sample identity.  This fold is
+    deliberately narrow: any difference outside those provenance fields remains
+    a fail-closed candidate-ID collision.
+    """
+
+    if (
+        left.candidate_id != right.candidate_id
+        or left.candidate_type != CandidateType.SAMPLE_MENTION
+        or right.candidate_type != CandidateType.SAMPLE_MENTION
+        or left.document_id != right.document_id
+        or sorted(left.evidence_ids) != sorted(right.evidence_ids)
+    ):
+        return None
+
+    def semantic_payload(candidate: ExtractionCandidate) -> dict[str, Any]:
+        payload = candidate.model_dump(mode="json")
+        for key in (
+            "context_pack_id",
+            "origin_context_pack_id",
+            "supporting_context_pack_ids",
+            "extraction_batch_id",
+            "provider_run_ids",
+            "local_ref",
+        ):
+            payload.pop(key, None)
+        payload["evidence_ids"] = sorted(payload.get("evidence_ids") or [])
+        raw = dict(payload.get("raw_payload") or {})
+        raw.pop("local_ref", None)
+        raw.pop("reason", None)
+        if "evidence_ids" in raw:
+            raw["evidence_ids"] = sorted(raw.get("evidence_ids") or [])
+        payload["raw_payload"] = raw
+        return payload
+
+    if semantic_payload(left) != semantic_payload(right):
+        return None
+
+    base = min(
+        (left, right),
+        key=lambda candidate: (
+            str(candidate.context_pack_id),
+            str(candidate.extraction_batch_id),
+            _canonical_json_hash(candidate.model_dump(mode="json")),
+        ),
+    )
+    supporting_contexts = sorted(
+        {
+            *left.supporting_context_pack_ids,
+            *right.supporting_context_pack_ids,
+            left.context_pack_id,
+            right.context_pack_id,
+            *([left.origin_context_pack_id] if left.origin_context_pack_id else []),
+            *([right.origin_context_pack_id] if right.origin_context_pack_id else []),
+        }
+    )
+    return base.model_copy(
+        update={
+            "supporting_context_pack_ids": supporting_contexts,
+            "provider_run_ids": sorted({*left.provider_run_ids, *right.provider_run_ids}),
+            "evidence_ids": sorted(left.evidence_ids),
+        }
+    )
+
+
 def _atomic_write_json(path: Path, payload: Any) -> None:
     """Compatibility facade for frozen lineage modules and checkpoints."""
 
@@ -3373,6 +3445,7 @@ class Stage3APipelineService:
             candidate.candidate_id: _canonical_json_hash(candidate.model_dump(mode="json"))
             for candidate in state.candidates
         }
+        candidate_by_id = {candidate.candidate_id: candidate for candidate in state.candidates}
         seen_issue_ids = {issue.issue_id for issue in state.issues}
         stale_artifact_candidate_ids: set[str] = set()
         legacy_completeness_issues_ignored = 0
@@ -3389,12 +3462,34 @@ class Stage3APipelineService:
                 if source == "partial_artifact":
                     stale_artifact_candidate_ids.add(candidate.candidate_id)
                     return
-                raise Stage3ABlockedError(
-                    f"same candidate_id has different checkpoint payload: {candidate.candidate_id}"
+                existing = candidate_by_id[candidate.candidate_id]
+                merged = _merge_compatible_checkpoint_sample_mentions(existing, candidate)
+                if merged is None:
+                    raise Stage3ABlockedError(
+                        "same candidate_id has different checkpoint payload: "
+                        f"{candidate.candidate_id}"
+                    )
+                for index, prior in enumerate(state.candidates):
+                    if prior.candidate_id == candidate.candidate_id:
+                        state.candidates[index] = merged
+                        break
+                candidate_by_id[candidate.candidate_id] = merged
+                seen_candidate_payloads[candidate.candidate_id] = _canonical_json_hash(
+                    merged.model_dump(mode="json")
                 )
+                for alias in (existing, candidate):
+                    raw = alias.raw_payload or {}
+                    state.bind_sample(
+                        local_ref=str(alias.local_ref or alias.candidate_id),
+                        sample_code_raw=str(raw.get("sample_code_raw") or "") or None,
+                        status=merged.validation_status,
+                        candidate_id=merged.candidate_id,
+                    )
+                return
             if prior_hash is not None:
                 return
             seen_candidate_payloads[candidate.candidate_id] = payload_hash
+            candidate_by_id[candidate.candidate_id] = candidate
             state.candidates.append(candidate)
             if candidate.candidate_type == CandidateType.SAMPLE_MENTION:
                 local_ref = str(candidate.local_ref or candidate.candidate_id)
@@ -3970,7 +4065,7 @@ def validate_stage3a_artifact_set(output_dir: Path) -> dict[str, Any]:
     except (OSError, ValueError) as exc:
         return {"valid": False, "status": "corrupt", "issues": [str(exc)]}
     report_status = str(report.get("status") or "")
-    if report_status not in {"extracted", "planned", "budget_blocked"}:
+    if report_status not in {"extracted", "planned", "budget_blocked", "failed"}:
         issues.append(f"Unexpected Stage 3A status: {report_status}")
     ids = [row.get("candidate_id") for row in candidates]
     if len(ids) != len(set(ids)):
@@ -4056,6 +4151,13 @@ def validate_stage3a_artifact_set(output_dir: Path) -> dict[str, Any]:
                 "Stage 3A cumulative budget was exhausted after checkpointing; "
                 "resume with an expanded explicit cumulative budget."
             ],
+        }
+    if report_status == "failed":
+        report_errors = [str(item) for item in report.get("errors") or [] if str(item)]
+        return {
+            "valid": False,
+            "status": "failed",
+            "issues": report_errors or ["Stage 3A execution failed before completion."],
         }
     return {"valid": True, "status": "valid", "issues": []}
 

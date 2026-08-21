@@ -793,16 +793,22 @@ class LiteratureProductionJobService:
                         f"{stage.value} budget blocked; resume with an expanded explicit "
                         "cumulative budget"
                     )
+                validation_error = "; ".join(
+                    str(item) for item in validation.get("issues") or []
+                )
                 self._mark_stage(
                     job_id,
                     stage,
                     "failed",
                     artifact_dir=artifact_dir,
                     validation_status=validation_status,
-                    error="; ".join(str(item) for item in validation.get("issues") or []),
+                    error=validation_error,
                     completed_at=datetime.now(UTC),
                 )
-                raise LiteratureJobError(f"{stage.value} artifact validation failed")
+                raise LiteratureJobError(
+                    f"{stage.value} artifact validation failed"
+                    + (f": {validation_error}" if validation_error else "")
+                )
             self._mark_stage(
                 job_id,
                 stage,
