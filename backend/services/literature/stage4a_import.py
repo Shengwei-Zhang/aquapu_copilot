@@ -681,9 +681,20 @@ def build_reviewed_package(
     new_procedures: list[SynthesisProcedure] = []
     for procedure in package.procedures:
         cloned = copy.deepcopy(procedure)
+        # A reviewed package contains only accepted Samples.  Procedure-level
+        # assignments are inherited by steps whose own assignment is empty, so
+        # carrying rejected/deferred Sample IDs into the reviewed package would
+        # create a formal dependency orphan even when the accepted steps are
+        # otherwise valid.  Preserve only assignments that survived review.
+        cloned.sample_ids = [
+            sample_id
+            for sample_id in procedure.sample_ids
+            if sample_id in accepted_sample_ids
+        ]
         cloned.steps = [
             step for step in accepted_steps if step.procedure_id == procedure.procedure_id
         ]
-        new_procedures.append(cloned)
+        if cloned.steps:
+            new_procedures.append(cloned)
     reviewed.procedures = new_procedures
     return reviewed, stale_ids

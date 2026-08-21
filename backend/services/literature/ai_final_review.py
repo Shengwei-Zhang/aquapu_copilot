@@ -160,6 +160,18 @@ def _dependency_issue(
             for sample_id in entity.applies_to_sample_ids
         ):
             return "procedure_sample_dependency_not_ai_final_accepted"
+        if entity is not None and not entity.applies_to_sample_ids:
+            parent = next(
+                (
+                    item
+                    for item in package.procedures
+                    if item.procedure_id == entity.procedure_id
+                ),
+                None,
+            )
+            inherited_sample_ids = set(parent.sample_ids if parent is not None else [])
+            if not inherited_sample_ids.intersection(accepted_sample_ids):
+                return "procedure_sample_dependency_not_ai_final_accepted"
     elif decision.entity_type == "measurement":
         entity = next(
             (item for item in package.measurements if item.measurement_id == entity_id), None

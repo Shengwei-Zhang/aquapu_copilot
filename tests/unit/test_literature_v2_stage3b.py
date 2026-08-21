@@ -537,6 +537,48 @@ def test_procedure_unmapped_retained() -> None:
     assert all(row.status != ResolutionStatus.DROPPED for row in state.resolutions)
 
 
+def test_procedure_unmapped_rejects_unknown_canonical_field_code() -> None:
+    service = Stage3BPipelineService(
+        Settings(
+            _env_file=None,
+            project_root=PROJECT_ROOT,
+            literature_v2_config=PROJECT_ROOT / "config/literature_extraction_v2.yaml",
+            deepseek_routing_config=PROJECT_ROOT / "config/deepseek_routing.yaml",
+        )
+    )
+    from backend.domain.literature_stage3b import (
+        ProcedureDispositionProposal,
+        ProcedureDispositionResponse,
+    )
+
+    state = _State()
+    response = ProcedureDispositionResponse(
+        proposals=[
+            ProcedureDispositionProposal(
+                candidate_id="P-SOLVENT",
+                disposition="map_existing_process_field",
+                canonical_field_code="process_solvent_removal",
+                evidence_ids=["EV-1"],
+                reason="Rotary evaporation removes solvent.",
+            )
+        ]
+    )
+    service._apply_procedure_disposition(
+        "DOC-1",
+        [{"candidate_id": "P-SOLVENT", "evidence_ids": ["EV-1"], "raw_payload": {}}],
+        response,
+        state,
+    )
+
+    resolution = state.resolutions[0]
+    assert resolution.status == ResolutionStatus.UNRESOLVED
+    assert resolution.disposition == "invalid_canonical_field_code"
+    assert resolution.formal_entity_id is None
+    assert resolution.details["canonical_field_code"] is None
+    assert resolution.details["proposed_canonical_field_code"] == "process_solvent_removal"
+    assert resolution.details["field_dictionary_valid"] is False
+
+
 def test_chinese_relation_proposal_applied_with_evidence() -> None:
     service = Stage3BPipelineService(
         Settings(

@@ -37,7 +37,11 @@ from backend.domain.literature_stage3b import (
     Stage3BUsageReport,
 )
 from backend.domain.literature_v2 import ArtifactExecutionProvenance
-from backend.domain.pu_literature_fields import PU_FIELD_DICTIONARY_VERSION
+from backend.domain.pu_literature_fields import (
+    PU_FIELD_DICTIONARY_VERSION,
+    StorageCategory,
+    require_storage_category,
+)
 from backend.domain.single_document_pipeline import RealAPIBudget
 from backend.domain.unified_extraction_schemas import (
     PU_SEMANTIC_SCHEMA_VERSION,
@@ -833,10 +837,30 @@ class Stage3BPipelineService:
         for row in rows:
             proposal = proposals.get(row["candidate_id"])
             disposition = proposal.disposition if proposal else "evidence_valid_dictionary_gap"
+            proposed_field_code = proposal.canonical_field_code if proposal else None
+            field_code_valid = False
+            if proposed_field_code:
+                try:
+                    require_storage_category(
+                        proposed_field_code,
+                        StorageCategory.PROCEDURE_STEP,
+                    )
+                    field_code_valid = True
+                except ValueError:
+                    # LLM relation output is only a proposal.  Unknown or
+                    # category-incompatible codes remain reviewable sidecar
+                    # data and must never reach the formal ProcedureStep
+                    # constructor as if they were dictionary-backed facts.
+                    field_code_valid = False
             promote = (
                 disposition == "map_existing_process_field"
-                and proposal
-                and proposal.canonical_field_code
+                and proposed_field_code is not None
+                and field_code_valid
+            )
+            resolved_disposition = (
+                disposition
+                if field_code_valid or not proposed_field_code
+                else "invalid_canonical_field_code"
             )
             state.resolutions.append(
                 CandidateResolutionRecord(
@@ -845,7 +869,7 @@ class Stage3BPipelineService:
                     candidate_id=row["candidate_id"],
                     candidate_type="procedure_step",
                     status=(ResolutionStatus.PROMOTED if promote else ResolutionStatus.UNRESOLVED),
-                    disposition=disposition,
+                    disposition=resolved_disposition,
                     formal_entity_type="procedure_step" if promote else None,
                     formal_entity_id=(stable_id("STEP", row["candidate_id"]) if promote else None),
                     issue_codes=([] if promote else [Stage3BIssueCode.PROCEDURE_UNMAPPED_RETAINED]),
@@ -853,8 +877,10 @@ class Stage3BPipelineService:
                     details={
                         "procedure_unmapped": True,
                         "canonical_field_code": (
-                            proposal.canonical_field_code if proposal else None
+                            proposed_field_code if field_code_valid else None
                         ),
+                        "proposed_canonical_field_code": proposed_field_code,
+                        "field_dictionary_valid": field_code_valid,
                         "reason": proposal.reason if proposal else "retained_unmapped",
                         "unmapped_concept": (row.get("raw_payload") or {}).get("unmapped_concept")
                         or row.get("unmapped_concept"),

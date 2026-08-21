@@ -11,12 +11,17 @@ from openpyxl import Workbook
 from backend.core.config import Settings
 from backend.domain.literature_jobs import LiteratureAIFinalReviewRequest, LiteratureJobBudget
 from backend.domain.literature_stage4a import ReviewDecisionRecord, ReviewDecisionValue
-from backend.domain.unified_extraction_schemas import HumanReviewState, ReviewState
+from backend.domain.unified_extraction_schemas import (
+    HumanReviewState,
+    ReviewState,
+    canonical_document_package_payload,
+)
 from backend.services.literature.ai_final_review import (
     LiteratureAIFinalReviewError,
     LiteratureAIFinalReviewService,
     _carryforward_review_scope,
 )
+from backend.services.literature.release import validate_formal_package
 from backend.services.literature.run_lock import RunLock
 from backend.services.literature.stage4a_import import build_reviewed_package
 from tests.unit.test_literature_v2_stage4a import _synthetic_package
@@ -73,6 +78,45 @@ def test_ai_final_accepts_without_claiming_human_review() -> None:
     assert reviewed.test_methods[0].human_review_status == HumanReviewState.NOT_REVIEWED
     assert reviewed.measurements[0].human_review_status == HumanReviewState.NOT_REVIEWED
     assert reviewed.measurements[0].review_state == ReviewState.APPROVED
+
+
+def test_ai_final_filters_deferred_procedure_sample_assignments() -> None:
+    package = _synthetic_package()
+    deferred_sample = package.samples[0].model_copy(
+        update={
+            "sample_id": "SMP-DEFERRED",
+            "sample_code": "WBPU-deferred",
+            "normalized_sample_code": "wbpu-deferred",
+        }
+    )
+    package.samples.append(deferred_sample)
+    package.procedures[0].sample_ids = ["SMP-1", "SMP-DEFERRED"]
+    package.procedures[0].steps[0].applies_to_sample_ids = []
+    decisions = [
+        ReviewDecisionRecord(
+            decision_id="AIFDEC-SAMPLE",
+            review_row_id="RR-SAMPLE",
+            document_id="DOC-1",
+            entity_id="SMP-1",
+            entity_type="sample",
+            review_decision=ReviewDecisionValue.ACCEPT,
+            provenance="ai_final_reviewer",
+        ),
+        ReviewDecisionRecord(
+            decision_id="AIFDEC-STEP",
+            review_row_id="RR-STEP",
+            document_id="DOC-1",
+            entity_id="STEP-1",
+            entity_type="procedure_step",
+            review_decision=ReviewDecisionValue.ACCEPT,
+            provenance="ai_final_reviewer",
+        ),
+    ]
+
+    reviewed, _ = build_reviewed_package(package, decisions)
+
+    assert reviewed.procedures[0].sample_ids == ["SMP-1"]
+    assert validate_formal_package(canonical_document_package_payload(reviewed))["valid"]
 
 
 def test_ai_final_rejects_scanned_source_before_provider(tmp_path: Path) -> None:
