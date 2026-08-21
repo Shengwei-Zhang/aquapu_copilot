@@ -3969,8 +3969,9 @@ def validate_stage3a_artifact_set(output_dir: Path) -> dict[str, Any]:
         usage = json.loads((output_dir / "usage_report.json").read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         return {"valid": False, "status": "corrupt", "issues": [str(exc)]}
-    if report.get("status") not in {"extracted", "planned"}:
-        issues.append(f"Unexpected Stage 3A status: {report.get('status')}")
+    report_status = str(report.get("status") or "")
+    if report_status not in {"extracted", "planned", "budget_blocked"}:
+        issues.append(f"Unexpected Stage 3A status: {report_status}")
     ids = [row.get("candidate_id") for row in candidates]
     if len(ids) != len(set(ids)):
         issues.append("candidate_id values are not unique")
@@ -4043,11 +4044,20 @@ def validate_stage3a_artifact_set(output_dir: Path) -> dict[str, Any]:
             issues.append(f"checkpoint unreadable: {exc}")
     _ = issues_rows
     _ = batch_to_packs
-    return {
-        "valid": not issues,
-        "status": "valid" if not issues else "corrupt",
-        "issues": issues,
-    }
+    if issues:
+        return {"valid": False, "status": "corrupt", "issues": issues}
+    if report_status == "budget_blocked":
+        report_errors = [str(item) for item in report.get("errors") or [] if str(item)]
+        return {
+            "valid": False,
+            "status": "budget_blocked",
+            "issues": report_errors
+            or [
+                "Stage 3A cumulative budget was exhausted after checkpointing; "
+                "resume with an expanded explicit cumulative budget."
+            ],
+        }
+    return {"valid": True, "status": "valid", "issues": []}
 
 
 def _load_stage2_artifacts(stage2_dir: Path) -> dict[str, Any]:

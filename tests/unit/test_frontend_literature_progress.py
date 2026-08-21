@@ -1,5 +1,7 @@
 """Regression coverage for truthful literature job progress."""
 
+import pytest
+
 from frontend.literature_progress import (
     authoritative_source_jobs,
     literature_job_progress,
@@ -266,3 +268,29 @@ def test_failed_stage_is_explicit_without_inflating_progress() -> None:
     assert progress["fraction"] == 0.5
     assert progress["headline"].startswith("Failed at STAGE3A")
     assert progress["rows"][1]["error"] == "schema failure"
+
+
+def test_budget_blocked_stage_preserves_checkpoint_progress() -> None:
+    progress = literature_job_progress(
+        {
+            "status": "failed",
+            "target_stage": "stage4b_ai",
+            "stage_states": [
+                {"stage": "stage2", "status": "completed"},
+                {
+                    "stage": "stage3a",
+                    "status": "budget_blocked",
+                    "validation_status": "budget_blocked",
+                    "progress_percent": 61.0,
+                    "progress_completed": 19,
+                    "progress_total": 22,
+                    "progress_unit": "batches",
+                },
+            ],
+        }
+    )
+
+    assert progress["blocked_stage"] == "stage3a"
+    assert progress["headline"].startswith("Paused at STAGE3A")
+    assert progress["rows"][1]["progress"] == 61.0
+    assert progress["overall_percent"] == pytest.approx(26.8333333333)

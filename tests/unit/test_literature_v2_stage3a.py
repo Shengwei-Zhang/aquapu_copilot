@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -527,6 +528,36 @@ def test_mock_local_pipeline_and_corrupt_checkpoint(tmp_path: Path) -> None:
         and row["raw_payload"].get("sample_code_raw") == "WPU-HALLUC"
     ]
     assert validated_samples == []
+
+    report_path = first.output_dir / "stage3a_report.json"
+    checkpoint_path = first.output_dir / "stage3a_checkpoint.json"
+    original_checkpoint = checkpoint_path.read_bytes()
+    budget_blocked_report = json.loads(report_path.read_text(encoding="utf-8"))
+    budget_blocked_report["status"] = "budget_blocked"
+    budget_blocked_report["errors"] = ["ProviderBudgetExceeded: cumulative limit reached"]
+    report_path.write_text(
+        json.dumps(budget_blocked_report, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    checkpoint_payload = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+    checkpoint_payload["artifacts"]["stage3a_report"]["sha256"] = hashlib.sha256(
+        report_path.read_bytes()
+    ).hexdigest()
+    checkpoint_path.write_text(
+        json.dumps(checkpoint_payload, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    blocked_validation = validate_stage3a_artifact_set(first.output_dir)
+    assert blocked_validation == {
+        "valid": False,
+        "status": "budget_blocked",
+        "issues": ["ProviderBudgetExceeded: cumulative limit reached"],
+    }
+    report_path.write_text(
+        json.dumps(first.report.model_dump(mode="json"), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    checkpoint_path.write_bytes(original_checkpoint)
     second = service.run(
         document_id="DOC-MOCK",
         mode="mock-local",

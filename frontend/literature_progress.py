@@ -140,6 +140,7 @@ def literature_job_progress(job: dict[str, Any]) -> dict[str, Any]:
     current_stage_fraction = 0.0
     current_stage: str | None = None
     failed_stage: str | None = None
+    blocked_stage: str | None = None
     for stage in stages:
         state = raw_states.get(stage, {})
         stage_status = str(state.get("status") or "not_started")
@@ -153,6 +154,10 @@ def literature_job_progress(job: dict[str, Any]) -> dict[str, Any]:
         elif stage_status == "failed":
             failed_stage = stage
             stage_percent = min(100.0, max(0.0, float(state.get("progress_percent") or 0.0)))
+        elif stage_status == "budget_blocked":
+            blocked_stage = stage
+            stage_percent = min(100.0, max(0.0, float(state.get("progress_percent") or 0.0)))
+            current_stage_fraction = stage_percent / 100.0
         else:
             stage_percent = 0.0
         progress_completed = int(state.get("progress_completed") or 0)
@@ -182,6 +187,10 @@ def literature_job_progress(job: dict[str, Any]) -> dict[str, Any]:
         current_percent = float(current_state.get("progress_percent") or 0.0)
         current_phase = str(current_state.get("progress_phase") or STAGE_LABELS[current_stage])
         headline = f"Running {current_stage.upper()} · {current_phase} · {current_percent:.0f}%"
+    elif blocked_stage:
+        headline = (
+            f"Paused at {blocked_stage.upper()} · cumulative DeepSeek budget exhausted"
+        )
     elif failed_stage:
         headline = f"Failed at {failed_stage.upper()} · {STAGE_LABELS[failed_stage]}"
     elif status == "queued":
@@ -208,6 +217,7 @@ def literature_job_progress(job: dict[str, Any]) -> dict[str, Any]:
         "fraction": (completed + current_stage_fraction) / total if total else 0.0,
         "overall_percent": (100.0 * (completed + current_stage_fraction) / total if total else 0.0),
         "current_stage": current_stage,
+        "blocked_stage": blocked_stage,
         "terminal": status in TERMINAL_JOB_STATUSES,
         "rows": rows,
         # DeepSeek reports exact token usage with the completed response.  Until

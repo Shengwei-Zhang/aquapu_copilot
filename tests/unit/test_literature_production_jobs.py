@@ -368,6 +368,57 @@ def test_interrupted_job_accepts_provably_stale_stage_lock(tmp_path: Path) -> No
     assert any("Recovered interrupted API worker" in item for item in resumed.warnings)
 
 
+def test_stage3a_budget_exhaustion_is_resumable_not_corrupt(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = _settings(tmp_path)
+    service = LiteratureProductionJobService(settings)
+    created = service.create(
+        content=("Budget checkpoint source. " * 80).encode(),
+        filename="budget.txt",
+        title="Budget checkpoint source",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    queued = service.start(
+        created.job_id,
+        LiteratureJobStartRequest(mode="mock-local", target_stage="stage3a"),
+    )
+
+    monkeypatch.setattr(
+        "backend.services.literature.production_jobs.Stage2PipelineService.run",
+        lambda *_args, **_kwargs: None,
+    )
+    monkeypatch.setattr(
+        "backend.services.literature.production_jobs.Stage3APipelineService.run",
+        lambda *_args, **_kwargs: None,
+    )
+    monkeypatch.setattr(
+        "backend.services.literature.production_jobs.validate_stage2_artifact_set",
+        lambda *_args, **_kwargs: {"valid": True, "status": "valid", "issues": []},
+    )
+    monkeypatch.setattr(
+        "backend.services.literature.production_jobs.validate_stage3a_artifact_set",
+        lambda *_args, **_kwargs: {
+            "valid": False,
+            "status": "budget_blocked",
+            "issues": ["ProviderBudgetExceeded: cumulative limit reached"],
+        },
+    )
+
+    result = service.run(queued.job_id)
+    stage3a = next(item for item in result.stage_states if item.stage == "stage3a")
+
+    assert result.status == "failed"
+    assert stage3a.status == "budget_blocked"
+    assert stage3a.validation_status == "budget_blocked"
+    assert stage3a.error == "ProviderBudgetExceeded: cumulative limit reached"
+    assert stage3a.progress_phase == "Paused: cumulative budget exhausted"
+    assert "artifact validation failed" not in "\n".join(result.errors)
+
+
 def test_production_job_can_run_through_delegated_ai_final_stage(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

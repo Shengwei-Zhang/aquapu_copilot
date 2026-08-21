@@ -206,6 +206,12 @@ def _render_literature_progress_panel(record: dict[str, Any]) -> None:
             hide_index=True,
             width="stretch",
         )
+        if progress.get("blocked_stage"):
+            st.warning(
+                "This run stopped at a safe checkpoint because its cumulative DeepSeek "
+                "budget was exhausted. Increase the cumulative limits and resume this same "
+                "job; completed responses remain cached and will not be rerun."
+            )
         if not progress["terminal"]:
             st.caption(
                 "Auto-refreshing every 2 seconds. Provider usage is committed after each "

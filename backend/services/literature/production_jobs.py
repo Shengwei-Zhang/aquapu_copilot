@@ -771,12 +771,34 @@ class LiteratureProductionJobService:
                     },
                 )
             if not bool(validation.get("valid")):
+                validation_status = str(validation.get("status") or "invalid")
+                if validation_status == "budget_blocked":
+                    budget_error = "; ".join(
+                        str(item) for item in validation.get("issues") or []
+                    ) or (
+                        f"{stage.value} cumulative budget was exhausted after checkpointing; "
+                        "resume with an expanded explicit cumulative budget"
+                    )
+                    self._mark_stage(
+                        job_id,
+                        stage,
+                        "budget_blocked",
+                        artifact_dir=artifact_dir,
+                        validation_status="budget_blocked",
+                        error=budget_error,
+                        progress_phase="Paused: cumulative budget exhausted",
+                        completed_at=datetime.now(UTC),
+                    )
+                    raise LiteratureJobError(
+                        f"{stage.value} budget blocked; resume with an expanded explicit "
+                        "cumulative budget"
+                    )
                 self._mark_stage(
                     job_id,
                     stage,
                     "failed",
                     artifact_dir=artifact_dir,
-                    validation_status=str(validation.get("status") or "invalid"),
+                    validation_status=validation_status,
                     error="; ".join(str(item) for item in validation.get("issues") or []),
                     completed_at=datetime.now(UTC),
                 )
