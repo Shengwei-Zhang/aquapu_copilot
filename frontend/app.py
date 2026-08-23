@@ -67,6 +67,7 @@ from frontend.api_client import (
     start_literature_job,
     train_property_model,
 )
+from frontend.assistant_citations import build_citation_view, reference_html
 from frontend.runtime import apply_secrets_to_environment, start_local_backend
 
 # Streamlit reruns the entrypoint in the same interpreter and can otherwise retain
@@ -1113,16 +1114,16 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
     question = st.text_area(
         "Question",
         value=(
-            "Using only reviewed evidence, summarize the documented formulation and "
-            "ordered preparation steps for EX1-ADHESIVE "
-            "(SMP-B3AB2E10516FBF2B). Clearly separate reported amounts and process "
-            "conditions from information that is missing or unresolved."
+            "Using only reviewed evidence, summarize the documented formulation, "
+            "prepolymer preparation conditions, and measured mechanical properties for "
+            "WBPU/MLA-0 (SMP-C7DF995DDA90028C). Report values and units exactly as "
+            "documented, and clearly identify anything missing or unresolved."
         ),
         height=100,
     )
     st.caption(
-        "Suggested high-coverage procedure case · EX1-ADHESIVE · reviewed patent "
-        "PAT-666252D84970"
+        "Suggested complete formal case · WBPU/MLA-0 · reviewed journal "
+        "LIT-1424950D5CED · formulation, process, methods, and measurements available"
     )
     route_label = st.selectbox(
         "Analysis mode",
@@ -1200,8 +1201,15 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
 
         answer_tab, trace_tab = st.tabs(["Evidence-grounded answer", "Evidence trace"])
         with answer_tab:
+            conclusion_html, references = build_citation_view(
+                str(answer["conclusion"]),
+                list(answer.get("sources", [])),
+            )
             st.markdown("#### Answer")
-            st.markdown(answer["conclusion"])
+            st.markdown(
+                f'<div id="assistant-answer">{conclusion_html}</div>',
+                unsafe_allow_html=True,
+            )
             missing = str(answer.get("conflicting_or_missing_evidence") or "").strip()
             if missing:
                 st.markdown("#### Missing or unresolved information")
@@ -1211,6 +1219,10 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
                 with st.expander("Suggested verification", expanded=False):
                     for item in verification:
                         st.markdown(f"- {item}")
+            if references:
+                st.markdown("#### References")
+                for reference in references:
+                    st.markdown(reference_html(reference), unsafe_allow_html=True)
             st.caption(
                 "The reading view intentionally omits raw retrieval dumps. Open "
                 "Evidence trace for the auditable source-level records."

@@ -221,19 +221,25 @@ def _generate_grounded_response(
     generation_client: TextGenerationClient,
 ) -> AssistantQueryResponse:
     allowed_ids = {item.source_id for item in citations}
+    allowed_citation_labels = sorted(
+        {_answer_citation_label(item) for item in citations}
+    )
     evidence = {
         "question": request.question,
         "experiment_evidence": experiment_evidence,
         "literature_evidence": literature_evidence,
         "allowed_source_ids": sorted(allowed_ids),
+        "allowed_citation_labels": allowed_citation_labels,
     }
     synthesis = generation_client.generate_structured(
         (
             "You are a materials R&D assistant. Use only the supplied evidence. "
             "Never invent values, mechanisms, experiments, or citations. Clearly distinguish "
             "observations from hypotheses and recommend controlled verification. "
-            "Every factual sentence in conclusion must end with one or more exact source "
-            "IDs in square brackets. "
+            "Every factual sentence in conclusion must end with one or more exact labels "
+            "from allowed_citation_labels in square brackets. Prefer the most specific "
+            "DOCUMENT#ENTITY or DOCUMENT#CHUNK label; do not shorten it to a document-only "
+            "label when a specific label is available. "
             "When the evidence contains numbered procedure steps, present them in numeric "
             "order and explicitly identify any missing or unresolved conditions. "
             "cited_source_ids must contain one or more exact IDs from allowed_source_ids; "
@@ -615,11 +621,23 @@ def _numeric_value(value: object) -> float | None:
 
 
 def _ensure_visible_citations(conclusion: str, source_ids: set[str]) -> str:
-    missing = [source_id for source_id in sorted(source_ids) if f"[{source_id}]" not in conclusion]
+    missing = [
+        source_id
+        for source_id in sorted(source_ids)
+        if f"[{source_id}]" not in conclusion and f"[{source_id}#" not in conclusion
+    ]
     if not missing:
         return conclusion
     markers = " ".join(f"[{source_id}]" for source_id in missing)
     return f"{conclusion.rstrip()}\n\nEvidence: {markers}"
+
+
+def _answer_citation_label(citation: AnswerCitation) -> str:
+    """Return the precise label exposed to the generation contract."""
+
+    if not citation.chunk_id:
+        return citation.source_id
+    return f"{citation.source_id}#{citation.chunk_id.rsplit(':', 1)[-1]}"
 
 
 def _detail_evidence(
