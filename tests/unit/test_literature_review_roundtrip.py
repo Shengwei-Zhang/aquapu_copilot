@@ -9,6 +9,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 from backend.core.config import Settings
+from backend.services.literature.release import validate_release_readiness
 from backend.services.literature.review_roundtrip import (
     LiteratureReviewRoundtripService,
     validate_authoritative_human_review_artifact_set,
@@ -111,6 +112,26 @@ def test_roundtrip_is_append_only_valid_and_idempotent(tmp_path: Path) -> None:
     assert first.revision_id == second.revision_id
     assert validate_stage4b_artifact_set(Path(first.artifact_dir))["valid"] is True
     assert (Path(first.artifact_dir) / "resume_proof.json").is_file()
+    reviewed_payload = json.loads(
+        (Path(first.artifact_dir) / "reviewed_document_package.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert validate_release_readiness(reviewed_payload)["valid"] is True
+    assert all(
+        item["data_release_status"] == "eda_ready"
+        for collection in (
+            "samples",
+            "test_methods",
+            "measurements",
+            "experiment_series",
+        )
+        for item in reviewed_payload.get(collection, [])
+    )
+    assert all(
+        item["calculation_status"] == "computed"
+        for item in reviewed_payload.get("derived_features", [])
+    )
 
 
 def test_authoritative_validator_accepts_hashed_legacy_layout(tmp_path: Path) -> None:

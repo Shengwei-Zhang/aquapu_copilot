@@ -24,6 +24,7 @@ from backend.domain.pu_literature_fields import (
 )
 from backend.domain.unified_extraction_schemas import (
     PU_SEMANTIC_SCHEMA_VERSION,
+    DataReleaseState,
     DocumentPackage,
     EvidenceAnchor,
     FormulationFact,
@@ -577,6 +578,7 @@ def _promote_candidate(
             identity_evidence_ids=list(record.evidence_ids),
             evidence=[evidence],
             human_review_status=HumanReviewState.MODIFIED,
+            data_release_status=DataReleaseState.EDA_READY,
             schema_version=PU_SEMANTIC_SCHEMA_VERSION,
             field_dictionary_version=PU_FIELD_DICTIONARY_VERSION,
         )
@@ -658,6 +660,7 @@ def _promote_candidate(
             evidence_ids=list(record.evidence_ids),
             canonical_property_code=field_code,
             human_review_status=HumanReviewState.MODIFIED,
+            data_release_status=DataReleaseState.EDA_READY,
             schema_version=PU_SEMANTIC_SCHEMA_VERSION,
             field_dictionary_version=PU_FIELD_DICTIONARY_VERSION,
         )
@@ -684,6 +687,7 @@ def _promote_candidate(
             canonical_property_code=field_code,
             normalization_status=NormalizationStatus.NOT_REQUESTED,
             human_review_status=HumanReviewState.MODIFIED,
+            data_release_status=DataReleaseState.EDA_READY,
             schema_version=PU_SEMANTIC_SCHEMA_VERSION,
             field_dictionary_version=PU_FIELD_DICTIONARY_VERSION,
         )

@@ -69,6 +69,7 @@ from frontend.api_client import (
 )
 from frontend.assistant_citations import build_citation_view, reference_html
 from frontend.runtime import apply_secrets_to_environment, start_local_backend
+from frontend.workbook_preflight import workbook_preflight_view
 
 # Streamlit reruns the entrypoint in the same interpreter and can otherwise retain
 # an older helper signature after a source update. These modules are pure UI
@@ -1114,16 +1115,20 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
     question = st.text_area(
         "Question",
         value=(
-            "Using only reviewed evidence, summarize the documented formulation, "
-            "prepolymer preparation conditions, and measured mechanical properties for "
-            "WBPU/MLA-0 (SMP-C7DF995DDA90028C). Report values and units exactly as "
-            "documented, and clearly identify anything missing or unresolved."
+            "Using only reviewed formal evidence, produce a complete experiment dossier "
+            "for EX1-ADHESIVE (SMP-B3AB2E10516FBF2B). Organize the answer into: "
+            "sample identity; every documented formulation component with exact value "
+            "and unit; every linked preparation step in sequence; every test method with "
+            "documented substrates and conditions; every measured performance result "
+            "with exact value and unit; and missing or unresolved information. Do not "
+            "omit supplied entities or infer unreported details."
         ),
-        height=100,
+        height=150,
     )
     st.caption(
-        "Suggested complete formal case · WBPU/MLA-0 · reviewed journal "
-        "LIT-1424950D5CED · formulation, process, methods, and measurements available"
+        "Suggested comprehensive formal case · EX1-ADHESIVE · reviewed patent "
+        "PAT-666252D84970 · 4 formulation facts · 4 ordered steps · "
+        "3 test methods · 3 measurements"
     )
     route_label = st.selectbox(
         "Analysis mode",
@@ -2890,14 +2895,26 @@ def _render_literature_workspace(
                 key=f"filled_review_{selected_review_job}",
             )
             if filled is not None:
-                filled_digest = hashlib.sha256(filled.getvalue()).hexdigest()
-                if st.button("Run read-only workbook preflight"):
+                filled_bytes = filled.getvalue()
+                filled_digest = hashlib.sha256(filled_bytes).hexdigest()
+                if st.button(
+                    "Run read-only workbook preflight",
+                    key=f"review_preflight_{selected_review_job}_{filled_digest[:12]}",
+                ):
                     try:
-                        result = preflight_literature_review(
-                            base_url,
-                            job_id=selected_review_job,
-                            filename=filled.name,
-                            content=filled.getvalue(),
+                        result = _run_ingestion_operation(
+                            running_label="Validating the completed workbook…",
+                            backend_step=(
+                                "Checking its fingerprint, protected fields, decisions, "
+                                "evidence, formulas, and dependency closure"
+                            ),
+                            completed_label="Read-only workbook preflight complete",
+                            operation=lambda: preflight_literature_review(
+                                base_url,
+                                job_id=selected_review_job,
+                                filename=filled.name,
+                                content=filled_bytes,
+                            ),
                         )
                         st.session_state["literature_review_preflight"] = {
                             "job_id": selected_review_job,
@@ -2915,17 +2932,79 @@ def _render_literature_workspace(
                     else None
                 )
                 if preflight is not None:
-                    st.json(preflight)
-                    if preflight.get("valid") and st.button(
-                        "Import explicit human decisions",
+                    preflight_view = workbook_preflight_view(preflight)
+                    st.markdown("##### Workbook preflight result")
+                    decision_columns = st.columns(5)
+                    for column, item in zip(
+                        decision_columns,
+                        preflight_view["decision_rows"],
+                        strict=True,
+                    ):
+                        column.metric(
+                            item["decision"].replace("_", " ").title(), item["count"]
+                        )
+
+                    if preflight_view["valid"]:
+                        st.success(
+                            "Preflight passed. The workbook is unchanged outside the allowed "
+                            "human-review columns and is ready for deterministic import."
+                        )
+                        st.info(
+                            "Next step: import the explicit human decisions below. Pending or "
+                            "deferred rows will remain unresolved; no provider call is made."
+                        )
+                    else:
+                        st.error(
+                            "Preflight failed. No decisions were imported and no reviewed "
+                            "package was created."
+                        )
+                        blocking = preflight_view["blocking_count"]
+                        warnings = preflight_view["warning_count"]
+                        st.caption(f"{blocking} blocking issue(s) · {warnings} warning(s)")
+                        if preflight_view["issue_summary_rows"]:
+                            st.dataframe(
+                                preflight_view["issue_summary_rows"],
+                                width="stretch",
+                                hide_index=True,
+                            )
+                        with st.expander("Show row-level issues"):
+                            detail_rows = preflight_view["issue_detail_rows"]
+                            if detail_rows:
+                                st.dataframe(
+                                    detail_rows,
+                                    width="stretch",
+                                    hide_index=True,
+                                    height=min(560, 72 + 35 * min(len(detail_rows), 14)),
+                                )
+                            else:
+                                st.caption("No row-level issue details were returned.")
+                        st.info(
+                            "Next step: return to a fresh downloaded review workbook, change "
+                            "only the documented human-review columns, save it as .xlsx, upload "
+                            "the corrected file, and run this preflight again."
+                        )
+
+                    with st.expander("Technical preflight report"):
+                        st.json(preflight)
+
+                    if preflight_view["valid"] and st.button(
+                        "Import reviewed decisions and reconcile",
                         type="primary",
+                        key=f"review_import_{selected_review_job}_{filled_digest[:12]}",
                     ):
                         try:
-                            imported = import_literature_review(
-                                base_url,
-                                job_id=selected_review_job,
-                                filename=filled.name,
-                                content=filled.getvalue(),
+                            imported = _run_ingestion_operation(
+                                running_label="Importing reviewed decisions…",
+                                backend_step=(
+                                    "Applying explicit decisions and reconciling the formal package"
+                                ),
+                                completed_label="Human review import complete",
+                                operation=lambda: import_literature_review(
+                                    base_url,
+                                    job_id=selected_review_job,
+                                    filename=filled.name,
+                                    content=filled_bytes,
+                                ),
                             )
                             st.session_state["literature_review_import"] = {
                                 "job_id": selected_review_job,
@@ -2940,7 +3019,15 @@ def _render_literature_workspace(
             imported_state = st.session_state.get("literature_review_import")
             imported = (
                 imported_state.get("result")
-                if imported_state and imported_state.get("job_id") == selected_review_job
+                if imported_state
+                and imported_state.get("job_id") == selected_review_job
+                and (
+                    (filled is None and imported_state.get("workbook_sha256") == "ai-final")
+                    or (
+                        filled is not None
+                        and imported_state.get("workbook_sha256") == filled_digest
+                    )
+                )
                 else None
             )
             if imported is not None:

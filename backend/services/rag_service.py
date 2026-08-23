@@ -240,6 +240,13 @@ def _generate_grounded_response(
             "from allowed_citation_labels in square brackets. Prefer the most specific "
             "DOCUMENT#ENTITY or DOCUMENT#CHUNK label; do not shorten it to a document-only "
             "label when a specific label is available. "
+            "When the evidence contains formal-release entities for one named Sample, "
+            "produce a complete audit-ready dossier with the headings Sample identity, "
+            "Formulation, Ordered procedure, Test methods, Performance results, and "
+            "Missing or unresolved information. Cover every supplied formal Sample, "
+            "Formulation, Procedure step, Test method, and Measurement entity exactly "
+            "once; preserve reported values and units verbatim and never fill a missing "
+            "condition. "
             "When the evidence contains numbered procedure steps, present them in numeric "
             "order and explicitly identify any missing or unresolved conditions. "
             "cited_source_ids must contain one or more exact IDs from allowed_source_ids; "
@@ -525,7 +532,11 @@ def _formal_entity_statement(
             or payload.get("canonical_property_code")
             or "unspecified property"
         )
-        return f"{sample_code} has a linked formal TestMethod for {property_name}."
+        details = _test_method_details(payload)
+        suffix = f"; documented conditions: {', '.join(details)}" if details else ""
+        return (
+            f"{sample_code} has a linked formal TestMethod for {property_name}{suffix}."
+        )
     property_name = (
         payload.get("property_name")
         or payload.get("canonical_property_code")
@@ -533,8 +544,43 @@ def _formal_entity_statement(
     )
     return (
         f"{sample_code} Measurement reports {property_name}"
-        f"{_value_suffix(payload.get('raw_value'), payload.get('raw_unit'))}."
+        f"{_value_suffix(payload.get('raw_value'), payload.get('raw_unit'))}"
+        f" using {entity.test_method_id or 'an unspecified TestMethod'}."
     )
+
+
+def _test_method_details(payload: dict[str, object]) -> list[str]:
+    """Return only explicitly documented method conditions in stable order."""
+
+    details: list[str] = []
+    substrate_pair = payload.get("substrate_pair")
+    if isinstance(substrate_pair, list):
+        substrates = [str(item) for item in substrate_pair if item]
+        if substrates:
+            details.append(f"substrates {' / '.join(substrates)}")
+    scalar_fields = (
+        ("conditioning_state", "conditioning"),
+        ("conditioning_medium", "medium"),
+        ("conditioning_duration", "conditioning duration"),
+        ("peel_angle", "angle"),
+        ("test_rate", "rate"),
+        ("test_temperature", "temperature"),
+        ("standard", "standard"),
+        ("instrument", "instrument"),
+    )
+    for field, label in scalar_fields:
+        value = payload.get(field)
+        if value is not None and value != "":
+            unit = "°" if field == "peel_angle" else ""
+            details.append(f"{label} {value}{unit}")
+    conditions = payload.get("conditions")
+    if isinstance(conditions, dict):
+        existing = " ".join(details).casefold()
+        for key, value in sorted(conditions.items()):
+            if value is None or value == "" or str(value).casefold() in existing:
+                continue
+            details.append(f"{str(key).replace('_', ' ')} {value}")
+    return details
 
 
 def _formal_entity_display_label(entity: FormalLiteratureEntity) -> str:

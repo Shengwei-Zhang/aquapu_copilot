@@ -44,7 +44,10 @@ from backend.services.artifact_io import (
 from backend.services.artifact_io import (
     sha256_file as _sha,
 )
-from backend.services.literature.release import validate_formal_package
+from backend.services.literature.release import (
+    validate_formal_package,
+    validate_release_readiness,
+)
 from backend.services.literature.stage3c_pipeline import validate_stage3c_artifact_set
 from backend.services.literature.stage4a_import import (
     ENTITY_SHEETS,
@@ -64,6 +67,22 @@ from backend.services.literature.stage4a_workbook import (
 
 class LiteratureReviewRoundtripError(RuntimeError):
     pass
+
+
+ROUNDTRIP_VERSION = "literature-stage4b-human-roundtrip-v2"
+ROUNDTRIP_REVISION_PREFIX = "human-roundtrip-v2"
+
+
+def _formal_reviewed_projection(package: Any) -> Any:
+    """Keep assessment-only derived records out of the formal release package."""
+
+    projected = package.model_copy(deep=True)
+    projected.derived_features = [
+        feature
+        for feature in projected.derived_features
+        if str(feature.calculation_status.value) == "computed"
+    ]
+    return projected
 
 
 def _workbook_change_issues(reference: Path, submitted: Path) -> list[dict[str, Any]]:
@@ -226,6 +245,14 @@ def validate_stage4b_artifact_set(output_dir: Path) -> dict[str, Any]:
         issues.append("provider_calls_nonzero")
     if report.get("document_id") != manifest.get("document_id"):
         issues.append("document_id_mismatch")
+    if report.get("version") == ROUNDTRIP_VERSION:
+        readiness = validate_release_readiness(package)
+        if not readiness.get("valid"):
+            issues.extend(
+                f"release_readiness:{value}" for value in readiness.get("errors") or []
+            )
+        if not validation.get("release_ready"):
+            issues.append("artifact_release_readiness_invalid")
     return {
         "valid": not issues,
         "status": "valid" if not issues else "corrupt",
@@ -471,16 +498,17 @@ class LiteratureReviewRoundtripService:
                     context["package"],
                     _missing,
                 )
+                reviewed = _formal_reviewed_projection(reviewed)
                 issues.extend(item.model_dump(mode="json") for item in promotion_issues)
                 if not any(
                     item.get("severity", "error") == "error" for item in issues
                 ):
-                    dependency_validation = validate_formal_package(
+                    dependency_validation = validate_release_readiness(
                         canonical_document_package_payload(reviewed)
                     )
                     issues.extend(
                         {
-                            "issue_code": "human_decision_dependency_conflict",
+                            "issue_code": "human_decision_release_conflict",
                             "message": value,
                             "severity": "error",
                         }
@@ -542,7 +570,7 @@ class LiteratureReviewRoundtripService:
             context["stage3c"] / "normalized_document_package.json"
         )
         digest = preflight.workbook_sha256
-        revision_id = f"human-roundtrip-{digest[:16]}"
+        revision_id = f"{ROUNDTRIP_REVISION_PREFIX}-{digest[:16]}"
         out = (
             self.settings.literature_v2_stage4b_root
             / "real"
@@ -598,6 +626,7 @@ class LiteratureReviewRoundtripService:
             context["package"],
             missing,
         )
+        reviewed = _formal_reviewed_projection(reviewed)
         issues.extend(promotion_issues)
         if any(item.severity == "error" for item in issues):
             raise LiteratureReviewRoundtripError("Missing-fact promotion validation failed")
@@ -612,6 +641,12 @@ class LiteratureReviewRoundtripService:
             raise LiteratureReviewRoundtripError(
                 "Reviewed formal package dependency validation failed: "
                 + ", ".join(formal_validation["errors"][:10])
+            )
+        release_validation = validate_release_readiness(package_payload)
+        if not release_validation["valid"]:
+            raise LiteratureReviewRoundtripError(
+                "Reviewed package release-readiness validation failed: "
+                + ", ".join(release_validation["errors"][:10])
             )
         workbook_path = out / "submitted_workbook.xlsx"
         if not workbook_path.exists():
@@ -635,8 +670,10 @@ class LiteratureReviewRoundtripService:
         _jsonl(out / "review_issues.jsonl", issues)
         _jsonl(out / "review_missing_facts.jsonl", missing)
         validation = {
-            "version": "literature-stage4b-artifact-validator-v1",
+            "version": "literature-stage4b-artifact-validator-v2",
             "valid": bool(formal_validation["valid"]),
+            "release_ready": bool(release_validation["valid"]),
+            "release_readiness_issues": release_validation["errors"],
             "formal_measurement_orphan": int(
                 formal_validation["formal_measurement_orphan"]
             ),
@@ -701,7 +738,7 @@ class LiteratureReviewRoundtripService:
             },
         )
         report = {
-            "version": "literature-stage4b-human-roundtrip-v1",
+            "version": ROUNDTRIP_VERSION,
             "status": "reviewed_with_pending" if unresolved_count else "reviewed_complete",
             "document_id": document_id,
             "revision_id": revision_id,
@@ -794,6 +831,30 @@ class LiteratureReviewRoundtripService:
         revision = data.get("active_revision") or data.get("revision")
         if not revision:
             raise LiteratureReviewRoundtripError("Active human-reviewed revision is missing")
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        readiness = validate_release_readiness(payload)
+        if not readiness.get("valid"):
+            workbook = directory / "submitted_workbook.xlsx"
+            if not workbook.is_file():
+                raise LiteratureReviewRoundtripError(
+                    "Active human-reviewed revision is not release-ready: "
+                    + ", ".join((readiness.get("errors") or [])[:10])
+                )
+            upgraded = self.import_review(
+                document_id=document_id,
+                workbook_content=workbook.read_bytes(),
+                filename=workbook.name,
+            )
+            upgraded_path = Path(upgraded.artifact_dir) / "reviewed_document_package.json"
+            upgraded_readiness = validate_release_readiness(
+                json.loads(upgraded_path.read_text(encoding="utf-8"))
+            )
+            if not upgraded_readiness.get("valid"):
+                raise LiteratureReviewRoundtripError(
+                    "Upgraded human-reviewed revision is not release-ready: "
+                    + ", ".join((upgraded_readiness.get("errors") or [])[:10])
+                )
+            return upgraded_path, upgraded.revision_id
         return path, str(revision)
 
     def migrate_legacy_human_review(

@@ -22,6 +22,7 @@ from backend.domain.literature_stage4a import (
 from backend.domain.pu_literature_fields import PU_FIELD_REGISTRY
 from backend.domain.unified_extraction_schemas import (
     CalculationStatus,
+    DataReleaseState,
     DerivedFeature,
     DocumentPackage,
     FormulationFact,
@@ -460,6 +461,21 @@ def _apply_correction_to_measurement(
     return Measurement.model_validate(payload)
 
 
+def _mark_formal_release_eligible(entity: Any) -> Any:
+    """Mark a human/AI-final reviewed entity as eligible for the formal plane.
+
+    Stage 3C deliberately defaults source entities to ``excluded``.  Once an
+    explicit review decision keeps an entity in the reviewed package, retaining
+    that upstream status makes the package internally contradictory: the entity
+    is formal by membership but excluded by metadata.  This transition changes
+    review/release metadata only; it never changes scientific content.
+    """
+
+    if hasattr(entity, "data_release_status"):
+        entity.data_release_status = DataReleaseState.EDA_READY
+    return entity
+
+
 def build_reviewed_package(
     package: DocumentPackage,
     decisions: list[ReviewDecisionRecord],
@@ -506,12 +522,12 @@ def build_reviewed_package(
                     sample.review_state = ReviewState.APPROVED
                     sample.llm_audit_status = "ai_final_approved"
                     sample.review_basis = "ai_final_evidence_bound_v1"
-                accepted_samples.append(sample)
+                accepted_samples.append(_mark_formal_release_eligible(sample))
             elif entity_type == "formulation_fact":
                 fact = copy.deepcopy(entity)
                 if decision.provenance == "human_reviewer":
                     fact.review_status = HumanReviewState.APPROVED
-                accepted_facts.append(fact)
+                accepted_facts.append(_mark_formal_release_eligible(fact))
             elif entity_type == "procedure_step":
                 step = copy.deepcopy(entity)
                 if decision.provenance == "human_reviewer":
@@ -520,7 +536,7 @@ def build_reviewed_package(
                     step.review_state = ReviewState.APPROVED
                     step.llm_audit_status = "ai_final_approved"
                     step.review_basis = "ai_final_evidence_bound_v1"
-                accepted_steps.append(step)
+                accepted_steps.append(_mark_formal_release_eligible(step))
             elif entity_type == "test_method":
                 method = copy.deepcopy(entity)
                 if decision.provenance == "human_reviewer":
@@ -529,7 +545,7 @@ def build_reviewed_package(
                     method.review_state = ReviewState.APPROVED
                     method.llm_audit_status = "ai_final_approved"
                     method.review_basis = "ai_final_evidence_bound_v1"
-                accepted_methods.append(method)
+                accepted_methods.append(_mark_formal_release_eligible(method))
             elif entity_type == "measurement":
                 measurement = copy.deepcopy(entity)
                 if decision.provenance == "human_reviewer":
@@ -538,13 +554,21 @@ def build_reviewed_package(
                     measurement.review_state = ReviewState.APPROVED
                     measurement.llm_audit_status = "ai_final_approved"
                     measurement.review_basis = "ai_final_evidence_bound_v1"
-                accepted_measurements.append(measurement)
+                accepted_measurements.append(_mark_formal_release_eligible(measurement))
         elif decision.review_decision == ReviewDecisionValue.CORRECT:
             changed_input_ids.add(entity_id)
             if entity_type == "formulation_fact":
-                accepted_facts.append(_apply_correction_to_fact(entity, decision))
+                accepted_facts.append(
+                    _mark_formal_release_eligible(
+                        _apply_correction_to_fact(entity, decision)
+                    )
+                )
             elif entity_type == "measurement":
-                accepted_measurements.append(_apply_correction_to_measurement(entity, decision))
+                accepted_measurements.append(
+                    _mark_formal_release_eligible(
+                        _apply_correction_to_measurement(entity, decision)
+                    )
+                )
             elif entity_type == "sample":
                 sample = copy.deepcopy(entity)
                 if decision.corrected_value is not None:
@@ -556,7 +580,7 @@ def build_reviewed_package(
                     sample.review_state = ReviewState.MODIFIED
                     sample.llm_audit_status = "ai_final_corrected"
                     sample.review_basis = "ai_final_evidence_bound_v1"
-                accepted_samples.append(sample)
+                accepted_samples.append(_mark_formal_release_eligible(sample))
             elif entity_type == "procedure_step":
                 step = copy.deepcopy(entity)
                 if decision.corrected_value is not None:
@@ -567,7 +591,7 @@ def build_reviewed_package(
                     step.review_state = ReviewState.MODIFIED
                     step.llm_audit_status = "ai_final_corrected"
                     step.review_basis = "ai_final_evidence_bound_v1"
-                accepted_steps.append(step)
+                accepted_steps.append(_mark_formal_release_eligible(step))
             elif entity_type == "test_method":
                 method = copy.deepcopy(entity)
                 if decision.corrected_value is not None:
@@ -578,7 +602,7 @@ def build_reviewed_package(
                     method.review_state = ReviewState.MODIFIED
                     method.llm_audit_status = "ai_final_corrected"
                     method.review_basis = "ai_final_evidence_bound_v1"
-                accepted_methods.append(method)
+                accepted_methods.append(_mark_formal_release_eligible(method))
 
     # Recompute derived features from approved/corrected inputs only.
     recomputed = compute_all_derived_features(
@@ -666,14 +690,18 @@ def build_reviewed_package(
     reviewed.derived_features = accepted_derived
     accepted_sample_ids = {item.sample_id for item in accepted_samples}
     reviewed.experiment_series = [
-        series.model_copy(
-            update={
-                "sample_ids": [
-                    sample_id
-                    for sample_id in series.sample_ids
-                    if sample_id in accepted_sample_ids
-                ]
-            }
+        _mark_formal_release_eligible(
+            series.model_copy(
+                update={
+                    "sample_ids": [
+                        sample_id
+                        for sample_id in series.sample_ids
+                        if sample_id in accepted_sample_ids
+                    ],
+                    "review_state": ReviewState.APPROVED,
+                    "human_review_status": HumanReviewState.APPROVED,
+                }
+            )
         )
         for series in package.experiment_series
         if any(sample_id in accepted_sample_ids for sample_id in series.sample_ids)
