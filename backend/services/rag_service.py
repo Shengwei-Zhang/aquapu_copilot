@@ -78,7 +78,13 @@ def answer_query(
 
     literature_evidence: list[str] = []
     retrieved: list[RetrievedChunk] = []
-    if route in {QueryRoute.LITERATURE_RAG, QueryRoute.MIXED_ANALYSIS}:
+    exact_formal_sample_match = _has_exact_formal_sample_match(
+        experiment_evidence,
+        citations,
+    )
+    if route in {QueryRoute.LITERATURE_RAG, QueryRoute.MIXED_ANALYSIS} and not (
+        route == QueryRoute.MIXED_ANALYSIS and exact_formal_sample_match
+    ):
         collections = {
             "synthetic": ("literature_chunks",),
             "real": ("literature_chunks_real", "literature_formal_entities"),
@@ -144,10 +150,17 @@ def answer_query(
         conclusion = "The structured dataset provides the following observed result."
 
     if request.corpus_source == "real":
-        missing = (
-            "Evidence comes from reviewed formal releases and may still use different "
-            "formulations, substrates, and test methods."
-        )
+        if exact_formal_sample_match:
+            missing = (
+                "The answer is restricted to the exact reviewed Sample and its linked "
+                "formal entities. Unlinked document passages and other documents were "
+                "not added as supporting evidence."
+            )
+        else:
+            missing = (
+                "Evidence comes from reviewed formal releases and may still use different "
+                "formulations, substrates, and test methods."
+            )
     elif request.corpus_source == "synthetic":
         missing = (
             "Evidence comes from synthetic demonstration sources and may use different "
@@ -221,6 +234,8 @@ def _generate_grounded_response(
             "observations from hypotheses and recommend controlled verification. "
             "Every factual sentence in conclusion must end with one or more exact source "
             "IDs in square brackets. "
+            "When the evidence contains numbered procedure steps, present them in numeric "
+            "order and explicitly identify any missing or unresolved conditions. "
             "cited_source_ids must contain one or more exact IDs from allowed_source_ids; "
             "do not include chunk suffixes."
         ),
@@ -235,10 +250,13 @@ def _generate_grounded_response(
         raise ValueError("Generated citations are empty or outside the retrieval whitelist.")
     selected_sources = [item for item in citations if item.source_id in cited_ids]
     conclusion = _ensure_visible_citations(synthesis.conclusion, cited_ids)
+    # Evidence shown to the user must be the verbatim, validator-approved retrieval
+    # result.  The generator may explain that evidence, but it must not erase,
+    # rewrite, or invent entries in either evidence channel.
     rendered = _render_markdown(
         conclusion,
-        synthesis.experiment_evidence,
-        synthesis.literature_evidence,
+        experiment_evidence,
+        literature_evidence,
         synthesis.conflicting_or_missing_evidence,
         synthesis.suggested_verification,
         selected_sources,
@@ -247,8 +265,8 @@ def _generate_grounded_response(
     return AssistantQueryResponse(
         route=route,
         conclusion=conclusion,
-        experiment_evidence=synthesis.experiment_evidence,
-        literature_evidence=synthesis.literature_evidence,
+        experiment_evidence=experiment_evidence,
+        literature_evidence=literature_evidence,
         conflicting_or_missing_evidence=synthesis.conflicting_or_missing_evidence,
         suggested_verification=synthesis.suggested_verification,
         sources=selected_sources,
@@ -313,6 +331,22 @@ def _formal_structured_evidence(
     return _formal_measurement_ranking_evidence(question, repository)
 
 
+def _has_exact_formal_sample_match(
+    evidence_lines: list[str],
+    citations: list[AnswerCitation],
+) -> bool:
+    """Return true when structured retrieval resolved one explicit formal Sample.
+
+    A mixed query with an exact Sample match must not silently broaden into global
+    semantic retrieval.  Broad retrieval remains available through the dedicated
+    literature route when the user intentionally wants related documents.
+    """
+
+    return any(line.startswith("**Sample**") for line in evidence_lines) and any(
+        citation.source_type == "formal_release_entity" for citation in citations
+    )
+
+
 def _formal_sample_evidence(
     question: str,
     repository: LiteratureReleaseRepository,
@@ -351,10 +385,10 @@ def _formal_sample_evidence(
     }
     entities = [
         detail.sample,
-        *detail.formulation_facts,
-        *detail.procedure_steps,
-        *detail.test_methods,
-        *detail.measurements,
+        *sorted(detail.formulation_facts, key=_formal_entity_sort_key),
+        *sorted(detail.procedure_steps, key=_formal_entity_sort_key),
+        *sorted(detail.test_methods, key=_formal_entity_sort_key),
+        *sorted(detail.measurements, key=_formal_entity_sort_key),
     ]
     evidence_lines: list[str] = []
     citations: list[AnswerCitation] = []
@@ -369,8 +403,12 @@ def _formal_sample_evidence(
         )
         if evidence is None:
             continue
+        label = _formal_entity_display_label(entity)
         statement = _formal_entity_statement(matched.sample_code, entity)
-        evidence_lines.append(f"{statement} [{matched.document_id}#{entity.entity_id}]")
+        evidence_lines.append(
+            f"**{label}** · {statement} "
+            f"[{matched.document_id}#{entity.entity_id}]"
+        )
         citations.append(
             AnswerCitation(
                 source_id=matched.document_id,
@@ -382,8 +420,6 @@ def _formal_sample_evidence(
                 relevance_score=1.0,
             )
         )
-        if len(evidence_lines) >= 8:
-            break
     return evidence_lines, citations
 
 
@@ -493,6 +529,59 @@ def _formal_entity_statement(
         f"{sample_code} Measurement reports {property_name}"
         f"{_value_suffix(payload.get('raw_value'), payload.get('raw_unit'))}."
     )
+
+
+def _formal_entity_display_label(entity: FormalLiteratureEntity) -> str:
+    """Return a stable user-facing group label for one reviewed entity."""
+
+    if entity.entity_type == "sample":
+        return "Sample"
+    if entity.entity_type == "formulation_fact":
+        return "Formulation"
+    if entity.entity_type == "procedure_step":
+        sequence = _sequence_number(entity.payload)
+        return f"Procedure step {sequence:g}" if sequence is not None else "Procedure step"
+    if entity.entity_type == "test_method":
+        return "Test method"
+    if entity.entity_type == "measurement":
+        return "Measurement"
+    return entity.entity_type.replace("_", " ").title()
+
+
+def _formal_entity_sort_key(entity: FormalLiteratureEntity) -> tuple[object, ...]:
+    """Sort formal evidence by process order and then by stable semantic identity."""
+
+    payload = entity.payload
+    if entity.entity_type == "procedure_step":
+        sequence = _sequence_number(payload)
+        return (
+            0 if sequence is not None else 1,
+            sequence if sequence is not None else float("inf"),
+            entity.entity_id,
+        )
+    semantic_name = str(
+        entity.canonical_field_code
+        or payload.get("canonical_property_code")
+        or payload.get("material_name_canonical")
+        or payload.get("material_name_raw")
+        or payload.get("property_name")
+        or ""
+    ).casefold()
+    return (semantic_name, entity.entity_id)
+
+
+def _sequence_number(payload: dict[str, object]) -> float | None:
+    value = payload.get("sequence", payload.get("step_order"))
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int | float):
+        return float(value)
+    if isinstance(value, str):
+        try:
+            return float(value.strip())
+        except ValueError:
+            return None
+    return None
 
 
 def _value_suffix(value: object, unit: object) -> str:
@@ -616,8 +705,12 @@ def _render_markdown(
     verification: list[str],
     sources: list[AnswerCitation],
 ) -> str:
-    experiment_text = "\n".join(f"- {item}" for item in experiments) or "- None."
-    literature_text = "\n".join(f"- {item}" for item in literature) or "- None."
+    experiment_text = "\n".join(f"- {item}" for item in experiments) or (
+        "- No structured experiment evidence was requested or retrieved for this route."
+    )
+    literature_text = "\n".join(f"- {item}" for item in literature) or (
+        "- No indexed literature evidence was requested or retrieved for this route."
+    )
     verification_text = "\n".join(f"- {item}" for item in verification)
     source_text = (
         "\n".join(
@@ -629,8 +722,8 @@ def _render_markdown(
     )
     return (
         f"## Conclusion\n{conclusion}\n\n"
-        f"## Evidence from experiments\n{experiment_text}\n\n"
-        f"## Evidence from literature\n{literature_text}\n\n"
+        f"## Structured evidence from reviewed records\n{experiment_text}\n\n"
+        f"## Evidence from indexed literature\n{literature_text}\n\n"
         f"## Conflicting or missing evidence\n{missing}\n\n"
         f"## Suggested verification\n{verification_text}\n\n"
         f"## Sources\n{source_text}"

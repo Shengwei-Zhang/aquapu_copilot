@@ -6,7 +6,9 @@ import importlib
 import io
 import json
 import os
+import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -153,6 +155,54 @@ def _run_ingestion_operation(
         backend_state.write(f"✅ {backend_step}")
         st.write("✅ Backend response validated")
         status.update(label=completed_label, state="complete", expanded=False)
+        return result
+
+
+def _assistant_progress(elapsed_seconds: float) -> tuple[float, str]:
+    """Return a bounded, truthful UI estimate while one assistant request is in flight."""
+
+    if elapsed_seconds < 0.75:
+        return 0.18, "Routing the question"
+    if elapsed_seconds < 2.0:
+        return 0.38, "Retrieving formal literature evidence"
+    if elapsed_seconds < 4.0:
+        return 0.58, "Ranking and validating source evidence"
+    estimated = min(0.92, 0.68 + (elapsed_seconds - 4.0) / 120.0)
+    return estimated, "Generating and validating the evidence-grounded answer"
+
+
+def _run_assistant_operation(operation: Callable[[], Any]) -> Any:
+    """Run an assistant request with visible progress while the backend is working."""
+
+    with st.status("Answering from reviewed evidence…", expanded=True) as status:
+        st.write("✅ Question and source scope prepared")
+        progress = st.progress(0.08, text="Submitting the evidence-grounded request")
+        current_step = st.empty()
+        started_at = time.monotonic()
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            future = executor.submit(operation)
+            while not future.done():
+                fraction, label = _assistant_progress(time.monotonic() - started_at)
+                progress.progress(
+                    fraction,
+                    text=f"{label} · live estimate",
+                )
+                current_step.caption(
+                    "The percentage advances while the synchronous retrieval and "
+                    "DeepSeek request are in flight; the final result is shown only "
+                    "after backend evidence validation."
+                )
+                time.sleep(0.25)
+            try:
+                result = future.result()
+            except Exception:
+                progress.progress(1.0, text="Assistant request failed")
+                current_step.write("❌ Backend request or answer validation failed")
+                status.update(label="Assistant request failed", state="error", expanded=True)
+                raise
+        progress.progress(1.0, text="Evidence-grounded answer validated")
+        current_step.write("✅ Retrieval, generation, and response validation completed")
+        status.update(label="Answer ready", state="complete", expanded=False)
         return result
 
 
@@ -1062,8 +1112,17 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
         return
     question = st.text_area(
         "Question",
-        value="What strategies may improve water resistance in waterborne polyurethane?",
+        value=(
+            "Using only reviewed evidence, summarize the documented formulation and "
+            "ordered preparation steps for EX1-ADHESIVE "
+            "(SMP-B3AB2E10516FBF2B). Clearly separate reported amounts and process "
+            "conditions from information that is missing or unresolved."
+        ),
         height=100,
+    )
+    st.caption(
+        "Suggested high-coverage procedure case · EX1-ADHESIVE · reviewed patent "
+        "PAT-666252D84970"
     )
     route_label = st.selectbox(
         "Analysis mode",
@@ -1073,6 +1132,12 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
             "Literature question",
             "Mixed analysis",
         ],
+        index=1,
+        help=(
+            "Structured experiment query is the safest default for a named Sample. "
+            "Mixed analysis may add related indexed passages only when no exact formal "
+            "Sample is resolved."
+        ),
     )
     route_mapping = {
         "Structured experiment query": "structured_data",
@@ -1089,12 +1154,15 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
         "Synthetic demo data": "synthetic",
     }
     if st.button("Ask R&D Assistant", type="primary"):
+        st.session_state.pop("assistant_answer", None)
         try:
-            st.session_state["assistant_answer"] = query_assistant(
-                base_url,
-                question=question,
-                route=route_mapping.get(route_label),
-                corpus_source=source_mapping[source_label],
+            st.session_state["assistant_answer"] = _run_assistant_operation(
+                lambda: query_assistant(
+                    base_url,
+                    question=question,
+                    route=route_mapping.get(route_label),
+                    corpus_source=source_mapping[source_label],
+                )
             )
         except httpx.HTTPError as exc:
             st.error(_http_error_message(exc))
@@ -1115,16 +1183,62 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
         else:
             st.info("Evidence-only response; no generation call was required.")
         st.caption(f"Route: {answer['route']} · Generation: {generation_status} · Model: {model}")
-        st.markdown(answer["rendered_markdown"])
-        if answer["sources"]:
-            with st.expander("Source quotes"):
-                for source in answer["sources"]:
-                    page = f", page {source['page_number']}" if source["page_number"] else ""
-                    st.markdown(
-                        f"**{source['source_id']} · {source['title']}{page} · "
-                        f"score {source['relevance_score']:.3f}**"
-                    )
-                    st.write(source["quote"])
+        coverage = st.columns(4)
+        coverage[0].metric(
+            "Reviewed records",
+            len(answer.get("experiment_evidence", [])),
+        )
+        coverage[1].metric(
+            "Indexed passages",
+            len(answer.get("literature_evidence", [])),
+        )
+        coverage[2].metric("Evidence traces", len(answer.get("sources", [])))
+        coverage[3].metric(
+            "Answer status",
+            "Insufficient" if answer["insufficient_evidence"] else "Grounded",
+        )
+
+        answer_tab, trace_tab = st.tabs(["Evidence-grounded answer", "Evidence trace"])
+        with answer_tab:
+            st.markdown("#### Answer")
+            st.markdown(answer["conclusion"])
+            missing = str(answer.get("conflicting_or_missing_evidence") or "").strip()
+            if missing:
+                st.markdown("#### Missing or unresolved information")
+                st.info(missing)
+            verification = answer.get("suggested_verification", [])
+            if verification:
+                with st.expander("Suggested verification", expanded=False):
+                    for item in verification:
+                        st.markdown(f"- {item}")
+            st.caption(
+                "The reading view intentionally omits raw retrieval dumps. Open "
+                "Evidence trace for the auditable source-level records."
+            )
+        with trace_tab:
+            if answer["sources"]:
+                st.dataframe(
+                    [
+                        {
+                            "source_id": source["source_id"],
+                            "title": source["title"],
+                            "source_type": source["source_type"],
+                            "page": source["page_number"],
+                            "entity_or_chunk": source["chunk_id"],
+                            "score": source["relevance_score"],
+                            "verbatim_quote": source["quote"],
+                        }
+                        for source in answer["sources"]
+                    ],
+                    width="stretch",
+                    hide_index=True,
+                )
+                st.caption(
+                    "Every row is an auditable source trace. Repeated document IDs are "
+                    "retained when they support different formal entities or chunks."
+                )
+            else:
+                st.info("No source trace was retrieved for this answer.")
 
 
 def _render_model_card(card: dict[str, Any]) -> None:

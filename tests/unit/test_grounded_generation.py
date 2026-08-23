@@ -96,3 +96,6 @@ def test_generated_conclusion_has_visible_source_identifier(db_session: Session)
     assert response.generation_status == "deepseek_generated"
     assert response.sources
     assert f"[{response.sources[0].source_id}]" in response.conclusion
+    assert response.experiment_evidence != ["Observed result."]
+    assert "highest available" in response.experiment_evidence[0]
+    assert "## Structured evidence from reviewed records" in response.rendered_markdown

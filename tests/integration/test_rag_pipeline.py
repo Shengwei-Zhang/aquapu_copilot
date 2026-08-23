@@ -27,6 +27,20 @@ from backend.services.rag_service import answer_query
 from backend.services.vector_store import ChromaVectorStore
 
 
+class RejectingVectorStore:
+    """Fail when an exact formal Sample query broadens into global retrieval."""
+
+    def query(
+        self,
+        question: str,
+        *,
+        top_k: int,
+        collections: tuple[str, ...] | None = None,
+    ) -> list[object]:
+        del question, top_k, collections
+        raise AssertionError("exact formal Sample unexpectedly queried the vector index")
+
+
 def test_offline_rag_ingests_retrieves_and_cites(
     db_session: Session,
     tmp_path: Path,
@@ -233,11 +247,12 @@ def test_real_structured_route_uses_formal_release_entities(
         review_artifact_path="review.json",
         reviewer="reviewer",
         status="released",
-        entity_count=2,
+        entity_count=11,
         evidence_count=1,
         manifest_json='{"review_authority":"human_roundtrip"}',
         created_at=datetime.now(UTC),
     )
+    sequence_by_suffix = [7, 2, 10, 1, 8, 3, 9, 4, 6, 5]
     entities = [
         LiteratureEntityRecord(
             release_id=release.release_id,
@@ -249,22 +264,25 @@ def test_real_structured_route_uses_formal_release_entities(
             searchable_text="WBPU/MLA-4",
             payload_json=json.dumps({"sample_code": "WBPU/MLA-4"}),
         ),
-        LiteratureEntityRecord(
-            release_id=release.release_id,
-            document_id=release.document_id,
-            entity_type="procedure_step",
-            entity_id="STEP-FORMAL-1",
-            sample_id="SMP-FORMAL-1",
-            evidence_ids_json='["EVD-FORMAL-1"]',
-            searchable_text="disperse the prepolymer in water",
-            payload_json=json.dumps(
-                {
-                    "sample_id": "SMP-FORMAL-1",
-                    "sequence": 1,
-                    "action": "Disperse the prepolymer in water.",
-                }
-            ),
-        ),
+        *[
+            LiteratureEntityRecord(
+                release_id=release.release_id,
+                document_id=release.document_id,
+                entity_type="procedure_step",
+                entity_id=f"STEP-FORMAL-{suffix:02d}",
+                sample_id="SMP-FORMAL-1",
+                evidence_ids_json='["EVD-FORMAL-1"]',
+                searchable_text=f"procedure action {sequence}",
+                payload_json=json.dumps(
+                    {
+                        "sample_id": "SMP-FORMAL-1",
+                        "sequence": sequence,
+                        "action": f"Perform procedure action {sequence}.",
+                    }
+                ),
+            )
+            for suffix, sequence in enumerate(sequence_by_suffix, start=1)
+        ],
     ]
     evidence = [
         LiteratureEvidenceRecord(
@@ -278,21 +296,28 @@ def test_real_structured_route_uses_formal_release_entities(
     ]
     formal_repository = LiteratureReleaseRepository(db_session)
     formal_repository.replace_release(release, entities, evidence)
-    store = ChromaVectorStore(tmp_path / "formal-structured", MockLLMClient())
-
     answer = answer_query(
         AssistantQueryRequest(
             question="How was WBPU/MLA-4 synthesized?",
-            route=QueryRoute.STRUCTURED_DATA,
+            route=QueryRoute.MIXED_ANALYSIS,
             corpus_source="real",
         ),
         experiment_repository=ExperimentRepository(db_session),
         formal_release_repository=formal_repository,
-        vector_store=store,
+        vector_store=RejectingVectorStore(),  # type: ignore[arg-type]
     )
 
     assert answer.insufficient_evidence is False
-    assert answer.experiment_evidence
+    assert len(answer.experiment_evidence) == 11
+    procedure_lines = [
+        item for item in answer.experiment_evidence if item.startswith("**Procedure step")
+    ]
+    assert [
+        int(item.split("**", 2)[1].removeprefix("Procedure step "))
+        for item in procedure_lines
+    ] == list(range(1, 11))
+    assert answer.experiment_evidence[0].startswith("**Sample**")
+    assert answer.literature_evidence == []
     assert {source.source_type for source in answer.sources} == {
         "formal_release_entity"
     }
