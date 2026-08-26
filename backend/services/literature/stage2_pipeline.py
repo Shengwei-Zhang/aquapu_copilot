@@ -9,10 +9,11 @@ import uuid
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, TypeVar
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from backend.core.config import Settings
 from backend.domain.literature_v2 import (
@@ -327,13 +328,39 @@ class Stage2PipelineService:
         if artifact.summary.status in {ParseStatus.PARTIAL, ParseStatus.EMPTY}:
             preflight.status = FileIntegrityStatus.RECOVERABLE
         executor = self._executor(mode=mode, budget=budget)
+        profile_path = output_dir / "document_profile.json"
+        profile_written = False
         try:
             profile = self._profile_document(artifact, entry, executor, mode)
             self._report_progress(12.0, "Document profile", 1, 1, "profile")
+            # Persist the independently validated profile before section mapping.
+            # A long thesis can exhaust its cumulative provider budget part-way
+            # through section-map batches; retaining this artifact makes that
+            # interruption explicitly resumable instead of looking like lost work.
+            _write_versioned_json(
+                profile_path,
+                profile.model_dump(mode="json"),
+                self._metadata_with_provider_runs(metadata),
+                prompt_version=PROFILE_PROMPT_VERSION,
+            )
+            profile_written = True
             section_map = self._map_sections(artifact, executor, mode)
         except Exception as exc:
-            self._write_interrupted_checkpoint(checkpoint_path, fingerprint)
-            return self._failed_result(output_dir, metadata, preflight, exc)
+            retained_artifacts = (
+                {"document_profile": profile_path} if profile_written else {}
+            )
+            self._write_interrupted_checkpoint(
+                checkpoint_path,
+                fingerprint,
+                retained_artifacts,
+            )
+            return self._failed_result(
+                output_dir,
+                metadata,
+                preflight,
+                exc,
+                retained_artifacts,
+            )
         if stop_after == "profile":
             for stale_name in (
                 "table_semantics.jsonl",
@@ -612,6 +639,7 @@ class Stage2PipelineService:
             or 12000
         )
         context = _profile_context(artifact, soft_target)
+        response_model = _bound_profile_response_model(entry.document_type)
         response = self._execute(
             executor,
             context=TaskContext(
@@ -645,11 +673,19 @@ class Stage2PipelineService:
                 },
                 "source_context": context,
             },
-            response_model=Stage2DocumentProfile,
+            response_model=response_model,
             prompt_version=PROFILE_PROMPT_VERSION,
             mode=mode,
         )
         profile = _parsed(response, Stage2DocumentProfile)
+        if _contains_generic_thesis_alias(response.content):
+            self._runtime_warnings.append(
+                "Profile document_type exact alias 'thesis' was narrowed to the "
+                f"frozen manifest type '{entry.document_type.value}' under "
+                "profile-document-type-alias-v1; raw provider content is unchanged."
+            )
+        profile, warnings = _close_profile_evidence(profile, artifact)
+        self._runtime_warnings.extend(warnings)
         _validate_profile_evidence(profile, artifact)
         return profile
 
@@ -1582,16 +1618,29 @@ class Stage2PipelineService:
             },
         )
 
-    def _write_interrupted_checkpoint(self, path: Path, fingerprint: str) -> None:
+    def _write_interrupted_checkpoint(
+        self,
+        path: Path,
+        fingerprint: str,
+        artifacts: dict[str, Path] | None = None,
+    ) -> None:
         """Mark incomplete work so resume cannot treat it as a successful checkpoint."""
 
+        retained = artifacts or {}
         write_json(
             path,
             {
                 "fingerprint": fingerprint,
                 "completed_stage": "interrupted",
                 "status": "failed",
-                "artifacts": {},
+                "artifacts": {
+                    key: {
+                        "path": value.name,
+                        "sha256": sha256_file(value),
+                    }
+                    for key, value in retained.items()
+                    if value.is_file()
+                },
             },
         )
 
@@ -1735,6 +1784,32 @@ def validate_stage2_artifact_set(output_dir: Path) -> dict[str, Any]:
         "stage2_report.json",
     }
     issues: list[str] = []
+    report_path = output_dir / "stage2_report.json"
+    if report_path.is_file():
+        try:
+            early_report = json.loads(report_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            early_report = None
+        if isinstance(early_report, dict) and early_report.get("status") == "failed":
+            reported_issues = [str(error) for error in (early_report.get("errors") or [])]
+            budget_issues = [
+                error for error in reported_issues if "ProviderBudgetExceeded" in error
+            ]
+            if budget_issues:
+                return {
+                    "valid": False,
+                    "status": "budget_blocked",
+                    "issues": budget_issues,
+                }
+            # Missing final artifacts are expected after a provider/schema/evidence
+            # failure.  Preserve the primary Stage 2 error instead of replacing it
+            # with a misleading secondary "missing artifacts" corruption message.
+            if reported_issues:
+                return {
+                    "valid": False,
+                    "status": "failed",
+                    "issues": reported_issues,
+                }
     missing = sorted(filename for filename in required if not (output_dir / filename).is_file())
     if missing:
         issues.append(f"Missing Stage 2 artifacts: {', '.join(missing)}")
@@ -2599,6 +2674,59 @@ def _validate_profile_evidence(
             raise ValueError(f"Profile field {name} references unknown evidence IDs")
 
 
+def _close_profile_evidence(
+    profile: Stage2DocumentProfile,
+    artifact: ParsedDocumentArtifact,
+) -> tuple[Stage2DocumentProfile, list[str]]:
+    """Remove only out-of-pack citations when valid evidence remains.
+
+    A profile field may cite several source snippets and contain one malformed or
+    hallucinated evidence ID.  Rejecting the entire document loses the remaining
+    pack-bound provenance, while accepting the unknown ID would weaken the evidence
+    boundary.  This deterministic closure keeps the field only when at least one
+    valid citation remains.  A resolved field whose entire evidence set is unknown
+    still fails closed in :func:`_validate_profile_evidence`.
+    """
+
+    known = set(_all_evidence_ids(artifact))
+    updates: dict[str, ProfileFieldResolution] = {}
+    warnings: list[str] = []
+    for name in (
+        "document_type",
+        "primary_language",
+        "title",
+        "authors_or_inventors",
+        "year",
+        "doi_or_patent_number",
+        "journal_institution_or_assignee",
+        "document_relationship",
+        "likely_experimental_regions",
+        "ambiguous_section_titles",
+    ):
+        field = getattr(profile, name)
+        unknown = [evidence_id for evidence_id in field.evidence_ids if evidence_id not in known]
+        if not unknown:
+            continue
+        retained = [evidence_id for evidence_id in field.evidence_ids if evidence_id in known]
+        if field.value is not None and not retained:
+            # Leave the original field intact so the strict validator emits the
+            # canonical fail-closed error for an unsupported resolved value.
+            continue
+        payload = field.model_dump(mode="json")
+        payload["evidence_ids"] = retained
+        if field.value is None and not retained:
+            payload["unresolved"] = True
+        updates[name] = ProfileFieldResolution.model_validate(payload)
+        warnings.append(
+            f"Profile field {name} discarded {len(unknown)} out-of-pack evidence "
+            f"ID(s) and retained {len(retained)} pack-bound citation(s) "
+            "under profile-evidence-closure-v1."
+        )
+    if not updates:
+        return profile, warnings
+    return profile.model_copy(update=updates), warnings
+
+
 def _validate_section_map(
     section_map: SectionMapResponse,
     artifact: ParsedDocumentArtifact,
@@ -2892,6 +3020,60 @@ def _structurally_ambiguous(artifact: ParsedDocumentArtifact) -> bool:
         DocumentType.DOCTORAL_THESIS,
         DocumentType.UNKNOWN,
     }
+
+
+@lru_cache(maxsize=len(DocumentType))
+def _bound_profile_response_model(
+    frozen_document_type: DocumentType,
+) -> type[Stage2DocumentProfile]:
+    """Bind an exact generic thesis response to the frozen manifest subtype.
+
+    The provider-facing JSON schema remains byte-for-byte identical to
+    ``Stage2DocumentProfile``.  Only the exact value ``"thesis"`` is accepted as a
+    compatibility alias, and only when the request already froze a master or
+    doctoral thesis subtype.  The original provider response remains in raw capture;
+    this adapter only affects the validated parsed representation.
+    """
+
+    class BoundStage2DocumentProfile(Stage2DocumentProfile):
+        model_config = ConfigDict(title="Stage2DocumentProfile")
+
+        @model_validator(mode="before")
+        @classmethod
+        def bind_generic_thesis_alias(cls, value: object) -> object:
+            if frozen_document_type not in {
+                DocumentType.MASTER_THESIS,
+                DocumentType.DOCTORAL_THESIS,
+            }:
+                return value
+            if not isinstance(value, dict):
+                return value
+            document_type = value.get("document_type")
+            if not isinstance(document_type, dict) or document_type.get("value") != "thesis":
+                return value
+            normalized = dict(value)
+            normalized["document_type"] = {
+                **document_type,
+                "value": frozen_document_type.value,
+            }
+            return normalized
+
+    return BoundStage2DocumentProfile
+
+
+def _contains_generic_thesis_alias(content: str | None) -> bool:
+    """Detect only the exact compatibility alias in the preserved response text."""
+
+    if not content:
+        return False
+    try:
+        payload = json.loads(content)
+    except (TypeError, ValueError):
+        return False
+    if not isinstance(payload, dict):
+        return False
+    document_type = payload.get("document_type")
+    return isinstance(document_type, dict) and document_type.get("value") == "thesis"
 
 
 def _parsed(

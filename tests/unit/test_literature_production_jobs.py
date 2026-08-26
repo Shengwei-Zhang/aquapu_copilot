@@ -316,14 +316,77 @@ def test_task_budget_uses_remaining_checkpoint_units_not_fixed_defaults(
     assert estimate.remaining_semantic_units == 3
     assert estimate.structured_repair_reserve == 1
     assert estimate.transport_retry_reserve == 2
-    assert [item.stage for item in estimate.stage_estimates] == [
-        LiteratureTargetStage.STAGE3A
-    ]
+    assert [item.stage for item in estimate.stage_estimates] == [LiteratureTargetStage.STAGE3A]
     assert estimate.stage_estimates[0].basis == "checkpoint execution-unit progress"
     assert estimate.minimum_cumulative_budget.max_billable_calls == 51
     assert estimate.recommended_cumulative_budget.max_billable_calls == 54
     assert estimate.recommended_cumulative_budget.max_input_tokens > 292_015
     assert estimate.recommended_cumulative_budget.max_output_tokens > 476_832
+
+
+def test_stage2_budget_uses_observed_checkpoint_batch_size(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    service = LiteratureProductionJobService(settings)
+    created = service.create(
+        content="\n\n".join(
+            f"Checkpointed thesis paragraph {index} with native text." for index in range(240)
+        ).encode(),
+        filename="thesis.txt",
+        title="Long thesis",
+        document_type=DocumentType.MASTER_THESIS,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    states = [
+        state.model_copy(
+            update={
+                "status": "budget_blocked",
+                "progress_completed": 120,
+                "progress_total": 240,
+                "progress_unit": "blocks",
+            }
+        )
+        if state.stage == LiteratureTargetStage.STAGE2
+        else state
+        for state in created.stage_states
+    ]
+    service.store.update(
+        created.job_id,
+        status=LiteratureJobStatus.FAILED,
+        stage_states=states,
+        usage={"billable_calls": 4, "input_tokens": 40_000, "output_tokens": 20_000},
+    )
+    checkpoint = (
+        settings.literature_v2_stage2_root
+        / "mock"
+        / created.document_id
+        / "section_map_batch_progress.json"
+    )
+    checkpoint.parent.mkdir(parents=True, exist_ok=True)
+    checkpoint.write_text(
+        json.dumps(
+            {
+                "completed_batches": {
+                    "one": {"block_ids": [f"B-{index}" for index in range(60)]},
+                    "two": {"block_ids": [f"C-{index}" for index in range(60)]},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    estimate = service.estimate_budget(
+        created.job_id,
+        target_stage=LiteratureTargetStage.STAGE2,
+    )
+
+    # Two section-map batches remain.  Four conservative chunk-classification
+    # batches are also included so a normal Stage 2 run is not stopped after
+    # section mapping merely because the downstream graph was not materialized.
+    assert estimate.remaining_semantic_units == 6
+    assert estimate.stage_estimates[0].basis == (
+        "checkpoint section coverage plus complete downstream Stage 2 graph"
+    )
 
 
 def test_duplicate_upload_preserves_original_frozen_metadata(tmp_path: Path) -> None:
@@ -399,6 +462,116 @@ def test_live_progress_recovers_legacy_stage2_block_coverage(tmp_path: Path) -> 
     assert service.store.read(queued.job_id).stage_states[0].progress_percent == 0
 
 
+def test_failed_stage2_budget_pause_is_exposed_as_resumable(
+    tmp_path: Path,
+) -> None:
+    settings = _settings(tmp_path)
+    service = LiteratureProductionJobService(settings)
+    created = service.create(
+        content=("Long thesis source block. " * 80).encode(),
+        filename="thesis.txt",
+        title="Long thesis",
+        document_type=DocumentType.MASTER_THESIS,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    queued = service.start(
+        created.job_id,
+        LiteratureJobStartRequest(mode="mock-local", target_stage="stage3a"),
+    )
+    service.store.update(
+        queued.job_id,
+        status=LiteratureJobStatus.FAILED,
+        block_count=10,
+    )
+    service._mark_stage(  # noqa: SLF001 - exercise compatibility overlay
+        queued.job_id,
+        LiteratureTargetStage.STAGE2,
+        "failed",
+        validation_status="corrupt",
+        error="Missing Stage 2 artifacts",
+    )
+    stage2_dir = settings.literature_v2_stage2_root / "mock" / created.document_id
+    stage2_dir.mkdir(parents=True, exist_ok=True)
+    (stage2_dir / "stage2_report.json").write_text(
+        json.dumps(
+            {
+                "status": "failed",
+                "errors": [
+                    "ProviderBudgetExceeded: remaining output budget cannot preserve "
+                    "frozen max_tokens"
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (stage2_dir / "section_map_batch_progress.json").write_text(
+        json.dumps({"completed_batches": {"batch-1": {"block_ids": ["B1", "B2"]}}}),
+        encoding="utf-8",
+    )
+
+    live = service.read_with_live_progress(queued.job_id)
+    stage2 = next(item for item in live.stage_states if item.stage == "stage2")
+
+    assert live.status == LiteratureJobStatus.FAILED
+    assert stage2.status == "budget_blocked"
+    assert stage2.validation_status == "budget_blocked"
+    assert stage2.progress_percent == pytest.approx(21.6)
+    assert "ProviderBudgetExceeded" in str(stage2.error)
+    assert service.store.read(queued.job_id).stage_states[0].status == "failed"
+
+    listed = service.list_with_live_progress()
+    listed_stage2 = next(
+        item for item in listed.items if item.job_id == queued.job_id
+    ).stage_states[0]
+    assert listed_stage2.status == "budget_blocked"
+
+
+def test_failed_stage2_exposes_primary_report_error_instead_of_missing_artifacts(
+    tmp_path: Path,
+) -> None:
+    settings = _settings(tmp_path)
+    service = LiteratureProductionJobService(settings)
+    created = service.create(
+        content=("Thesis profile source. " * 80).encode(),
+        filename="profile.txt",
+        title="Profile source",
+        document_type=DocumentType.MASTER_THESIS,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    queued = service.start(
+        created.job_id,
+        LiteratureJobStartRequest(mode="mock-local", target_stage="stage3a"),
+    )
+    service.store.update(queued.job_id, status=LiteratureJobStatus.FAILED)
+    service._mark_stage(  # noqa: SLF001 - exercise compatibility overlay
+        queued.job_id,
+        LiteratureTargetStage.STAGE2,
+        "failed",
+        validation_status="corrupt",
+        error="Missing Stage 2 artifacts",
+    )
+    stage2_dir = settings.literature_v2_stage2_root / "mock" / created.document_id
+    stage2_dir.mkdir(parents=True, exist_ok=True)
+    primary_error = (
+        "ValueError: Profile field ambiguous_section_titles references unknown evidence IDs"
+    )
+    (stage2_dir / "stage2_report.json").write_text(
+        json.dumps({"status": "failed", "errors": [primary_error]}),
+        encoding="utf-8",
+    )
+
+    live = service.read_with_live_progress(queued.job_id)
+    stage2 = next(item for item in live.stage_states if item.stage == "stage2")
+
+    assert stage2.status == "failed"
+    assert stage2.validation_status == "failed"
+    assert stage2.error == primary_error
+    assert stage2.progress_phase == "Stage 2 output validation failed"
+    assert live.errors == [primary_error]
+
+
 def test_interrupted_job_accepts_provably_stale_stage_lock(tmp_path: Path) -> None:
     settings = _settings(tmp_path)
     service = LiteratureProductionJobService(settings)
@@ -469,12 +642,13 @@ def test_stage3a_budget_exhaustion_is_resumable_not_corrupt(
     result = service.run(queued.job_id)
     stage3a = next(item for item in result.stage_states if item.stage == "stage3a")
 
-    assert result.status == "failed"
+    assert result.status == "paused_for_budget"
     assert stage3a.status == "budget_blocked"
     assert stage3a.validation_status == "budget_blocked"
     assert stage3a.error == "ProviderBudgetExceeded: cumulative limit reached"
     assert stage3a.progress_phase == "Paused: cumulative budget exhausted"
     assert "artifact validation failed" not in "\n".join(result.errors)
+    assert not result.errors
 
 
 def test_production_job_can_run_through_delegated_ai_final_stage(

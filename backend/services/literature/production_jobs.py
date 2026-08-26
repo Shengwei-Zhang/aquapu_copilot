@@ -93,11 +93,19 @@ _EXECUTION_LOCK = threading.Lock()
 _STAGE_ORDER = tuple(LiteratureTargetStage)
 
 _TASK_BUDGET_STAGE_PROFILES: dict[LiteratureTargetStage, tuple[int, int]] = {
-    LiteratureTargetStage.STAGE2: (12_000, 6_000),
+    # Stage 2 contains both compact classification calls and ambiguous table /
+    # chunk calls whose frozen output window can be 12,288 tokens.  A cumulative
+    # ceiling must preserve the largest request identity, even though most calls
+    # use much less output in practice.
+    LiteratureTargetStage.STAGE2: (12_000, 12_288),
     LiteratureTargetStage.STAGE3A: (18_000, 8_192),
     LiteratureTargetStage.STAGE3B: (15_000, 8_192),
     LiteratureTargetStage.STAGE4B_AI: (22_000, 6_000),
 }
+
+_STAGE2_CLASSIFICATION_BATCH_MAX = 10
+_STAGE2_CONSERVATIVE_BLOCKS_PER_CHUNK = 6
+_STAGE2_CONSERVATIVE_SECTION_BATCH_SIZE = 48
 
 
 def _round_budget(value: int, quantum: int) -> int:
@@ -112,6 +120,33 @@ def _jsonl_record_count(path: Path) -> int:
             return sum(1 for line in handle if line.strip())
     except OSError:
         return 0
+
+
+def _projected_stage2_classification_units(
+    *,
+    stage2_dir: Path,
+    block_count: int,
+) -> int:
+    """Conservatively project the downstream Stage 2 classification graph.
+
+    A Stage 2 checkpoint can be paused after section mapping or table semantics,
+    before ``chunks.jsonl`` exists.  The old estimator only counted the currently
+    visible checkpoint units and therefore omitted all future chunk-classification
+    calls.  Prefer materialized chunks when available; otherwise use both the
+    section-map cardinality and a conservative source-block projection.
+
+    This is a ceiling, not expected spend.  Overestimation does not create calls
+    or token usage; it only prevents a healthy run from being stopped halfway.
+    """
+
+    materialized_chunks = _jsonl_record_count(stage2_dir / "chunks.jsonl")
+    section_rows = _jsonl_record_count(stage2_dir / "section_map.jsonl")
+    projected_chunks = max(
+        materialized_chunks,
+        section_rows,
+        math.ceil(max(0, block_count) / _STAGE2_CONSERVATIVE_BLOCKS_PER_CHUNK),
+    )
+    return math.ceil(projected_chunks / _STAGE2_CLASSIFICATION_BATCH_MAX)
 
 
 def _checkpoint_candidate_count(path: Path) -> int:
@@ -131,6 +166,24 @@ def _checkpoint_candidate_count(path: Path) -> int:
     )
 
 
+def _checkpoint_stage2_batch_size(path: Path) -> float:
+    """Return the observed mean block count per completed Stage 2 batch."""
+
+    if not path.is_file():
+        return 0.0
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0.0
+    sizes = [
+        len({str(block_id) for block_id in entry.get("block_ids") or [] if block_id})
+        for entry in (payload.get("completed_batches") or {}).values()
+        if isinstance(entry, dict)
+    ]
+    usable = [size for size in sizes if size > 0]
+    return sum(usable) / len(usable) if usable else 0.0
+
+
 def _authoritative_job_score(record: LiteratureJobRecord) -> tuple[float, int, int, int, float]:
     """Rank immutable-source siblings by recoverable, persisted work."""
 
@@ -143,8 +196,7 @@ def _authoritative_job_score(record: LiteratureJobRecord) -> tuple[float, int, i
             continue
         progress += 100.0 if state.status in passed else float(state.progress_percent)
     completed_bonus = int(
-        record.status
-        in {LiteratureJobStatus.COMPLETED, LiteratureJobStatus.COMPLETED_WITH_ISSUES}
+        record.status in {LiteratureJobStatus.COMPLETED, LiteratureJobStatus.COMPLETED_WITH_ISSUES}
     )
     calls = int(record.usage.get("billable_calls", 0))
     persisted_outputs = len(record.artifacts)
@@ -254,8 +306,7 @@ class LiteratureJobStore:
         live = [
             record
             for record in matches
-            if record.status
-            in {LiteratureJobStatus.RUNNING, LiteratureJobStatus.PREFLIGHTING}
+            if record.status in {LiteratureJobStatus.RUNNING, LiteratureJobStatus.PREFLIGHTING}
         ]
         if live:
             return max(live, key=_authoritative_job_score)
@@ -292,15 +343,16 @@ class LiteratureProductionJobService:
         Deterministic stages contribute no provider units.
         """
 
-        record = self.store.read(job_id)
+        record = self.read_with_live_progress(job_id)
         target_index = _STAGE_ORDER.index(target_stage)
         included = set(_STAGE_ORDER[: target_index + 1])
         states = {state.stage: state for state in record.stage_states}
-        stage2_dir = self.settings.literature_v2_stage2_root / "real" / record.document_id
-        stage3a_dir = self.settings.literature_v2_stage3a_root / "real" / record.document_id
-        context_pack_count = _jsonl_record_count(
-            stage2_dir / "candidate_context_packs.jsonl"
+        artifact_mode = (
+            "real" if record.execution_mode == LiteratureExecutionMode.DEEPSEEK else "mock"
         )
+        stage2_dir = self.settings.literature_v2_stage2_root / artifact_mode / record.document_id
+        stage3a_dir = self.settings.literature_v2_stage3a_root / artifact_mode / record.document_id
+        context_pack_count = _jsonl_record_count(stage2_dir / "candidate_context_packs.jsonl")
         candidate_count = max(
             _jsonl_record_count(stage3a_dir / "extraction_candidates.jsonl"),
             _checkpoint_candidate_count(stage3a_dir / "stage3a_batch_progress.json"),
@@ -324,6 +376,7 @@ class LiteratureProductionJobService:
                 state=state,
                 context_pack_count=context_pack_count,
                 candidate_count=candidate_count,
+                stage2_dir=stage2_dir,
             )
             input_per_unit, output_per_unit = _TASK_BUDGET_STAGE_PROFILES[stage]
             estimates.append(
@@ -368,14 +421,12 @@ class LiteratureProductionJobService:
             max_input_tokens=_round_budget(
                 current_input
                 + math.ceil(
-                    (base_input + (repair_reserve + transport_reserve) * largest_input)
-                    * 1.35
+                    (base_input + (repair_reserve + transport_reserve) * largest_input) * 1.35
                 ),
                 10_000,
             ),
             max_output_tokens=_round_budget(
-                current_output
-                + math.ceil((base_output + repair_reserve * largest_output) * 1.25),
+                current_output + math.ceil((base_output + repair_reserve * largest_output) * 1.25),
                 10_000,
             ),
         )
@@ -396,8 +447,11 @@ class LiteratureProductionJobService:
             recommended_cumulative_budget=recommended,
             notes=[
                 "Completed checkpoints are excluded from remaining work.",
+                "Stage 2 includes the current checkpoint plus all downstream table "
+                "and chunk-classification requests.",
                 "Input includes a 1.35x planning factor and bounded repair/transport reserve.",
-                "Output is based on configured per-request ceilings; unused capacity is not spent.",
+                "Output preserves the largest frozen per-request max_tokens; unused "
+                "capacity is not spent.",
             ],
         )
 
@@ -409,22 +463,81 @@ class LiteratureProductionJobService:
         state: LiteratureStageState | None,
         context_pack_count: int,
         candidate_count: int,
+        stage2_dir: Path,
     ) -> tuple[int, str]:
         if state is not None and state.progress_total > 0:
             remaining_progress = max(0, state.progress_total - state.progress_completed)
+            if stage == LiteratureTargetStage.STAGE2:
+                phase = str(state.progress_phase or "").casefold()
+                classification_units = _projected_stage2_classification_units(
+                    stage2_dir=stage2_dir,
+                    block_count=record.block_count,
+                )
+                if (
+                    "chunk classification" in phase
+                    or state.progress_unit == "chunks"
+                    or state.progress_percent >= 79.0
+                ):
+                    current_units = (
+                        math.ceil(remaining_progress / _STAGE2_CLASSIFICATION_BATCH_MAX)
+                        if state.progress_unit == "chunks"
+                        else classification_units
+                    )
+                    return max(1, current_units), (
+                        "checkpoint chunk coverage through Stage 2 completion"
+                    )
+                if (
+                    "table semantics" in phase
+                    or state.progress_unit == "tables"
+                    or state.progress_percent >= 60.0
+                ):
+                    # A complex table can require its own frozen request.  Count
+                    # remaining tables one-for-one, then include every future
+                    # chunk-classification batch.
+                    table_units = (
+                        remaining_progress
+                        if state.progress_unit == "tables"
+                        else record.table_count
+                    )
+                    return table_units + classification_units, (
+                        "checkpoint table coverage plus downstream chunk classification"
+                    )
+
+                if state.progress_unit == "batches":
+                    section_units = remaining_progress
+                elif state.progress_unit == "blocks":
+                    observed_batch_size = _checkpoint_stage2_batch_size(
+                        stage2_dir / "section_map_batch_progress.json"
+                    )
+                    if observed_batch_size > 0:
+                        section_units = math.ceil(remaining_progress / observed_batch_size)
+                    else:
+                        section_units = math.ceil(
+                            remaining_progress / _STAGE2_CONSERVATIVE_SECTION_BATCH_SIZE
+                        )
+                else:
+                    section_units = math.ceil(
+                        max(remaining_progress, record.block_count)
+                        / _STAGE2_CONSERVATIVE_SECTION_BATCH_SIZE
+                    )
+                return (
+                    section_units + record.table_count + classification_units,
+                    "checkpoint section coverage plus complete downstream Stage 2 graph",
+                )
             if remaining_progress == 0:
                 return 0, "checkpoint reports all provider units complete"
-            if stage == LiteratureTargetStage.STAGE2:
-                return math.ceil(remaining_progress / 3), "checkpoint pack progress"
             return remaining_progress, "checkpoint execution-unit progress"
         if stage == LiteratureTargetStage.STAGE2:
             units = (
                 1
-                + math.ceil(record.block_count / 80)
-                + math.ceil(record.block_count / 16)
-                + math.ceil(record.table_count / 4)
+                + math.ceil(record.block_count / _STAGE2_CONSERVATIVE_SECTION_BATCH_SIZE)
+                + record.table_count
+                + _projected_stage2_classification_units(
+                    stage2_dir=stage2_dir,
+                    block_count=record.block_count,
+                )
             )
-            return max(1, units), "native-text block/table preflight"
+            return max(1, units), "complete native-text Stage 2 request graph"
         if stage == LiteratureTargetStage.STAGE3A:
             packs = context_pack_count or max(1, math.ceil(record.block_count / 4))
             return max(1, math.ceil(packs / 4)), "Stage2 context-pack count"
@@ -575,6 +688,7 @@ class LiteratureProductionJobService:
         if current.status not in {
             LiteratureJobStatus.READY,
             LiteratureJobStatus.FAILED,
+            LiteratureJobStatus.PAUSED_FOR_BUDGET,
             LiteratureJobStatus.COMPLETED,
             LiteratureJobStatus.COMPLETED_WITH_ISSUES,
         }:
@@ -615,6 +729,7 @@ class LiteratureProductionJobService:
             LiteratureJobStatus.QUEUED,
             LiteratureJobStatus.RUNNING,
             LiteratureJobStatus.FAILED,
+            LiteratureJobStatus.PAUSED_FOR_BUDGET,
             LiteratureJobStatus.COMPLETED_WITH_ISSUES,
         }:
             raise LiteratureJobError(f"Job cannot resume from status {current.status.value}")
@@ -633,10 +748,22 @@ class LiteratureProductionJobService:
         ]
         if locks:
             raise LiteratureJobError("An active stage run.lock prevents resume")
+        resume_status = (
+            LiteratureJobStatus.PAUSED_FOR_BUDGET
+            if current.status == LiteratureJobStatus.PAUSED_FOR_BUDGET
+            else LiteratureJobStatus.FAILED
+        )
         self.store.update(
             job_id,
-            status=LiteratureJobStatus.FAILED,
-            warnings=[*current.warnings, "Recovered interrupted API worker from checkpoints."],
+            status=resume_status,
+            warnings=list(
+                dict.fromkeys(
+                    [
+                        *current.warnings,
+                        "Recovered interrupted API worker from checkpoints.",
+                    ]
+                )
+            ),
         )
         return self.start(job_id, request)
 
@@ -650,52 +777,108 @@ class LiteratureProductionJobService:
         """
 
         record = self.store.read(job_id)
-        if record.status != LiteratureJobStatus.RUNNING:
+        if record.status not in {
+            LiteratureJobStatus.RUNNING,
+            LiteratureJobStatus.FAILED,
+            LiteratureJobStatus.PAUSED_FOR_BUDGET,
+        }:
             return record
-        running = next(
-            (item for item in record.stage_states if item.status == "running"),
+        stage2 = next(
+            (
+                item
+                for item in record.stage_states
+                if item.stage == LiteratureTargetStage.STAGE2
+                and item.status in {"running", "failed", "budget_blocked"}
+            ),
             None,
         )
-        if running is None or running.stage != LiteratureTargetStage.STAGE2:
+        if stage2 is None:
             return record
         mode = "real" if record.execution_mode == LiteratureExecutionMode.DEEPSEEK else "mock"
-        progress_path = (
-            self.settings.literature_v2_stage2_root
-            / mode
-            / record.document_id
-            / "section_map_batch_progress.json"
-        )
+        stage2_dir = self.settings.literature_v2_stage2_root / mode / record.document_id
+        state_updates: dict[str, Any] = {}
+        if stage2.status in {"failed", "budget_blocked"}:
+            validation = validate_stage2_artifact_set(stage2_dir)
+            if validation.get("status") == "budget_blocked":
+                state_updates.update(
+                    {
+                        "status": "budget_blocked",
+                        "validation_status": "budget_blocked",
+                        "error": "; ".join(str(item) for item in validation.get("issues") or []),
+                        "progress_phase": "Paused: cumulative budget exhausted",
+                    }
+                )
+            elif validation.get("status") == "failed":
+                state_updates.update(
+                    {
+                        "status": "failed",
+                        "validation_status": "failed",
+                        "error": "; ".join(str(item) for item in validation.get("issues") or []),
+                        "progress_phase": "Stage 2 output validation failed",
+                    }
+                )
+        progress_path = stage2_dir / "section_map_batch_progress.json"
         try:
             payload = json.loads(progress_path.read_text(encoding="utf-8"))
         except (OSError, ValueError, TypeError):
-            return record
+            if not state_updates:
+                return record
+            states = [
+                item.model_copy(update=state_updates)
+                if item.stage == LiteratureTargetStage.STAGE2
+                else item
+                for item in record.stage_states
+            ]
+            record_updates: dict[str, Any] = {"stage_states": states}
+            if state_updates.get("status") == "failed" and state_updates.get("error"):
+                record_updates["errors"] = [str(state_updates["error"])]
+            return record.model_copy(update=record_updates)
         completed_blocks = {
             str(block_id)
             for entry in (payload.get("completed_batches") or {}).values()
             if isinstance(entry, dict)
             for block_id in (entry.get("block_ids") or [])
         }
-        if not completed_blocks or record.block_count <= 0:
-            return record
-        covered = min(len(completed_blocks), record.block_count)
-        inferred_percent = 12.0 + 48.0 * covered / record.block_count
-        if inferred_percent <= running.progress_percent:
+        if completed_blocks and record.block_count > 0:
+            covered = min(len(completed_blocks), record.block_count)
+            inferred_percent = 12.0 + 48.0 * covered / record.block_count
+            if inferred_percent > stage2.progress_percent:
+                state_updates.update(
+                    {
+                        "progress_percent": inferred_percent,
+                        "progress_phase": state_updates.get("progress_phase") or "Section mapping",
+                        "progress_completed": covered,
+                        "progress_total": record.block_count,
+                        "progress_unit": "blocks",
+                    }
+                )
+        if not state_updates:
             return record
         states = [
-            item.model_copy(
-                update={
-                    "progress_percent": inferred_percent,
-                    "progress_phase": "Section mapping",
-                    "progress_completed": covered,
-                    "progress_total": record.block_count,
-                    "progress_unit": "blocks",
-                }
-            )
+            item.model_copy(update=state_updates)
             if item.stage == LiteratureTargetStage.STAGE2
             else item
             for item in record.stage_states
         ]
-        return record.model_copy(update={"stage_states": states})
+        record_updates = {"stage_states": states}
+        if state_updates.get("status") == "failed" and state_updates.get("error"):
+            record_updates["errors"] = [str(state_updates["error"])]
+        return record.model_copy(update=record_updates)
+
+    def list_with_live_progress(self) -> LiteratureJobListResponse:
+        """List jobs with the same non-mutating recovery overlays as job detail.
+
+        The persisted top-level job status remains write-once lineage.  Stage
+        overlays expose resumable budget pauses to list consumers so the UI
+        does not label an interrupted, checkpointed run as corrupt.
+        """
+
+        stored = self.store.list()
+        return stored.model_copy(
+            update={
+                "items": [self.read_with_live_progress(record.job_id) for record in stored.items]
+            }
+        )
 
     def run(self, job_id: str) -> LiteratureJobRecord:
         """Run one queued job. A process-wide lock keeps provider concurrency at one."""
@@ -713,6 +896,21 @@ class LiteratureProductionJobService:
                 completed = self._run_stages(job_id)
             except Exception as exc:
                 current = self.store.read(job_id)
+                if any(state.status == "budget_blocked" for state in current.stage_states):
+                    return self.store.update(
+                        job_id,
+                        status=LiteratureJobStatus.PAUSED_FOR_BUDGET,
+                        warnings=list(
+                            dict.fromkeys(
+                                [
+                                    *current.warnings,
+                                    "Paused at a safe checkpoint because the cumulative "
+                                    "DeepSeek ceiling was exhausted.",
+                                ]
+                            )
+                        ),
+                        completed_at=datetime.now(UTC),
+                    )
                 return self.store.update(
                     job_id,
                     status=LiteratureJobStatus.FAILED,
@@ -992,9 +1190,7 @@ class LiteratureProductionJobService:
                         f"{stage.value} budget blocked; resume with an expanded explicit "
                         "cumulative budget"
                     )
-                validation_error = "; ".join(
-                    str(item) for item in validation.get("issues") or []
-                )
+                validation_error = "; ".join(str(item) for item in validation.get("issues") or [])
                 self._mark_stage(
                     job_id,
                     stage,

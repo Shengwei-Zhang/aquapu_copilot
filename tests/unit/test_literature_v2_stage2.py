@@ -29,7 +29,7 @@ from backend.domain.literature_v2 import (
 )
 from backend.domain.single_document_pipeline import RealAPIBudget
 from backend.llm.base import ProviderCallMetrics
-from backend.llm.budget import BudgetedRoutedProvider
+from backend.llm.budget import BudgetedRoutedProvider, ProviderBudgetExceeded
 from backend.llm.routing.executor import RoutedExecutor
 from backend.llm.routing.models import ModelTier, TaskContext, ThinkingMode
 from backend.llm.routing.policies import load_routing_policy
@@ -39,10 +39,14 @@ from backend.services.literature.parsers.base import sha256_file
 from backend.services.literature.stage2_pipeline import (
     Stage2BlockedError,
     Stage2PipelineService,
+    _all_evidence_ids,
+    _bound_profile_response_model,
+    _close_profile_evidence,
     _complete_missing_table_semantics,
     _quarantine_invalid_chunk_classification_evidence,
     _quarantine_invalid_table_semantics,
     _unresolved_oversized_chunk_classification,
+    _validate_profile_evidence,
     validate_chunk_classification_batch,
     validate_stage2_artifact_set,
 )
@@ -166,6 +170,98 @@ def test_profile_null_without_evidence_is_explicit_unresolved() -> None:
     assert profile.ambiguous_section_titles.unresolved is True
 
 
+@pytest.mark.parametrize(
+    ("frozen_type", "expected"),
+    [
+        (DocumentType.MASTER_THESIS, "master_thesis"),
+        (DocumentType.DOCTORAL_THESIS, "doctoral_thesis"),
+    ],
+)
+def test_generic_thesis_profile_alias_binds_only_to_frozen_subtype(
+    frozen_type: DocumentType,
+    expected: str,
+) -> None:
+    payload = _profile_payload()
+    payload["document_type"] = {
+        "value": "thesis",
+        "unresolved": False,
+        "evidence_ids": ["EVD-1"],
+    }
+    original = json.loads(json.dumps(payload))
+
+    response_model = _bound_profile_response_model(frozen_type)
+    profile = response_model.model_validate(payload)
+
+    assert profile.document_type.value == expected
+    assert payload == original
+    assert response_model.model_json_schema() == Stage2DocumentProfile.model_json_schema()
+
+
+@pytest.mark.parametrize("alias", ["Thesis", " thesis ", "degree_thesis"])
+def test_profile_document_type_alias_rejects_non_exact_variants(alias: str) -> None:
+    payload = _profile_payload()
+    payload["document_type"] = {
+        "value": alias,
+        "unresolved": False,
+        "evidence_ids": ["EVD-1"],
+    }
+
+    with pytest.raises(ValidationError, match="document_type must resolve"):
+        _bound_profile_response_model(DocumentType.MASTER_THESIS).model_validate(payload)
+
+
+def test_generic_thesis_alias_is_rejected_for_non_thesis_frozen_type() -> None:
+    payload = _profile_payload()
+    payload["document_type"] = {
+        "value": "thesis",
+        "unresolved": False,
+        "evidence_ids": ["EVD-1"],
+    }
+
+    with pytest.raises(ValidationError, match="document_type must resolve"):
+        _bound_profile_response_model(DocumentType.JOURNAL_ARTICLE).model_validate(payload)
+
+
+def test_budget_exhaustion_retains_profile_and_is_resumable(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings, manifest, document_id = _workspace(
+        tmp_path,
+        "# Experimental\n\nWPU-A was synthesized and tested.",
+        document_type=DocumentType.MASTER_THESIS,
+        language=DocumentLanguage.EN,
+    )
+    service = Stage2PipelineService(settings)
+
+    def exhaust_budget(*_args: object, **_kwargs: object) -> object:
+        raise ProviderBudgetExceeded(
+            "remaining output budget cannot preserve frozen max_tokens"
+        )
+
+    monkeypatch.setattr(service, "_map_sections", exhaust_budget)
+    result = service.run(
+        manifest_path=manifest,
+        document_id=document_id,
+        mode="mock-local",
+        stop_after="classification",
+    )
+
+    profile_path = result.output_dir / "document_profile.json"
+    checkpoint = json.loads(
+        (result.output_dir / "stage2_checkpoint.json").read_text(encoding="utf-8")
+    )
+    validation = validate_stage2_artifact_set(result.output_dir)
+
+    assert result.report.status == "failed"
+    assert profile_path.is_file()
+    assert checkpoint["completed_stage"] == "interrupted"
+    assert checkpoint["artifacts"]["document_profile"]["path"] == profile_path.name
+    assert validation["valid"] is False
+    assert validation["status"] == "budget_blocked"
+    assert "ProviderBudgetExceeded" in validation["issues"][0]
+
+
 def test_profile_scalar_list_fields_are_wrapped_without_rewriting_text() -> None:
     payload = _profile_payload()
     payload["likely_experimental_regions"] = {
@@ -175,6 +271,90 @@ def test_profile_scalar_list_fields_are_wrapped_without_rewriting_text() -> None
     }
     profile = Stage2DocumentProfile.model_validate(payload)
     assert profile.likely_experimental_regions.value == ["实验部分"]
+
+
+def test_profile_evidence_closure_retains_pack_bound_citations(
+    tmp_path: Path,
+) -> None:
+    settings, manifest, document_id = _workspace(
+        tmp_path,
+        "# Experimental\n\nWPU-A was synthesized and tested.",
+        document_type=DocumentType.MASTER_THESIS,
+        language=DocumentLanguage.EN,
+    )
+    service = Stage2PipelineService(settings)
+    entry, _ = service._source_entry(manifest, document_id)  # noqa: SLF001
+    artifact = service._load_or_parse(entry)  # noqa: SLF001
+    known_evidence = _all_evidence_ids(artifact)[0]
+    payload = _profile_payload()
+    for field in payload.values():
+        if isinstance(field, dict) and field.get("evidence_ids"):
+            field["evidence_ids"] = [known_evidence]
+    payload["ambiguous_section_titles"] = {
+        "value": ["Experimental"],
+        "unresolved": False,
+        "evidence_ids": [known_evidence, "EVD-OUT-OF-PACK"],
+    }
+    profile = Stage2DocumentProfile.model_validate(payload)
+
+    closed, warnings = _close_profile_evidence(profile, artifact)
+
+    assert closed.ambiguous_section_titles.evidence_ids == [known_evidence]
+    assert closed.ambiguous_section_titles.value == ["Experimental"]
+    assert warnings and "profile-evidence-closure-v1" in warnings[0]
+    _validate_profile_evidence(closed, artifact)
+
+
+def test_profile_evidence_closure_fails_closed_without_valid_citation(
+    tmp_path: Path,
+) -> None:
+    settings, manifest, document_id = _workspace(
+        tmp_path,
+        "# Experimental\n\nWPU-A was synthesized and tested.",
+        document_type=DocumentType.MASTER_THESIS,
+        language=DocumentLanguage.EN,
+    )
+    service = Stage2PipelineService(settings)
+    entry, _ = service._source_entry(manifest, document_id)  # noqa: SLF001
+    artifact = service._load_or_parse(entry)  # noqa: SLF001
+    known_evidence = _all_evidence_ids(artifact)[0]
+    payload = _profile_payload()
+    for field in payload.values():
+        if isinstance(field, dict) and field.get("evidence_ids"):
+            field["evidence_ids"] = [known_evidence]
+    payload["ambiguous_section_titles"] = {
+        "value": ["Experimental"],
+        "unresolved": False,
+        "evidence_ids": ["EVD-OUT-OF-PACK"],
+    }
+    profile = Stage2DocumentProfile.model_validate(payload)
+
+    closed, warnings = _close_profile_evidence(profile, artifact)
+
+    assert closed == profile
+    assert warnings == []
+    with pytest.raises(ValueError, match="ambiguous_section_titles"):
+        _validate_profile_evidence(closed, artifact)
+
+
+def test_failed_stage2_report_preserves_primary_validation_error(tmp_path: Path) -> None:
+    output_dir = tmp_path / "stage2"
+    output_dir.mkdir()
+    primary_error = (
+        "ValueError: Profile field ambiguous_section_titles references unknown evidence IDs"
+    )
+    (output_dir / "stage2_report.json").write_text(
+        json.dumps({"status": "failed", "errors": [primary_error]}),
+        encoding="utf-8",
+    )
+
+    validation = validate_stage2_artifact_set(output_dir)
+
+    assert validation == {
+        "valid": False,
+        "status": "failed",
+        "issues": [primary_error],
+    }
 
 
 def _workspace(

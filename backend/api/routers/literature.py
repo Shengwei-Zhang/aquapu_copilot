@@ -174,7 +174,7 @@ async def create_literature_job(
 
 @router.get("/jobs", response_model=LiteratureJobListResponse)
 def list_literature_jobs() -> LiteratureJobListResponse:
-    return LiteratureProductionJobService(get_settings()).store.list()
+    return LiteratureProductionJobService(get_settings()).list_with_live_progress()
 
 
 @router.post(

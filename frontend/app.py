@@ -81,6 +81,7 @@ literature_default_execution_mode = _literature_controls.literature_default_exec
 literature_default_target_stage = _literature_controls.literature_default_target_stage
 literature_target_stage_options = _literature_controls.literature_target_stage_options
 literature_job_progress = _literature_progress.literature_job_progress
+literature_job_display_errors = _literature_progress.literature_job_display_errors
 prefer_authoritative_source_job = _literature_progress.prefer_authoritative_source_job
 authoritative_source_jobs = _literature_progress.authoritative_source_jobs
 
@@ -270,15 +271,16 @@ def _render_literature_progress_panel(record: dict[str, Any]) -> None:
                 "Auto-refreshing every 2 seconds. Provider usage is committed after each "
                 "completed response, so an in-flight request is not counted prematurely."
             )
-        if record.get("errors"):
-            st.error("\n".join(str(item) for item in record["errors"]))
+        display_errors = literature_job_display_errors(record)
+        if display_errors:
+            st.error("\n".join(display_errors))
 
 
 def _render_literature_job_summary(record: dict[str, Any]) -> None:
     """Render the latest persisted job summary above the stage-level progress."""
 
     metrics = st.columns(5)
-    metrics[0].metric("Status", str(record.get("status") or "unknown"))
+    metrics[0].metric("Status", _literature_job_display_status(record))
     metrics[1].metric("Pages", int(record.get("page_count") or 0))
     metrics[2].metric("Blocks", int(record.get("block_count") or 0))
     metrics[3].metric("Tables", int(record.get("table_count") or 0))
@@ -289,6 +291,18 @@ def _render_literature_job_summary(record: dict[str, Any]) -> None:
     st.caption(f"{record['document_id']} · SHA-256 {record['source_sha256']}")
     if record.get("warnings"):
         st.warning("\n".join(str(item) for item in record["warnings"]))
+
+
+def _literature_job_display_status(record: dict[str, Any]) -> str:
+    """Return the user-facing status without rewriting persisted lineage."""
+
+    if any(
+        str(state.get("status") or "") == "budget_blocked"
+        for state in (record.get("stage_states") or [])
+        if isinstance(state, dict)
+    ):
+        return "paused for budget"
+    return str(record.get("status") or "unknown").replace("_", " ")
 
 
 def _render_literature_next_steps(
@@ -2323,7 +2337,7 @@ def _render_literature_workspace(
 
         active: dict[str, Any] | None = st.session_state.get("active_literature_job")
         if active:
-            if active.get("status") in {"queued", "failed"}:
+            if active.get("status") in {"queued", "failed", "paused_for_budget"}:
                 try:
                     inventory = get_literature_jobs(base_url).get("items") or []
                     preferred = prefer_authoritative_source_job(active, inventory)
@@ -2351,6 +2365,7 @@ def _render_literature_workspace(
             if active["status"] in {
                 "ready",
                 "failed",
+                "paused_for_budget",
                 "completed",
                 "completed_with_issues",
             }:
@@ -2508,10 +2523,7 @@ def _render_literature_workspace(
                                 ),
                             }
                         else:
-                            budget = {
-                                key: int(value)
-                                for key, value in recommended.items()
-                            }
+                            budget = {key: int(value) for key, value in recommended.items()}
                 start_blockers = literature_start_blockers(
                     mode=mode,
                     target_stage=target,
@@ -2581,7 +2593,7 @@ def _render_literature_workspace(
                         "document_id": item["document_id"],
                         "title": item["title"],
                         "type": item["document_type"],
-                        "status": item["status"],
+                        "status": _literature_job_display_status(item),
                         "target": item.get("target_stage"),
                         "calls": item.get("usage", {}).get("billable_calls", 0),
                         "input_tokens": item.get("usage", {}).get("input_tokens", 0),
@@ -2596,7 +2608,7 @@ def _render_literature_workspace(
                 "Job detail",
                 [item["job_id"] for item in job_items],
                 format_func=lambda value: next(
-                    f"{item['document_id']} · {item['status']}"
+                    f"{item['document_id']} · {_literature_job_display_status(item)}"
                     for item in job_items
                     if item["job_id"] == value
                 ),
@@ -2940,9 +2952,7 @@ def _render_literature_workspace(
                         preflight_view["decision_rows"],
                         strict=True,
                     ):
-                        column.metric(
-                            item["decision"].replace("_", " ").title(), item["count"]
-                        )
+                        column.metric(item["decision"].replace("_", " ").title(), item["count"])
 
                     if preflight_view["valid"]:
                         st.success(

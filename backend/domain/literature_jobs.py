@@ -30,6 +30,7 @@ class LiteratureJobStatus(StrEnum):
     OCR_REQUIRED = "ocr_required"
     QUEUED = "queued"
     RUNNING = "running"
+    PAUSED_FOR_BUDGET = "paused_for_budget"
     COMPLETED = "completed"
     COMPLETED_WITH_ISSUES = "completed_with_issues"
     FAILED = "failed"
@@ -91,7 +92,7 @@ class LiteratureJobBudgetEstimate(BaseModel):
     stage_estimates: list[LiteratureBudgetStageEstimate]
     minimum_cumulative_budget: LiteratureJobBudget
     recommended_cumulative_budget: LiteratureJobBudget
-    estimation_policy: str = "task-derived-literature-budget-v1"
+    estimation_policy: str = "task-derived-full-graph-literature-budget-v2"
     notes: list[str] = Field(default_factory=list)
 
 

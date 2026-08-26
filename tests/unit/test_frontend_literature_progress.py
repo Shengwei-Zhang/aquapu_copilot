@@ -4,6 +4,7 @@ import pytest
 
 from frontend.literature_progress import (
     authoritative_source_jobs,
+    literature_job_display_errors,
     literature_job_progress,
     prefer_authoritative_source_job,
 )
@@ -291,6 +292,37 @@ def test_budget_blocked_stage_preserves_checkpoint_progress() -> None:
     )
 
     assert progress["blocked_stage"] == "stage3a"
+    assert progress["status"] == "paused_for_budget"
+    assert progress["terminal"] is False
     assert progress["headline"].startswith("Paused at STAGE3A")
     assert progress["rows"][1]["progress"] == 61.0
     assert progress["overall_percent"] == pytest.approx(26.8333333333)
+
+
+def test_budget_pause_hides_only_misleading_terminal_wrapper_error() -> None:
+    job = {
+        "status": "failed",
+        "errors": ["LiteratureJobError: stage2 artifact validation failed"],
+        "stage_states": [
+            {
+                "stage": "stage2",
+                "status": "budget_blocked",
+                "error": (
+                    "ProviderBudgetExceeded: remaining output budget cannot preserve "
+                    "frozen max_tokens"
+                ),
+            }
+        ],
+    }
+
+    assert literature_job_display_errors(job) == []
+
+
+def test_real_validation_failure_remains_visible() -> None:
+    job = {
+        "status": "failed",
+        "errors": ["LiteratureJobError: stage2 artifact validation failed"],
+        "stage_states": [{"stage": "stage2", "status": "failed"}],
+    }
+
+    assert literature_job_display_errors(job) == job["errors"]
