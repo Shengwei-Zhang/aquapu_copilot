@@ -141,7 +141,11 @@ async def create_literature_job(
                 filename=record.original_file_name,
                 metadata=DocumentMetadata(
                     title=record.title,
-                    document_type=parsed_type.value,
+                    # A content-addressed duplicate can be re-uploaded with an
+                    # incorrect form selection.  The authoritative job owns the
+                    # frozen document classification, so optional RAG recovery
+                    # must not relabel the same immutable bytes.
+                    document_type=record.document_type.value,
                     collection_name="literature_chunks_real",
                     corpus_source="real",
                 ),

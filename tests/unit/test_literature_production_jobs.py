@@ -205,6 +205,120 @@ def test_duplicate_upload_prefers_completed_result_over_empty_queue(tmp_path: Pa
     assert duplicate.status == LiteratureJobStatus.COMPLETED
 
 
+def test_duplicate_upload_reuses_deepest_source_across_document_type_ids(
+    tmp_path: Path,
+) -> None:
+    service = LiteratureProductionJobService(_settings(tmp_path))
+    content = ("Same thesis bytes must have one authoritative pipeline. " * 80).encode()
+    thesis = service.create(
+        content=content,
+        filename="thesis.txt",
+        title="Frozen thesis",
+        document_type=DocumentType.MASTER_THESIS,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    completed_states = [
+        state.model_copy(
+            update={
+                "status": "completed",
+                "validation_status": "valid",
+                "progress_percent": 100.0,
+            }
+        )
+        if state.stage in {LiteratureTargetStage.STAGE2, LiteratureTargetStage.STAGE3A}
+        else state
+        for state in thesis.stage_states
+    ]
+    thesis = service.store.update(
+        thesis.job_id,
+        status=LiteratureJobStatus.COMPLETED_WITH_ISSUES,
+        stage_states=completed_states,
+        artifacts={"stage2": "/stage2/thesis", "stage3a": "/stage3a/thesis"},
+        usage={"billable_calls": 25, "input_tokens": 1000, "output_tokens": 500},
+    )
+
+    duplicate = service.create(
+        content=content,
+        filename="same-source.txt",
+        title="Incorrectly classified upload",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+
+    assert duplicate.job_id == thesis.job_id
+    assert duplicate.document_id == thesis.document_id
+    assert duplicate.document_type == DocumentType.MASTER_THESIS
+    assert duplicate.registration_disposition == "reused_existing_source"
+    assert service.store.list().total == 1
+
+
+def test_duplicate_upload_prefers_deeper_checkpoint_over_live_cross_type_shadow(
+    tmp_path: Path,
+) -> None:
+    service = LiteratureProductionJobService(_settings(tmp_path))
+    content = ("Immutable bytes with a historical classification mismatch. " * 80).encode()
+    thesis = service.create(
+        content=content,
+        filename="thesis.txt",
+        title="Authoritative thesis",
+        document_type=DocumentType.MASTER_THESIS,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    thesis_states = [
+        state.model_copy(update={"status": "completed", "progress_percent": 100.0})
+        if state.stage in {LiteratureTargetStage.STAGE2, LiteratureTargetStage.STAGE3A}
+        else state
+        for state in thesis.stage_states
+    ]
+    thesis = service.store.update(
+        thesis.job_id,
+        status=LiteratureJobStatus.COMPLETED_WITH_ISSUES,
+        stage_states=thesis_states,
+        artifacts={"stage2": "/stage2/thesis", "stage3a": "/stage3a/thesis"},
+    )
+    journal_id = f"LIT-{hashlib.sha256(content).hexdigest()[:12].upper()}"
+    shadow = thesis.model_copy(
+        update={
+            "job_id": "JOB-DDDDDDDDDDDDDDDDDDDD",
+            "document_id": journal_id,
+            "document_type": DocumentType.JOURNAL_ARTICLE,
+            "status": LiteratureJobStatus.RUNNING,
+            "artifacts": {},
+            "stage_states": [
+                state.model_copy(
+                    update={
+                        "status": (
+                            "running"
+                            if state.stage == LiteratureTargetStage.STAGE2
+                            else "not_started"
+                        ),
+                        "progress_percent": (
+                            32.0 if state.stage == LiteratureTargetStage.STAGE2 else 0.0
+                        ),
+                    }
+                )
+                for state in thesis.stage_states
+            ],
+        }
+    )
+    service.store.write(shadow)
+
+    duplicate = service.create(
+        content=content,
+        filename="same-source.txt",
+        title="Same source",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+
+    assert duplicate.job_id == thesis.job_id
+    assert duplicate.document_type == DocumentType.MASTER_THESIS
+
+
 def test_duplicate_upload_prefers_deep_failed_checkpoint_over_newer_shadow(
     tmp_path: Path,
 ) -> None:

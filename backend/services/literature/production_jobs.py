@@ -184,7 +184,9 @@ def _checkpoint_stage2_batch_size(path: Path) -> float:
     return sum(usable) / len(usable) if usable else 0.0
 
 
-def _authoritative_job_score(record: LiteratureJobRecord) -> tuple[float, int, int, int, float]:
+def _authoritative_job_score(
+    record: LiteratureJobRecord,
+) -> tuple[float, int, int, int, int]:
     """Rank immutable-source siblings by recoverable, persisted work."""
 
     passed = {"completed", "passed", "passed_with_warnings", "reused_validated"}
@@ -198,6 +200,9 @@ def _authoritative_job_score(record: LiteratureJobRecord) -> tuple[float, int, i
     completed_bonus = int(
         record.status in {LiteratureJobStatus.COMPLETED, LiteratureJobStatus.COMPLETED_WITH_ISSUES}
     )
+    running_bonus = int(
+        record.status in {LiteratureJobStatus.RUNNING, LiteratureJobStatus.PREFLIGHTING}
+    )
     calls = int(record.usage.get("billable_calls", 0))
     persisted_outputs = len(record.artifacts)
     return (
@@ -205,7 +210,7 @@ def _authoritative_job_score(record: LiteratureJobRecord) -> tuple[float, int, i
         completed_bonus,
         calls,
         persisted_outputs,
-        record.updated_at.timestamp(),
+        running_bonus,
     )
 
 
@@ -285,32 +290,33 @@ class LiteratureJobStore:
         self,
         *,
         source_sha256: str,
-        document_id: str,
+        document_id: str | None = None,
     ) -> LiteratureJobRecord | None:
         """Resolve the authoritative job for the same immutable source identity.
 
         Historical deployments could create more than one job before duplicate
-        registration became content-addressed.  A newer empty or failed shadow
-        must never hide the record that owns the deepest checkpoint and provider
-        ledger.  A live worker wins first; otherwise persisted stage progress,
-        usage and artifacts decide before timestamps.
+        registration became content-addressed, including siblings whose document
+        IDs differ because the upload form supplied a different document type.
+        A newer empty, running, or failed shadow must never hide the record that
+        owns the deepest checkpoint and provider ledger.  The document ID is only
+        a tie-breaker: immutable source bytes are the primary identity.
         """
 
         matches = [
             record
             for record in self.list().items
-            if record.source_sha256 == source_sha256 and record.document_id == document_id
+            if record.source_sha256 == source_sha256
         ]
         if not matches:
             return None
-        live = [
-            record
-            for record in matches
-            if record.status in {LiteratureJobStatus.RUNNING, LiteratureJobStatus.PREFLIGHTING}
-        ]
-        if live:
-            return max(live, key=_authoritative_job_score)
-        return max(matches, key=_authoritative_job_score)
+        return max(
+            matches,
+            key=lambda record: (
+                _authoritative_job_score(record),
+                int(document_id is not None and record.document_id == document_id),
+                record.updated_at.timestamp(),
+            ),
+        )
 
     def update(self, job_id: str, **updates: Any) -> LiteratureJobRecord:
         with _STORE_LOCK:
