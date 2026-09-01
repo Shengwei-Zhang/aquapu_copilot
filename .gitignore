@@ -75,3 +75,7 @@ logs/
 
 # Local release-smoke workspaces.
 .release-smoke/
+
+# Local one-off review workbooks, previews, and audit artifacts.
+/outputs/*-direct-review/
+/outputs/*-authorized-review-*/
