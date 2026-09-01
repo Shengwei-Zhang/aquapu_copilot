@@ -1,0 +1,3588 @@
+{
+  "document_id": "THS-C895BF8B78B1",
+  "reviewer_identity": "Codex evidence review, explicitly authorized by the user",
+  "source_workbook": "/Users/zhangsw/Downloads/THS-C895BF8B78B1_review.xlsx",
+  "output_workbook": "outputs/ths-c895-authorized-review-20260901/artifact_tool_authored_intermediate.xlsx",
+  "review_row_count": 210,
+  "decision_counts": {
+    "accept": 105,
+    "correct": 37,
+    "reject": 47,
+    "defer": 21,
+    "pending": 0
+  },
+  "protected_cell_change_count": 0,
+  "changed_human_cell_count": 617,
+  "rows": [
+    {
+      "sheet": "Samples",
+      "excel_row": 2,
+      "review_row_id": "RR-FF1A347B24C34195",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-0D8B274C43E248A65DC7;EVD-7861BEEACF352C555D33",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 3,
+      "review_row_id": "RR-7C5790DC64CAE68C",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-253C2D996957BCC5C6B3;EVD-5E6456C9A0C09D1D01AA",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 4,
+      "review_row_id": "RR-4AF2E13251817FFD",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-69D171FE54F19C980BB4;EVD-5112306C2F8B0BEC4929",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 5,
+      "review_row_id": "RR-74D5A3EED1D0F47F",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-CA2CF806186E09C36BF8;EVD-19F8E68A5F616E44E9C5",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 6,
+      "review_row_id": "RR-FE42F09D7416B1BF",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-19F8E68A5F616E44E9C5;EVD-12BAD52B6E4F02421F6B;EVD-49CF12859DBD259713E4",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 7,
+      "review_row_id": "RR-D4E5E24521FCED0F",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-19F8E68A5F616E44E9C5;EVD-12BAD52B6E4F02421F6B;EVD-1FF1D6577E381F938F2B",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 8,
+      "review_row_id": "RR-98D0E400455E36E7",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-B1C9080080ECD4ADD140;EVD-323E0D0B8AEA4DB76A11;EVD-C3F6A773B632FDF486D1;EVD-19F8E68A5F616E44E9C5;EVD-12BAD52B6E4F02421F6B",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 9,
+      "review_row_id": "RR-B961143613B082D2",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-CED32813F22EFD1A380E;EVD-418B855836EE31E966E9;EVD-E32A8B258B7C478F11C9;EVD-19F8E68A5F616E44E9C5;EVD-12BAD52B6E4F02421F6B",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 10,
+      "review_row_id": "RR-AAE4F4F8ECA13808",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-40A152DB67C352494251",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 11,
+      "review_row_id": "RR-E9DE069392C93D48",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-9251994C3691D57DA2DE;EVD-E6F2E2AD9F2B385C855A;EVD-3DD2904F492649ED5B8B",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 12,
+      "review_row_id": "RR-6F226799BC9E0231",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-750C140AB8052E6D4BEF;EVD-7A4D616B10A26B648130;EVD-1C97EA7EA81A7FDD5B88",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 13,
+      "review_row_id": "RR-64FD53AF62A4E051",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-A9E9A690E7E026B41582;EVD-D60D22CD34F16D0DF221;EVD-9E4CA73DD32120A762DC",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 14,
+      "review_row_id": "RR-502DDE21F91BB153",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-91BFD352DCFF9F893C19",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 15,
+      "review_row_id": "RR-F5EF16233077CD55",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-D4236BFF6C712372D079",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 16,
+      "review_row_id": "RR-7E81D4D244689B0D",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-97587365C824FA4AC4CB",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 17,
+      "review_row_id": "RR-F0A2363B8ABB9AD3",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-AD400B7665CF71DF3D63",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 18,
+      "review_row_id": "RR-DE8BB2330DC40644",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-9E573EBC80DD85604587",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 19,
+      "review_row_id": "RR-E76DB2EEF2F1A2EB",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-2A7A56CC339262392130",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Samples",
+      "excel_row": 20,
+      "review_row_id": "RR-84E2AB73DC5CA940",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-C7FEBE4624A138340B07",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 2,
+      "review_row_id": "RR-054087717729AB2D",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-3AC950C0783364DCCC10;EVD-F91AC5266717D9AA57D1;EVD-2EABA8B9CBD96006D48C;EVD-7B8A5909035FA30FA344;EVD-D9FB0873E69A2647CA24;EVD-919E01490F94F66167E9;EVD-42345ED5659451030C9E;EVD-6DB6C85914662990F00E;EVD-E5166AA9D1638BFA4974;EVD-19F8E68A5F616E44E9C5;EVD-91EBAD9A19A62843C520;EVD-22E5C4E2CD73F155463A;EVD-4B65BA9EA357B63CA9C2;EVD-C77AE1B782E36F2759BF;EVD-C0F02C2E4F54D27E2E64;EVD-12BAD52B6E4F02421F6B;EVD-AE608728109319244C23;EVD-18C1DAB105BEC122A7B7",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表2-1；WPU 基准配方字段、数值和单位一致。\n"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 3,
+      "review_row_id": "RR-EB0D6C6D5051DFF9",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-3AC950C0783364DCCC10;EVD-F91AC5266717D9AA57D1;EVD-2EABA8B9CBD96006D48C;EVD-7B8A5909035FA30FA344;EVD-D9FB0873E69A2647CA24;EVD-919E01490F94F66167E9;EVD-42345ED5659451030C9E;EVD-6DB6C85914662990F00E;EVD-E5166AA9D1638BFA4974;EVD-19F8E68A5F616E44E9C5;EVD-91EBAD9A19A62843C520;EVD-22E5C4E2CD73F155463A;EVD-4B65BA9EA357B63CA9C2;EVD-C77AE1B782E36F2759BF;EVD-C0F02C2E4F54D27E2E64;EVD-12BAD52B6E4F02421F6B;EVD-AE608728109319244C23;EVD-18C1DAB105BEC122A7B7",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表2-1；WPU 基准配方字段、数值和单位一致。\n"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 4,
+      "review_row_id": "RR-450EC2D5B9C817C0",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-3AC950C0783364DCCC10;EVD-F91AC5266717D9AA57D1;EVD-2EABA8B9CBD96006D48C;EVD-7B8A5909035FA30FA344;EVD-D9FB0873E69A2647CA24;EVD-919E01490F94F66167E9;EVD-42345ED5659451030C9E;EVD-6DB6C85914662990F00E;EVD-E5166AA9D1638BFA4974;EVD-19F8E68A5F616E44E9C5;EVD-91EBAD9A19A62843C520;EVD-22E5C4E2CD73F155463A;EVD-4B65BA9EA357B63CA9C2;EVD-C77AE1B782E36F2759BF;EVD-C0F02C2E4F54D27E2E64;EVD-12BAD52B6E4F02421F6B;EVD-AE608728109319244C23;EVD-18C1DAB105BEC122A7B7",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表2-1；WPU 基准配方字段、数值和单位一致。\n"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 5,
+      "review_row_id": "RR-1A651446EBD2F4A4",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-3AC950C0783364DCCC10;EVD-F91AC5266717D9AA57D1;EVD-2EABA8B9CBD96006D48C;EVD-7B8A5909035FA30FA344;EVD-D9FB0873E69A2647CA24;EVD-919E01490F94F66167E9;EVD-42345ED5659451030C9E;EVD-6DB6C85914662990F00E;EVD-E5166AA9D1638BFA4974;EVD-19F8E68A5F616E44E9C5;EVD-91EBAD9A19A62843C520;EVD-22E5C4E2CD73F155463A;EVD-4B65BA9EA357B63CA9C2;EVD-C77AE1B782E36F2759BF;EVD-C0F02C2E4F54D27E2E64;EVD-12BAD52B6E4F02421F6B;EVD-AE608728109319244C23;EVD-18C1DAB105BEC122A7B7",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表2-1；WPU 基准配方字段、数值和单位一致。\n"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 6,
+      "review_row_id": "RR-FD8B845B4817707B",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：与同一 WPU 基准配方中的已保留候选重复，不重复发布。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 7,
+      "review_row_id": "RR-91B138512409A366",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：与同一 WPU 基准配方中的已保留候选重复，不重复发布。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 8,
+      "review_row_id": "RR-2ED89BD1BCEE9B28",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：与同一 WPU 基准配方中的已保留候选重复，不重复发布。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 9,
+      "review_row_id": "RR-27A5764457E941A0",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 10,
+      "review_row_id": "RR-3ADB32DAB6F2956B",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 11,
+      "review_row_id": "RR-AB2139D5DB432466",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 12,
+      "review_row_id": "RR-D1E4D88724F17BD9",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 13,
+      "review_row_id": "RR-AD1FDAFB560CB212",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 14,
+      "review_row_id": "RR-ACCBAEBA25003B77",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 15,
+      "review_row_id": "RR-7DF9D0D7F7F31801",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 16,
+      "review_row_id": "RR-B29D246B865CADAB",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 17,
+      "review_row_id": "RR-636A4DB77182C139",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 18,
+      "review_row_id": "RR-7FE5D62C471F1D81",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 19,
+      "review_row_id": "RR-96D39863194C0034",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 20,
+      "review_row_id": "RR-89B6E00E683A9ADF",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 21,
+      "review_row_id": "RR-64D652A2CAB2201F",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 22,
+      "review_row_id": "RR-703CF2362C63EBBD",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 23,
+      "review_row_id": "RR-1A190D2E227EEAE8",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 24,
+      "review_row_id": "RR-6A884889A4F66902",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 25,
+      "review_row_id": "RR-78684F65DC5CC350",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 26,
+      "review_row_id": "RR-4ADA6C6A25BB4E09",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 27,
+      "review_row_id": "RR-BDDECBFB8EC091DF",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 28,
+      "review_row_id": "RR-8A7EB383BCB76CB0",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 29,
+      "review_row_id": "RR-D8FD0E637C4259D5",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 30,
+      "review_row_id": "RR-5508A48A0A16E040",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 31,
+      "review_row_id": "RR-002C551F5B61AD62",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 32,
+      "review_row_id": "RR-F56B2FBC9F6C6709",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 33,
+      "review_row_id": "RR-4ED2C7A140F2E793",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该候选来自表3-1 的宽泛重复抽取，样品归属不可靠；保留后续带精确表格单元格锚点的对应记录。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 34,
+      "review_row_id": "RR-E92DC249C15787F7",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：“2%/4%/6%/8% MADP-WPU”在此处是性能比较样品标签，不足以单独证明一条配方投料事实，且与表3-1 精确配方记录重复。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 35,
+      "review_row_id": "RR-B6EEAAF78BA57DF5",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：“2%/4%/6%/8% MADP-WPU”在此处是性能比较样品标签，不足以单独证明一条配方投料事实，且与表3-1 精确配方记录重复。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 36,
+      "review_row_id": "RR-E53156B1CFA14488",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：“2%/4%/6%/8% MADP-WPU”在此处是性能比较样品标签，不足以单独证明一条配方投料事实，且与表3-1 精确配方记录重复。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 37,
+      "review_row_id": "RR-45CE91E60382202F",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：“2%/4%/6%/8% MADP-WPU”在此处是性能比较样品标签，不足以单独证明一条配方投料事实，且与表3-1 精确配方记录重复。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 38,
+      "review_row_id": "RR-E730579A2B18D7B2",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：“2%/4%/6%/8% MADP-WPU”在此处是性能比较样品标签，不足以单独证明一条配方投料事实，且与表3-1 精确配方记录重复。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 39,
+      "review_row_id": "RR-3664BC9FC8A4C87C",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：“2%/4%/6%/8% MADP-WPU”在此处是性能比较样品标签，不足以单独证明一条配方投料事实，且与表3-1 精确配方记录重复。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 40,
+      "review_row_id": "RR-C7111552DD65F172",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：“2%/4%/6%/8% MADP-WPU”在此处是性能比较样品标签，不足以单独证明一条配方投料事实，且与表3-1 精确配方记录重复。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 41,
+      "review_row_id": "RR-9BEEEC9D3F9DE927",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：“2%/4%/6%/8% MADP-WPU”在此处是性能比较样品标签，不足以单独证明一条配方投料事实，且与表3-1 精确配方记录重复。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 42,
+      "review_row_id": "RR-050BF56CD3A5F584",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：涂覆流程中的水性分散体/水层描述不足以安全归属于“样品1”的正式配方，暂缓发布。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 43,
+      "review_row_id": "RR-A9C6E000E5EFC838",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：涂覆流程中的水性分散体/水层描述不足以安全归属于“样品1”的正式配方，暂缓发布。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 44,
+      "review_row_id": "RR-9AA5C9D052FA5F54",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：涂覆流程中的水性分散体/水层描述不足以安全归属于“样品1”的正式配方，暂缓发布。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 45,
+      "review_row_id": "RR-E7E4C8919F2D7224",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：涂覆流程中的水性分散体/水层描述不足以安全归属于“样品1”的正式配方，暂缓发布。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 46,
+      "review_row_id": "RR-8A4C45544F5B7EF8",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：涂覆流程中的水性分散体/水层描述不足以安全归属于“样品1”的正式配方，暂缓发布。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 47,
+      "review_row_id": "RR-9986729CC6C2A0EC",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-F32E446977C93053",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-F32E446977C93053",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-D7F3E4F8CB004613FB31",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 48,
+      "review_row_id": "RR-3731E7030C2BFC9D",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-F32E446977C93053",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-F32E446977C93053",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-3DE851621552CBF4847D",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 49,
+      "review_row_id": "RR-B38B85E2ABDD044E",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-F32E446977C93053",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-F32E446977C93053",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-8F50FC19395F6FADAE16",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 50,
+      "review_row_id": "RR-11E8CDD954DD71EF",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-F32E446977C93053",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-F32E446977C93053",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-C21487EF3E819E2272EC",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 51,
+      "review_row_id": "RR-5011312933D4D5CD",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-F32E446977C93053",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-F32E446977C93053",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-BFE0236112686A51CCAE",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 52,
+      "review_row_id": "RR-6AB50AA458C9AB20",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-D67ACEAC8F2629BA",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-D67ACEAC8F2629BA",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-2C726AFAAB8097F6F848",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 53,
+      "review_row_id": "RR-5EBD4C36D18A7E00",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-D67ACEAC8F2629BA",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-D67ACEAC8F2629BA",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-E0BEC460371275847735",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 54,
+      "review_row_id": "RR-996E882066070894",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-D67ACEAC8F2629BA",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-D67ACEAC8F2629BA",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-5AE80B63C714782B2235",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 55,
+      "review_row_id": "RR-2461509247EF8603",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-D67ACEAC8F2629BA",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-D67ACEAC8F2629BA",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-0A6E05CEA2EB8A8A5083",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 56,
+      "review_row_id": "RR-67C156F7064FDF25",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-D67ACEAC8F2629BA",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-D67ACEAC8F2629BA",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-13AD80A616C778C1D057",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 57,
+      "review_row_id": "RR-8D9BD9133CB7EE69",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-D41B390657110B30",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-D41B390657110B30",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-58AFB3D43400011FD457",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 58,
+      "review_row_id": "RR-C7401CF14AE42F21",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-D41B390657110B30",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-D41B390657110B30",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-DB2449CEBA9B8DCB252F",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 59,
+      "review_row_id": "RR-0911975ADE607D64",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-D41B390657110B30",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-D41B390657110B30",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-FD55BE0C7A844F3EF5B9",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 60,
+      "review_row_id": "RR-2AB4A188E54EBF60",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-D41B390657110B30",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-D41B390657110B30",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-5FAE7F97EE2B0F3DAB36",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 61,
+      "review_row_id": "RR-8F382E37F12A3CB9",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-D41B390657110B30",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-D41B390657110B30",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-DAC33132C1FEDD69C3FA",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 62,
+      "review_row_id": "RR-56D694ED88E50DA9",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-0FCB4171345D9632",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-0FCB4171345D9632",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-3E8A42B386213C2EB7C1",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 63,
+      "review_row_id": "RR-A8C1CB8A8432E142",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-0FCB4171345D9632",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-0FCB4171345D9632",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-A372D41682D35969DAA3",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 64,
+      "review_row_id": "RR-DADA20FB914ACB4C",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-0FCB4171345D9632",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-0FCB4171345D9632",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-DFDFACFFEB7EA5FFFCEC",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 65,
+      "review_row_id": "RR-C89734FB26E7AEFD",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-0FCB4171345D9632",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-0FCB4171345D9632",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-C28278B76F04ABEA07DA",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 66,
+      "review_row_id": "RR-0F4C7E65F1E9FC82",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-0FCB4171345D9632",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-0FCB4171345D9632",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-C1D01834780CA8BD6657",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 67,
+      "review_row_id": "RR-22C8808A2CAF69F8",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-BF4FD90FF3EDE3C8",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-BF4FD90FF3EDE3C8",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-528B06FEDB978E3D1528",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 68,
+      "review_row_id": "RR-A2E8818ABC87F36D",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-BF4FD90FF3EDE3C8",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-BF4FD90FF3EDE3C8",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-6D9BEBCA57C8CBDF5426",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 69,
+      "review_row_id": "RR-2BF81784685C0120",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-BF4FD90FF3EDE3C8",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-BF4FD90FF3EDE3C8",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-68C65E28665B90BF9985",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 70,
+      "review_row_id": "RR-0F173A6CBE140EA8",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-BF4FD90FF3EDE3C8",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-BF4FD90FF3EDE3C8",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-3BBF24998B025DDDEF43",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Formulation",
+      "excel_row": 71,
+      "review_row_id": "RR-69F3EE824519F480",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-BF4FD90FF3EDE3C8",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-BF4FD90FF3EDE3C8",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-D0AF8789E9CF66FBFD62",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-1；数值和单位正确，但原工作簿误绑定到通用皮革样品编号，现更正为对应的 WPU/MADP-WPU 配方样品。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 2,
+      "review_row_id": "RR-693B79957167610C",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-0FFEE35E6C1276197B25",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 3,
+      "review_row_id": "RR-EC8A049422092184",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-8AEDE4FDC46882DD4FD6",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 4,
+      "review_row_id": "RR-A313830752585BC2",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-F80BAADD89C1021539B9",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 5,
+      "review_row_id": "RR-F1A0ABF6ADA02A06",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-6960E9C266BD820987D1",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 6,
+      "review_row_id": "RR-B72FB55AF0AF38D1",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-54D481654E42EFD7E9A5",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 7,
+      "review_row_id": "RR-CBFC8F28D462013C",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-20142AA3EB8AAE474291",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 8,
+      "review_row_id": "RR-D7A613668848BC59",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-C40CE1A80BD475AECD30",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 9,
+      "review_row_id": "RR-21DD6F02EC1E1467",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-2E552C93D6A85EE8CDED",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 10,
+      "review_row_id": "RR-2E5D2214870341C0",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-71D997BF85095362F01C",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 11,
+      "review_row_id": "RR-EDD63509A3F72130",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-6E0C96E08DBCE9924DC3",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 12,
+      "review_row_id": "RR-8AA020F7624268B9",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-73A47A83D872F08530A6",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 13,
+      "review_row_id": "RR-9961AE9FF3A790FE",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-A653B827C9C97ECCC96E",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 14,
+      "review_row_id": "RR-469CADF99582765A",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-47AD452BA71BE28BAB77",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 15,
+      "review_row_id": "RR-0AE6837476053D50",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-162D8DBE9965D47AC486;EVD-A44758D9A4A003D5B76A",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 16,
+      "review_row_id": "RR-286894C9F07B47AB",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-162D8DBE9965D47AC486",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 17,
+      "review_row_id": "RR-298696170CB78A44",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-162D8DBE9965D47AC486;EVD-A44758D9A4A003D5B76A",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 18,
+      "review_row_id": "RR-C086A57215066587",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-260628B0F21244675115",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 19,
+      "review_row_id": "RR-D50899FD308D0482",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-3439431BCCF32CA37F46",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 20,
+      "review_row_id": "RR-C5F8663F868D040F",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-00370036101C0453E54D",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 21,
+      "review_row_id": "RR-33A775FF1DD364D3",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-00370036101C0453E54D",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 22,
+      "review_row_id": "RR-F4B38ADB61E32B47",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-45FEAF698D21A602B22B",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 23,
+      "review_row_id": "RR-EB3F48F3E9594E9A",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-3439431BCCF32CA37F46",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 24,
+      "review_row_id": "RR-CF5B5F5E168E81A8",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-407E30F12E6117283FB9",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 25,
+      "review_row_id": "RR-3994BF6BB0ECA72A",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-00370036101C0453E54D",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 26,
+      "review_row_id": "RR-33084ACF9183863B",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-67FF0CBD7845DDB7629F",
+        "reviewer_comment": "Codex review（用户授权）：The source quote supports '降至室温，加入去离子水（120 mL）' but does not mention '2000 r/min 搅拌乳化0.5 h'. Evidence is incomplete for the full raw value."
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 27,
+      "review_row_id": "RR-4869F5F55A368BA1",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-4D08E3BFB7D8135B11EE",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 28,
+      "review_row_id": "RR-501215C7D089BBD5",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-A9E117654CF9BFBEF280",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 29,
+      "review_row_id": "RR-3192C40B98A7AE27",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-560234ED3B5979EFFD09",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 30,
+      "review_row_id": "RR-12A6DADD1E5E8087",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-560234ED3B5979EFFD09",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 31,
+      "review_row_id": "RR-75A27D149BBDDDCD",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-560234ED3B5979EFFD09",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 32,
+      "review_row_id": "RR-8729A5CD43009CD0",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-560234ED3B5979EFFD09",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 33,
+      "review_row_id": "RR-CC39166D0AFF4340",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-560234ED3B5979EFFD09",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 34,
+      "review_row_id": "RR-0EE5102F23C8F7DB",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-560234ED3B5979EFFD09",
+        "reviewer_comment": "Codex review（用户授权）：The raw value describes a sample configuration (sample 2) that is not found in the provided evidence quote. The quote only lists coating compositions for different layers, but there is no mention of '2 号样品' or '12% PHED-WPU' substitution in the given evidence. The evidence is insufficient to confirm the statement."
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 35,
+      "review_row_id": "RR-9196E7A8D14DB37B",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-560234ED3B5979EFFD09",
+        "reviewer_comment": "Codex review（用户授权）：The raw value describes sample 3 configuration, but the evidence quote does not contain any description of sample 3 or PHED-WPU substitution percentages. The evidence is incomplete and does not support the claim."
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 36,
+      "review_row_id": "RR-798B313EFA13B319",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-560234ED3B5979EFFD09",
+        "reviewer_comment": "Codex review（用户授权）：The raw value describes sample 4 configuration, but the evidence quote does not mention sample 4 or any PHED-WPU substitution detail. The evidence is insufficient to validate the statement."
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 37,
+      "review_row_id": "RR-73E64378ECF745C6",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-560234ED3B5979EFFD09",
+        "reviewer_comment": "Codex review（用户授权）：The evidence quote does not contain the specific sample description '5 号样品为面浆层为8% MADP-WPU 取代的涂层'. The quote lists coating compositions but no mention of sample numbering or MADP-WPU substitution. The raw value appears to be derived or inferred from context not present in the evidence."
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 38,
+      "review_row_id": "RR-E4FD71EEC1943D83",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-560234ED3B5979EFFD09",
+        "reviewer_comment": "Codex review（用户授权）：The evidence quote does not contain the specific sample description '6 号样品为上层为8% MADP-WPU 取代的涂层'. The quote only lists coating compositions without sample numbering or MADP-WPU substitution details. Raw value cannot be confirmed from provided evidence."
+      }
+    },
+    {
+      "sheet": "Procedures",
+      "excel_row": 39,
+      "review_row_id": "RR-A6FC4890197FD8F6",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-560234ED3B5979EFFD09",
+        "reviewer_comment": "Codex review（用户授权）：The evidence quote does not contain the specific sample description '4 号样品为面浆层和上层均为8% MADP-WPU 取代的涂层（原文可能笔误，应为7号）'. No sample numbering or MADP-WPU substitution is mentioned in the quote. The raw value includes an editorial comment about possible typo, which is not supported by the evidence."
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 2,
+      "review_row_id": "RR-3647292069F4E32C",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-427AD0661491B5E7A66F",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 3,
+      "review_row_id": "RR-336AFBE82EDBB3CD",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-427AD0661491B5E7A66F",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 4,
+      "review_row_id": "RR-3C4DCAFDEF7112E6",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-3C9D7B9E95E7124A70D7",
+        "reviewer_comment": "Codex review（用户授权）：The source quote only provides the section heading '2.3.8 PHED-WPU 力学性能' (mechanical properties). It does not mention tensile strength or any MPa value, so mapping to mechanical.tensile_strength is unsupported and over-specific. No valid correction is possible within the provided allowed field codes."
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 5,
+      "review_row_id": "RR-1E1989CCB78199D0",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-07E982764B44A381D24F",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 6,
+      "review_row_id": "RR-9F907523B0ECB9CE",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-05F40E3F65C0E0F9E995",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 7,
+      "review_row_id": "RR-A01687A3C6319270",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-028AD9CF9D3268BBDB5C",
+        "reviewer_comment": "Codex review（用户授权）：The provided evidence source quote does not contain '拉伸性能测试' or any equivalent tensile performance test. It only covers vertical burning, TGA, TG-IR, CCT, and Raman methods, so the extracted test method is unsupported by the evidence."
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 8,
+      "review_row_id": "RR-0A8F8B6BDFD010D7",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-028AD9CF9D3268BBDB5C",
+        "reviewer_comment": "Codex review（用户授权）：The provided source quote covers vertical burning, TGA, TG-IR, CCT, and Raman tests, but does not contain the extracted test method '吸水率测试' (water absorption). No evidence supports the canonical field code water.absorption."
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 9,
+      "review_row_id": "RR-AB7B7789C3E934E6",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-2DE0A97C91FEADE8A3D0",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 10,
+      "review_row_id": "RR-B1B22E076693AEFC",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-05F40E3F65C0E0F9E995",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 11,
+      "review_row_id": "RR-6CA70C73AA9A61A1",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-05F40E3F65C0E0F9E995",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 12,
+      "review_row_id": "RR-C67AE4BF7CF39106",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-F4E6BE65F10FE62BEBD1;EVD-89A93C86859D37F99101;EVD-8DA417303E72977050C4;EVD-297FA2640376BF4F0F48;EVD-5607FC1068D387C58239;EVD-A5BF6ABEE354A512B255;EVD-59C68CB60AD960F29A27;EVD-8F901090D1E6E1C590FE;EVD-87FACB1A338B020B69ED;EVD-984A8488F6B0D1D1D545;EVD-148A57188E829FAE387F;EVD-BBFD223D36E811E100BA;EVD-8F0F12B62F44F3AD040F;EVD-98867236EBA8479FBB63;EVD-4E5142506E7AB52B0446;EVD-25EE742538E9DA73D0A5;EVD-028AD9CF9D3268BBDB5C;EVD-9459B9A088595C30E149;EVD-811446726D2C6D692E98;EVD-5EECF76169089E952F9F;EVD-5975DCC6E9F3460F3C59;EVD-1A4EE1969C302B351848;EVD-B40FEFD5FF70CDFBB8AE;EVD-489C8FB41B18BCC9A185;EVD-85DEB27E8AB103AA393C;EVD-5D923163B7962CC9EC07;EVD-E5AFC0B77765D76B2DBB;EVD-4311C9AA304D35DD98CF;EVD-3200D63D02A6552FF56F;EVD-5D37A8B0375EC7931D56;EVD-8BFE85A55C290A4BF908;EVD-AB5EAE09D8871FEF60E8;EVD-4A240546EF01DEDDC2E7;EVD-293F799B5DF7FEEE9FAC;EVD-799EDB8F99B020E0E858;EVD-A9910AF1AD1B8E7B94A6;EVD-74C9F326E0C87C3196B9;EVD-B58643513BA71A0C7062;EVD-0EA441E2DFAEB09DF8FE;EVD-B35D4CA714CF3B5D22AD;EVD-1EF8D539EC49C2D04518;EVD-DA86DD5DDCE6B603CDCB;EVD-46E0536E3921016CC127;EVD-8728C91E70D6A4C0DC2D;EVD-649DE3F5E7CBD38B6386;EVD-F22A67C29486AA1EC637;EVD-16E035B1CCCC5FEC24ED;EVD-74D6BA84977DB268A72D;EVD-D6C6E3F291FFC59506B6;EVD-10139A238E89B29B5AB6;EVD-A596B81EFCC590D346A9;EVD-ABC4FCCD1AF48884C482;EVD-0F216A3D608D200E1BB6;EVD-9E3C406C2D50BCFAAC01;EVD-476441BF4772F6C3B207;EVD-042F8B1FE0D19AEAF91F;EVD-9D263B7F17EBA42D7D98;EVD-CF6C95AB594F46F7586B;EVD-6A616F7F208E3607659F;EVD-60A4029A4A2B33830F60;EVD-26498B0D4C3384B602B1;EVD-60C2433B28DA4FEA44BB;EVD-CEF32CB873153D590B0E;EVD-AE8225527CC9BAFF7192;EVD-323482797BDE9CAE75D8;EVD-83E319317244ECF74A77;EVD-532D900F0F1828D74CC9;EVD-FA4EF14680215536197E",
+        "reviewer_comment": "Codex review（用户授权）：The provided source quote describes vertical combustion, TGA, TG-IR, CCT, and Raman methods; it does not mention '拉伸性能测试' or any tensile test. The raw_value is unsupported by the available evidence."
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 13,
+      "review_row_id": "RR-C6CA23BE9611A755",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-F4E6BE65F10FE62BEBD1;EVD-89A93C86859D37F99101;EVD-8DA417303E72977050C4;EVD-297FA2640376BF4F0F48;EVD-5607FC1068D387C58239;EVD-A5BF6ABEE354A512B255;EVD-59C68CB60AD960F29A27;EVD-8F901090D1E6E1C590FE;EVD-87FACB1A338B020B69ED;EVD-984A8488F6B0D1D1D545;EVD-148A57188E829FAE387F;EVD-BBFD223D36E811E100BA;EVD-8F0F12B62F44F3AD040F;EVD-98867236EBA8479FBB63;EVD-4E5142506E7AB52B0446;EVD-25EE742538E9DA73D0A5;EVD-028AD9CF9D3268BBDB5C;EVD-9459B9A088595C30E149;EVD-811446726D2C6D692E98;EVD-5EECF76169089E952F9F;EVD-5975DCC6E9F3460F3C59;EVD-1A4EE1969C302B351848;EVD-B40FEFD5FF70CDFBB8AE;EVD-489C8FB41B18BCC9A185;EVD-85DEB27E8AB103AA393C;EVD-5D923163B7962CC9EC07;EVD-E5AFC0B77765D76B2DBB;EVD-4311C9AA304D35DD98CF;EVD-3200D63D02A6552FF56F;EVD-5D37A8B0375EC7931D56;EVD-8BFE85A55C290A4BF908;EVD-AB5EAE09D8871FEF60E8;EVD-4A240546EF01DEDDC2E7;EVD-293F799B5DF7FEEE9FAC;EVD-799EDB8F99B020E0E858;EVD-A9910AF1AD1B8E7B94A6;EVD-74C9F326E0C87C3196B9;EVD-B58643513BA71A0C7062;EVD-0EA441E2DFAEB09DF8FE;EVD-B35D4CA714CF3B5D22AD;EVD-1EF8D539EC49C2D04518;EVD-DA86DD5DDCE6B603CDCB;EVD-46E0536E3921016CC127;EVD-8728C91E70D6A4C0DC2D;EVD-649DE3F5E7CBD38B6386;EVD-F22A67C29486AA1EC637;EVD-16E035B1CCCC5FEC24ED;EVD-74D6BA84977DB268A72D;EVD-D6C6E3F291FFC59506B6;EVD-10139A238E89B29B5AB6;EVD-A596B81EFCC590D346A9;EVD-ABC4FCCD1AF48884C482;EVD-0F216A3D608D200E1BB6;EVD-9E3C406C2D50BCFAAC01;EVD-476441BF4772F6C3B207;EVD-042F8B1FE0D19AEAF91F;EVD-9D263B7F17EBA42D7D98;EVD-CF6C95AB594F46F7586B;EVD-6A616F7F208E3607659F;EVD-60A4029A4A2B33830F60;EVD-26498B0D4C3384B602B1;EVD-60C2433B28DA4FEA44BB;EVD-CEF32CB873153D590B0E;EVD-AE8225527CC9BAFF7192;EVD-323482797BDE9CAE75D8;EVD-83E319317244ECF74A77;EVD-532D900F0F1828D74CC9;EVD-FA4EF14680215536197E",
+        "reviewer_comment": "Codex review（用户授权）：The provided source quote does not contain '接触角测试' or any contact angle measurement; it describes only combustion/thermal/Raman methods. The raw_value is unsupported."
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 14,
+      "review_row_id": "RR-139304E949D6E7B7",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-6CE20DE34A2045041F0A",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 15,
+      "review_row_id": "RR-B87AD2793289F381",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-946897F1979DDD335ED2",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 16,
+      "review_row_id": "RR-02B6138D5E91193F",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-77D82322F59FB9611CB7",
+        "reviewer_comment": "Codex review（用户授权）：The raw_value 'Water absorption measurement / 吸水率测试' is not directly present in the provided source quote. The quote contains the water absorption table for multiple samples and mentions water absorption/吸水率, but it does not contain this exact method label. The row is a test_method entity with no linked sample, making the appropriate correction ambiguous."
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 17,
+      "review_row_id": "RR-29AC3F69F8B6E946",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-0256DD5E4AA587978154",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 18,
+      "review_row_id": "RR-CDC801CB128E6B69",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-1C9034DFD9CA639BAA1C",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 19,
+      "review_row_id": "RR-5B6F00A2B7B07BBB",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-5112306C2F8B0BEC4929",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 20,
+      "review_row_id": "RR-5B255BBE16A7528C",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-80036392CCCA1ACB4DA2",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 21,
+      "review_row_id": "RR-93FABB0CA596AA6B",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-80036392CCCA1ACB4DA2",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 22,
+      "review_row_id": "RR-5333A0A4298B9394",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-792CB2378391DA2DB137",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Test_Methods",
+      "excel_row": 23,
+      "review_row_id": "RR-85476544EE76A8BE",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-792CB2378391DA2DB137",
+        "reviewer_comment": "Codex review（用户授权）：已核对证据锚点与原文，字段及归属可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 2,
+      "review_row_id": "RR-DCCA839FDC31E20B",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该 LOI 简化候选未保留不确定度且样品归属重复/错误；采用同表中带 ± 不确定度和正确样品 ID 的记录。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 3,
+      "review_row_id": "RR-01E2D5CF250EE8C2",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该 LOI 简化候选未保留不确定度且样品归属重复/错误；采用同表中带 ± 不确定度和正确样品 ID 的记录。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 4,
+      "review_row_id": "RR-9C25B4D22EB115F7",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该 LOI 简化候选未保留不确定度且样品归属重复/错误；采用同表中带 ± 不确定度和正确样品 ID 的记录。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 5,
+      "review_row_id": "RR-571D807E453C2B67",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该 LOI 简化候选未保留不确定度且样品归属重复/错误；采用同表中带 ± 不确定度和正确样品 ID 的记录。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 6,
+      "review_row_id": "RR-69B44D94C8845321",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该 LOI 简化候选未保留不确定度且样品归属重复/错误；采用同表中带 ± 不确定度和正确样品 ID 的记录。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 7,
+      "review_row_id": "RR-FBA81FC5E5710C90",
+      "decision": "reject",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "reject",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该 LOI 简化候选未保留不确定度且样品归属重复/错误；采用同表中带 ± 不确定度和正确样品 ID 的记录。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 8,
+      "review_row_id": "RR-F67126C9474076F0",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-59C2E8D5AE63628EB3AB;EVD-B2123EC319017A55924F;EVD-FA255D6197B01D9AB0C3;EVD-E34433E2272E85FBB7EF;EVD-70835B4ED50AC0B106D7;EVD-5BCC8DF9181A138EA081",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 9,
+      "review_row_id": "RR-ACCBF68CF23BD425",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-59C2E8D5AE63628EB3AB;EVD-B2123EC319017A55924F;EVD-FA255D6197B01D9AB0C3;EVD-E34433E2272E85FBB7EF;EVD-70835B4ED50AC0B106D7;EVD-5BCC8DF9181A138EA081",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 10,
+      "review_row_id": "RR-4D55512A04A4059A",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-F32E446977C93053",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-F32E446977C93053",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-80036392CCCA1ACB4DA2;EVD-BE97BD3C3D4F7CE49C15",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-6/表3-7；测量值有效，但原记录误绑定到通用皮革样品。现更正为对应的 WPU/MADP-WPU 薄膜样品；接触角单位统一为 degree。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 11,
+      "review_row_id": "RR-FF381F05785FC3D4",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-F32E446977C93053",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-F32E446977C93053",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-80036392CCCA1ACB4DA2;EVD-BE97BD3C3D4F7CE49C15",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-6/表3-7；测量值有效，但原记录误绑定到通用皮革样品。现更正为对应的 WPU/MADP-WPU 薄膜样品；接触角单位统一为 degree。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 12,
+      "review_row_id": "RR-BA46E78CBCB5529B",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-F32E446977C93053",
+      "corrected_unit": "degree",
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": "degree",
+        "corrected_sample_id": "SMP-F32E446977C93053",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-792CB2378391DA2DB137;EVD-77D82322F59FB9611CB7",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-6/表3-7；测量值有效，但原记录误绑定到通用皮革样品。现更正为对应的 WPU/MADP-WPU 薄膜样品；接触角单位统一为 degree。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 13,
+      "review_row_id": "RR-809CA52CD333B4C5",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-DB90826FABF76C27D4F3",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 14,
+      "review_row_id": "RR-8049CD80FC002193",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-F32E446977C93053",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-F32E446977C93053",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-792CB2378391DA2DB137;EVD-77D82322F59FB9611CB7",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-6/表3-7；测量值有效，但原记录误绑定到通用皮革样品。现更正为对应的 WPU/MADP-WPU 薄膜样品；接触角单位统一为 degree。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 15,
+      "review_row_id": "RR-0030E5059C8703D3",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-16AF3E619411766D371E",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 16,
+      "review_row_id": "RR-0E7AD47FB6BC041B",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-D67ACEAC8F2629BA",
+      "corrected_unit": "degree",
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": "degree",
+        "corrected_sample_id": "SMP-D67ACEAC8F2629BA",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-792CB2378391DA2DB137;EVD-77D82322F59FB9611CB7",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-6/表3-7；测量值有效，但原记录误绑定到通用皮革样品。现更正为对应的 WPU/MADP-WPU 薄膜样品；接触角单位统一为 degree。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 17,
+      "review_row_id": "RR-0723E620A03E52C7",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-27E82734D444E76A004F",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 18,
+      "review_row_id": "RR-91DD1C24AF007169",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-D67ACEAC8F2629BA",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-D67ACEAC8F2629BA",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-792CB2378391DA2DB137;EVD-77D82322F59FB9611CB7",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-6/表3-7；测量值有效，但原记录误绑定到通用皮革样品。现更正为对应的 WPU/MADP-WPU 薄膜样品；接触角单位统一为 degree。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 19,
+      "review_row_id": "RR-C838B75A928F38C0",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-4E3A51FAC1C50468ED2E",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 20,
+      "review_row_id": "RR-1F84ED11400182E7",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-D41B390657110B30",
+      "corrected_unit": "degree",
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": "degree",
+        "corrected_sample_id": "SMP-D41B390657110B30",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-792CB2378391DA2DB137;EVD-77D82322F59FB9611CB7",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-6/表3-7；测量值有效，但原记录误绑定到通用皮革样品。现更正为对应的 WPU/MADP-WPU 薄膜样品；接触角单位统一为 degree。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 21,
+      "review_row_id": "RR-A83B96B48208352F",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-F341E6529FBA9F71CCA7",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 22,
+      "review_row_id": "RR-B93DDD106D9383D0",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-D41B390657110B30",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-D41B390657110B30",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-792CB2378391DA2DB137;EVD-77D82322F59FB9611CB7",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-6/表3-7；测量值有效，但原记录误绑定到通用皮革样品。现更正为对应的 WPU/MADP-WPU 薄膜样品；接触角单位统一为 degree。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 23,
+      "review_row_id": "RR-D2B9B8466B0AD31F",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-A1D1EE8EB892A13DB5E7",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 24,
+      "review_row_id": "RR-248D469CDEC73496",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-0FCB4171345D9632",
+      "corrected_unit": "degree",
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": "degree",
+        "corrected_sample_id": "SMP-0FCB4171345D9632",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-792CB2378391DA2DB137;EVD-77D82322F59FB9611CB7",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-6/表3-7；测量值有效，但原记录误绑定到通用皮革样品。现更正为对应的 WPU/MADP-WPU 薄膜样品；接触角单位统一为 degree。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 25,
+      "review_row_id": "RR-6A3A288E5D90E9C8",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-1CDDA39E4C35CCEDCF7E",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 26,
+      "review_row_id": "RR-17336E8E01AA1E91",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-0FCB4171345D9632",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-0FCB4171345D9632",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-792CB2378391DA2DB137;EVD-77D82322F59FB9611CB7",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-6/表3-7；测量值有效，但原记录误绑定到通用皮革样品。现更正为对应的 WPU/MADP-WPU 薄膜样品；接触角单位统一为 degree。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 27,
+      "review_row_id": "RR-7FAB1D9F6A1ABE30",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-BCF929FD0F72FD2FC252",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 28,
+      "review_row_id": "RR-316ED7E8DC40DB24",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-BF4FD90FF3EDE3C8",
+      "corrected_unit": "degree",
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": "degree",
+        "corrected_sample_id": "SMP-BF4FD90FF3EDE3C8",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-792CB2378391DA2DB137;EVD-77D82322F59FB9611CB7",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-6/表3-7；测量值有效，但原记录误绑定到通用皮革样品。现更正为对应的 WPU/MADP-WPU 薄膜样品；接触角单位统一为 degree。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 29,
+      "review_row_id": "RR-E18707F570679E5A",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-8046AB8FF71A1BB40373",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 30,
+      "review_row_id": "RR-93B9F97C38877E6C",
+      "decision": "correct",
+      "corrected_sample_id": "SMP-BF4FD90FF3EDE3C8",
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "correct",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": "SMP-BF4FD90FF3EDE3C8",
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-792CB2378391DA2DB137;EVD-77D82322F59FB9611CB7",
+        "reviewer_comment": "Codex review（用户授权）：已核对 PDF 表3-6/表3-7；测量值有效，但原记录误绑定到通用皮革样品。现更正为对应的 WPU/MADP-WPU 薄膜样品；接触角单位统一为 degree。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 31,
+      "review_row_id": "RR-54161518FA2ACAE7",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-823318CF2EEF78A9384A",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 32,
+      "review_row_id": "RR-1763503B60F97DA7",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-59C2E8D5AE63628EB3AB;EVD-B2123EC319017A55924F;EVD-FA255D6197B01D9AB0C3;EVD-E34433E2272E85FBB7EF;EVD-70835B4ED50AC0B106D7;EVD-5BCC8DF9181A138EA081",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 33,
+      "review_row_id": "RR-643DAC7F4928FC3C",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-59C2E8D5AE63628EB3AB;EVD-B2123EC319017A55924F;EVD-FA255D6197B01D9AB0C3;EVD-E34433E2272E85FBB7EF;EVD-70835B4ED50AC0B106D7;EVD-5BCC8DF9181A138EA081",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 34,
+      "review_row_id": "RR-062C4CBF218BE347",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-59C2E8D5AE63628EB3AB;EVD-B2123EC319017A55924F;EVD-FA255D6197B01D9AB0C3;EVD-E34433E2272E85FBB7EF;EVD-70835B4ED50AC0B106D7;EVD-5BCC8DF9181A138EA081",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 35,
+      "review_row_id": "RR-675AB1249A4030FA",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-59C2E8D5AE63628EB3AB;EVD-B2123EC319017A55924F;EVD-FA255D6197B01D9AB0C3;EVD-E34433E2272E85FBB7EF;EVD-70835B4ED50AC0B106D7;EVD-5BCC8DF9181A138EA081",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 36,
+      "review_row_id": "RR-0D8FC41B2D5EDC51",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-59C2E8D5AE63628EB3AB;EVD-B2123EC319017A55924F;EVD-FA255D6197B01D9AB0C3;EVD-E34433E2272E85FBB7EF;EVD-70835B4ED50AC0B106D7;EVD-5BCC8DF9181A138EA081",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 37,
+      "review_row_id": "RR-5EA14C626B4D635C",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-628D3C0C79734FC3BF70;EVD-853D9FAA1528302700F1;EVD-EDA669974438ECD081C7;EVD-EEA8CE100FA88ADC85E6",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 38,
+      "review_row_id": "RR-FE86875717598860",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-628D3C0C79734FC3BF70;EVD-853D9FAA1528302700F1;EVD-EDA669974438ECD081C7;EVD-EEA8CE100FA88ADC85E6",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 39,
+      "review_row_id": "RR-7B9DD704EE205579",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-628D3C0C79734FC3BF70;EVD-853D9FAA1528302700F1;EVD-EDA669974438ECD081C7;EVD-EEA8CE100FA88ADC85E6",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 40,
+      "review_row_id": "RR-6ED2B59AF346DA50",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-628D3C0C79734FC3BF70;EVD-853D9FAA1528302700F1;EVD-EDA669974438ECD081C7;EVD-EEA8CE100FA88ADC85E6",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 41,
+      "review_row_id": "RR-03605E965B1E1941",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-628D3C0C79734FC3BF70;EVD-853D9FAA1528302700F1;EVD-EDA669974438ECD081C7;EVD-EEA8CE100FA88ADC85E6",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 42,
+      "review_row_id": "RR-54E5A1BBC97ECEF2",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-628D3C0C79734FC3BF70;EVD-853D9FAA1528302700F1;EVD-EDA669974438ECD081C7;EVD-EEA8CE100FA88ADC85E6",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 43,
+      "review_row_id": "RR-32B6B08543429BA3",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-628D3C0C79734FC3BF70;EVD-853D9FAA1528302700F1;EVD-EDA669974438ECD081C7;EVD-EEA8CE100FA88ADC85E6",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 44,
+      "review_row_id": "RR-B65F068221517417",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-628D3C0C79734FC3BF70;EVD-853D9FAA1528302700F1;EVD-EDA669974438ECD081C7;EVD-EEA8CE100FA88ADC85E6",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 45,
+      "review_row_id": "RR-D15B686C2042E82F",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-628D3C0C79734FC3BF70;EVD-853D9FAA1528302700F1;EVD-EDA669974438ECD081C7;EVD-EEA8CE100FA88ADC85E6",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 46,
+      "review_row_id": "RR-BEDE28C981FADFCB",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-628D3C0C79734FC3BF70;EVD-853D9FAA1528302700F1;EVD-EDA669974438ECD081C7;EVD-EEA8CE100FA88ADC85E6",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 47,
+      "review_row_id": "RR-41FD0E7791788BED",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-628D3C0C79734FC3BF70;EVD-853D9FAA1528302700F1;EVD-EDA669974438ECD081C7;EVD-EEA8CE100FA88ADC85E6",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 48,
+      "review_row_id": "RR-0134CB8831847B90",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-628D3C0C79734FC3BF70;EVD-853D9FAA1528302700F1;EVD-EDA669974438ECD081C7;EVD-EEA8CE100FA88ADC85E6",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 49,
+      "review_row_id": "RR-B1F90D9F573A99B9",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-628D3C0C79734FC3BF70;EVD-853D9FAA1528302700F1;EVD-EDA669974438ECD081C7;EVD-EEA8CE100FA88ADC85E6",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 50,
+      "review_row_id": "RR-6F5AA032698607CC",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-628D3C0C79734FC3BF70;EVD-853D9FAA1528302700F1;EVD-EDA669974438ECD081C7;EVD-EEA8CE100FA88ADC85E6",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 51,
+      "review_row_id": "RR-AD0366CB6CC2CF4F",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-6716CAC9661D4B340086",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 52,
+      "review_row_id": "RR-38098A4A1A51CEFF",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-8DB96CE050051EFDC4B1",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 53,
+      "review_row_id": "RR-C97AAB10C5DA09A8",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-3BAA9558AB5A25EF870C",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Measurements",
+      "excel_row": 54,
+      "review_row_id": "RR-1D86BA6C8F4B5E83",
+      "decision": "accept",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "accept",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": "EVD-704230403B07201EA896",
+        "reviewer_comment": "Codex review（用户授权）：已核对对应表格/图注证据，样品、性能值、单位及不确定度可保留。"
+      }
+    },
+    {
+      "sheet": "Derived_Features",
+      "excel_row": 2,
+      "review_row_id": "RR-5257E8B69D16106E",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该派生值依赖已更正/剔除的上游配方记录，应在正式导入并重新计算后再确认。"
+      }
+    },
+    {
+      "sheet": "Derived_Features",
+      "excel_row": 3,
+      "review_row_id": "RR-48AB078D7338374B",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该派生值依赖已更正/剔除的上游配方记录，应在正式导入并重新计算后再确认。"
+      }
+    },
+    {
+      "sheet": "Derived_Features",
+      "excel_row": 4,
+      "review_row_id": "RR-9E559297362E52EC",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该派生值依赖已更正/剔除的上游配方记录，应在正式导入并重新计算后再确认。"
+      }
+    },
+    {
+      "sheet": "Derived_Features",
+      "excel_row": 5,
+      "review_row_id": "RR-3705A8D4D404F56B",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该派生值依赖已更正/剔除的上游配方记录，应在正式导入并重新计算后再确认。"
+      }
+    },
+    {
+      "sheet": "Derived_Features",
+      "excel_row": 6,
+      "review_row_id": "RR-6E5C59098F6A4B68",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该派生值依赖已更正/剔除的上游配方记录，应在正式导入并重新计算后再确认。"
+      }
+    },
+    {
+      "sheet": "Derived_Features",
+      "excel_row": 7,
+      "review_row_id": "RR-96F9E52F75BC3C87",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该派生值依赖已更正/剔除的上游配方记录，应在正式导入并重新计算后再确认。"
+      }
+    },
+    {
+      "sheet": "Derived_Features",
+      "excel_row": 8,
+      "review_row_id": "RR-48E84973C7C9D6DE",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该派生值依赖已更正/剔除的上游配方记录，应在正式导入并重新计算后再确认。"
+      }
+    },
+    {
+      "sheet": "Derived_Features",
+      "excel_row": 9,
+      "review_row_id": "RR-C318AF01ED6F2823",
+      "decision": "defer",
+      "corrected_sample_id": null,
+      "corrected_unit": null,
+      "human_fields": {
+        "review_decision": "defer",
+        "corrected_value": null,
+        "corrected_unit": null,
+        "corrected_sample_id": null,
+        "corrected_field_code": null,
+        "replacement_evidence_ids": null,
+        "reviewer_comment": "Codex review（用户授权）：该派生值依赖已更正/剔除的上游配方记录，应在正式导入并重新计算后再确认。"
+      }
+    }
+  ]
+}
