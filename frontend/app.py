@@ -17,6 +17,7 @@ import httpx
 import plotly.graph_objects as go
 import streamlit as st
 
+from frontend import assistant_citations as _assistant_citations
 from frontend import literature_controls as _literature_controls
 from frontend import literature_progress as _literature_progress
 from frontend.api_client import (
@@ -67,7 +68,6 @@ from frontend.api_client import (
     start_literature_job,
     train_property_model,
 )
-from frontend.assistant_citations import build_citation_view, reference_html
 from frontend.runtime import apply_secrets_to_environment, start_local_backend
 from frontend.workbook_preflight import workbook_preflight_view
 
@@ -76,6 +76,7 @@ from frontend.workbook_preflight import workbook_preflight_view
 # contracts, so explicitly reloading them keeps hot-reload sessions consistent.
 importlib.reload(_literature_controls)
 importlib.reload(_literature_progress)
+importlib.reload(_assistant_citations)
 literature_start_blockers = _literature_controls.literature_start_blockers
 literature_default_execution_mode = _literature_controls.literature_default_execution_mode
 literature_default_target_stage = _literature_controls.literature_default_target_stage
@@ -84,6 +85,8 @@ literature_job_progress = _literature_progress.literature_job_progress
 literature_job_display_errors = _literature_progress.literature_job_display_errors
 prefer_authoritative_source_job = _literature_progress.prefer_authoritative_source_job
 authoritative_source_jobs = _literature_progress.authoritative_source_jobs
+build_readable_answer_view = _assistant_citations.build_readable_answer_view
+reference_html = _assistant_citations.reference_html
 
 
 def _is_enabled(value: str | None) -> bool:
@@ -1220,26 +1223,32 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
 
         answer_tab, trace_tab = st.tabs(["Evidence-grounded answer", "Evidence trace"])
         with answer_tab:
-            conclusion_html, references = build_citation_view(
+            missing = str(answer.get("conflicting_or_missing_evidence") or "").strip()
+            answer_sections, missing_html, references = build_readable_answer_view(
                 str(answer["conclusion"]),
+                missing,
                 list(answer.get("sources", [])),
             )
             st.markdown("#### Answer")
-            st.markdown(
-                f'<div id="assistant-answer">{conclusion_html}</div>',
-                unsafe_allow_html=True,
-            )
-            missing = str(answer.get("conflicting_or_missing_evidence") or "").strip()
-            if missing:
+            for index, section in enumerate(answer_sections):
+                anchor = ' id="assistant-answer"' if index == 0 else ""
+                if section["title"] != "Answer":
+                    st.markdown(f"##### {section['title']}")
+                st.markdown(
+                    f"<div{anchor}>{section['html']}</div>",
+                    unsafe_allow_html=True,
+                )
+            if missing_html:
                 st.markdown("#### Missing or unresolved information")
-                st.info(missing)
+                with st.container(border=True):
+                    st.markdown(missing_html, unsafe_allow_html=True)
             verification = answer.get("suggested_verification", [])
             if verification:
                 with st.expander("Suggested verification", expanded=False):
                     for item in verification:
                         st.markdown(f"- {item}")
             if references:
-                st.markdown("#### References")
+                st.markdown(f"#### References ({len(references)} unique passages)")
                 for reference in references:
                     st.markdown(reference_html(reference), unsafe_allow_html=True)
             st.caption(
@@ -1265,8 +1274,8 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
                     hide_index=True,
                 )
                 st.caption(
-                    "Every row is an auditable source trace. Repeated document IDs are "
-                    "retained when they support different formal entities or chunks."
+                    "Every row is an auditable entity or chunk trace. The reading view "
+                    "groups rows that point to the same source passage."
                 )
             else:
                 st.info("No source trace was retrieved for this answer.")

@@ -6,6 +6,8 @@ from typing import Any, Protocol, cast
 
 import httpx
 
+_DEFAULT_ASSISTANT_TIMEOUT_SECONDS = 420.0
+
 
 class _ResponseProtocol(Protocol):
     content: bytes
@@ -479,10 +481,26 @@ def query_assistant(
     response = _post(
         f"{base_url.rstrip('/')}/api/v1/assistant/query",
         json=payload,
-        timeout=60.0,
+        # The backend may use the complete DeepSeek read/retry window before it
+        # returns a validated answer. A shorter frontend timeout made the first
+        # cold request fail locally even though the provider later returned 200.
+        timeout=_assistant_timeout_seconds(),
     )
     response.raise_for_status()
     return response.json()
+
+
+def _assistant_timeout_seconds() -> float:
+    """Return a deployment-tunable timeout that cannot regress below one cold call."""
+
+    raw_value = os.getenv("AQUAPU_ASSISTANT_TIMEOUT_SECONDS", "").strip()
+    if not raw_value:
+        return _DEFAULT_ASSISTANT_TIMEOUT_SECONDS
+    try:
+        configured = float(raw_value)
+    except ValueError:
+        return _DEFAULT_ASSISTANT_TIMEOUT_SECONDS
+    return min(900.0, max(120.0, configured))
 
 
 def preview_experiment_import(
