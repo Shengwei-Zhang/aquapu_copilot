@@ -38,6 +38,7 @@ from backend.domain.literature_jobs import (
     LiteratureFactSearchResponse,
     LiteratureHybridSearchResponse,
     LiteratureJobBudgetEstimate,
+    LiteratureJobDeleteResponse,
     LiteratureJobListResponse,
     LiteratureJobRecord,
     LiteratureJobStartRequest,
@@ -63,6 +64,7 @@ from backend.services.literature.ai_final_review import (
     LiteratureAIFinalReviewService,
 )
 from backend.services.literature.catalog import LiteratureCatalogService
+from backend.services.literature.job_deletion import LiteratureJobDeletionService
 from backend.services.literature.production_batches import LiteratureProductionBatchService
 from backend.services.literature.production_jobs import (
     LiteratureJobError,
@@ -241,6 +243,33 @@ def get_literature_job(job_id: str) -> LiteratureJobRecord:
         return LiteratureProductionJobService(get_settings()).read_with_live_progress(job_id)
     except (KeyError, LiteratureJobError) as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found") from exc
+
+
+@router.delete("/jobs/{job_id}", response_model=LiteratureJobDeleteResponse)
+def delete_literature_job(
+    job_id: str,
+    session: SessionDependency,
+    vector_store: VectorStoreDependency,
+    _write_permission: WritePermission,
+) -> LiteratureJobDeleteResponse:
+    """Fully delete one inactive source so identical bytes can start a fresh job."""
+
+    try:
+        return LiteratureJobDeletionService(
+            get_settings(),
+            session=session,
+            vector_store=vector_store,
+        ).delete(job_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found") from exc
+    except LiteratureJobError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except OSError as exc:
+        logger.exception("Literature job %s could not be fully deleted", job_id)
+        raise HTTPException(
+            status_code=status.HTTP_507_INSUFFICIENT_STORAGE,
+            detail="The backend could not persist the job deletion.",
+        ) from exc
 
 
 @router.get(
@@ -610,6 +639,7 @@ def _continue_reused_job_if_interrupted(
         mode=record.execution_mode,
         target_stage=record.target_stage,
         budget=record.budget,
+        enforce_cumulative_budget=record.enforce_cumulative_budget,
         routing_profile=record.routing_profile,
         confirm_real_api=record.execution_mode.value == "deepseek",
         confirm_ai_final_review=record.ai_final_review_delegated,

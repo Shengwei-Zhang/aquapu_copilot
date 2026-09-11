@@ -45,6 +45,9 @@ dev = [
 [tool.setuptools.packages.find]
 include = ["backend*", "frontend*"]
 
+[tool.setuptools.package-data]
+backend = ["templates/*.html"]
+
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"
 testpaths = ["tests"]

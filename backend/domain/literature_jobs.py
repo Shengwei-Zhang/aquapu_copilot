@@ -61,7 +61,7 @@ class LiteratureTargetStage(StrEnum):
 
 
 class LiteratureJobBudget(BaseModel):
-    """One cumulative, fail-closed budget shared by all semantic stages."""
+    """Numeric run ceilings, enforced cumulatively unless explicitly disabled."""
 
     max_billable_calls: int = Field(gt=0, le=10_000)
     max_input_tokens: int = Field(gt=0, le=500_000_000)
@@ -100,6 +100,7 @@ class LiteratureJobStartRequest(BaseModel):
     mode: LiteratureExecutionMode = LiteratureExecutionMode.MOCK_LOCAL
     target_stage: LiteratureTargetStage = LiteratureTargetStage.STAGE4A
     budget: LiteratureJobBudget | None = None
+    enforce_cumulative_budget: bool = True
     confirm_real_api: bool = False
     confirm_ai_final_review: bool = False
     ai_final_minimum_confidence: float = Field(default=0.8, ge=0.5, le=1.0)
@@ -112,6 +113,10 @@ class LiteratureJobStartRequest(BaseModel):
                 raise ValueError("DeepSeek execution requires confirm_real_api=true")
             if self.budget is None:
                 raise ValueError("DeepSeek execution requires a cumulative budget")
+        elif not self.enforce_cumulative_budget:
+            raise ValueError(
+                "Disabling cumulative budget enforcement requires DeepSeek execution"
+            )
         if self.target_stage == LiteratureTargetStage.STAGE4B_AI:
             if self.mode != LiteratureExecutionMode.DEEPSEEK:
                 raise ValueError("stage4b_ai requires DeepSeek execution")
@@ -162,6 +167,10 @@ class LiteratureJobRecord(BaseModel):
     rag_indexed: bool = False
     stage_states: list[LiteratureStageState] = Field(default_factory=list)
     budget: LiteratureJobBudget | None = None
+    # Existing persisted jobs remain fail-closed.  A caller must opt out again
+    # through an explicit start/resume request before cumulative provider
+    # ceilings are bypassed for a real run.
+    enforce_cumulative_budget: bool = True
     routing_profile: str | None = None
     ai_final_review_delegated: bool = False
     ai_final_minimum_confidence: float = Field(default=0.8, ge=0.5, le=1.0)
@@ -183,6 +192,23 @@ class LiteratureJobListResponse(BaseModel):
     items: list[LiteratureJobRecord]
 
 
+class LiteratureJobDeleteResponse(BaseModel):
+    """Result of fully resetting one uploaded source and its local state."""
+
+    schema_version: str = "literature-production-job-delete-v1"
+    job_id: str
+    document_id: str
+    previous_status: LiteratureJobStatus
+    deletion_mode: Literal["hard_delete"] = "hard_delete"
+    recoverable: bool = False
+    deleted_job_ids: list[str] = Field(default_factory=list)
+    deleted_batch_ids: list[str] = Field(default_factory=list)
+    deleted_document_ids: list[str] = Field(default_factory=list)
+    removed_path_count: int = Field(default=0, ge=0)
+    database_rows_deleted: dict[str, int] = Field(default_factory=dict)
+    vector_collections_cleaned: list[str] = Field(default_factory=list)
+
+
 class LiteratureBatchCreateRequest(BaseModel):
     """Frozen execution contract for an independently recoverable document batch."""
 
@@ -191,6 +217,7 @@ class LiteratureBatchCreateRequest(BaseModel):
     target_stage: LiteratureTargetStage = LiteratureTargetStage.STAGE4A
     aggregate_budget: LiteratureJobBudget | None = None
     document_budgets: dict[str, LiteratureJobBudget] = Field(default_factory=dict)
+    enforce_cumulative_budget: bool = True
     document_routing_profiles: dict[str, str] = Field(default_factory=dict)
     confirm_real_api: bool = False
     confirm_ai_final_review: bool = False
@@ -217,26 +244,31 @@ class LiteratureBatchCreateRequest(BaseModel):
                 for profile in self.document_routing_profiles.values()
             ):
                 raise ValueError("Unknown production routing profile")
-            totals = {
-                "max_billable_calls": sum(
-                    value.max_billable_calls for value in self.document_budgets.values()
-                ),
-                "max_input_tokens": sum(
-                    value.max_input_tokens for value in self.document_budgets.values()
-                ),
-                "max_output_tokens": sum(
-                    value.max_output_tokens for value in self.document_budgets.values()
-                ),
-            }
-            for field, total in totals.items():
-                if total > getattr(self.aggregate_budget, field):
-                    raise ValueError(f"Per-document {field} exceeds aggregate budget")
+            if self.enforce_cumulative_budget:
+                totals = {
+                    "max_billable_calls": sum(
+                        value.max_billable_calls for value in self.document_budgets.values()
+                    ),
+                    "max_input_tokens": sum(
+                        value.max_input_tokens for value in self.document_budgets.values()
+                    ),
+                    "max_output_tokens": sum(
+                        value.max_output_tokens for value in self.document_budgets.values()
+                    ),
+                }
+                for field, total in totals.items():
+                    if total > getattr(self.aggregate_budget, field):
+                        raise ValueError(f"Per-document {field} exceeds aggregate budget")
         elif (
             self.document_budgets
             or self.document_routing_profiles
             or self.aggregate_budget is not None
         ):
             raise ValueError("Mock-local batches do not accept provider budgets")
+        elif not self.enforce_cumulative_budget:
+            raise ValueError(
+                "Disabling cumulative budget enforcement requires DeepSeek execution"
+            )
         if self.target_stage == LiteratureTargetStage.STAGE4B_AI:
             if self.mode != LiteratureExecutionMode.DEEPSEEK:
                 raise ValueError("stage4b_ai requires DeepSeek execution")

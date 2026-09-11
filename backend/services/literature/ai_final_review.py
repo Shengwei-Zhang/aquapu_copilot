@@ -64,6 +64,34 @@ class LiteratureAIFinalReviewError(RuntimeError):
     """Fail-closed AI-final review error."""
 
 
+def _revision_budget_contract(
+    *,
+    budget: Any,
+    budget_is_cumulative: bool,
+    enforce_cumulative_budget: bool,
+) -> dict[str, Any]:
+    """Freeze budget semantics without hashing inert reference ceilings."""
+
+    if enforce_cumulative_budget:
+        return {
+            "budget": budget.model_dump(mode="json"),
+            "budget_semantics": (
+                "shared_cumulative_pipeline"
+                if budget_is_cumulative
+                else "additional_ai_review"
+            ),
+        }
+    return {
+        "budget": {"enforcement": "disabled"},
+        "budget_semantics": (
+            "shared_cumulative_pipeline_accounting_only"
+            if budget_is_cumulative
+            else "additional_ai_review_accounting_only"
+        ),
+        "enforce_cumulative_budget": False,
+    }
+
+
 def _carryforward_review_scope(workbook_path: Path) -> list[dict[str, Any]]:
     """Account for non-formal review rows without promoting them into facts."""
 
@@ -266,6 +294,7 @@ class LiteratureAIFinalReviewService:
         on_progress: ProgressCallback | None = None,
         initial_usage: dict[str, int] | None = None,
         budget_is_cumulative: bool = False,
+        enforce_cumulative_budget: bool = True,
     ) -> LiteratureAIFinalReviewResponse:
         if not request.confirm_ai_final_review:
             raise LiteratureAIFinalReviewError("Explicit AI-final delegation is required")
@@ -287,6 +316,7 @@ class LiteratureAIFinalReviewService:
                     on_progress=on_progress,
                     initial_usage=initial_usage,
                     budget_is_cumulative=budget_is_cumulative,
+                    enforce_cumulative_budget=enforce_cumulative_budget,
                 )
         except RunAlreadyActiveError as exc:
             raise LiteratureAIFinalReviewError(str(exc)) from exc
@@ -300,6 +330,7 @@ class LiteratureAIFinalReviewService:
         on_progress: ProgressCallback | None = None,
         initial_usage: dict[str, int] | None = None,
         budget_is_cumulative: bool = False,
+        enforce_cumulative_budget: bool = True,
     ) -> LiteratureAIFinalReviewResponse:
         if not self.settings.aquapu_allow_real_api or not self.settings.deepseek_api_key:
             raise LiteratureAIFinalReviewError("DeepSeek AI final review is not enabled")
@@ -314,11 +345,10 @@ class LiteratureAIFinalReviewService:
             "source_sha256": source_hash_before,
             "stage3c_package_sha256": stage3c_hash_before,
             "stage4a_workbook_sha256": _sha(reference),
-            "budget": request.budget.model_dump(mode="json"),
-            "budget_semantics": (
-                "shared_cumulative_pipeline"
-                if budget_is_cumulative
-                else "additional_ai_review"
+            **_revision_budget_contract(
+                budget=request.budget,
+                budget_is_cumulative=budget_is_cumulative,
+                enforce_cumulative_budget=enforce_cumulative_budget,
             ),
             "minimum_confidence": request.minimum_confidence,
         }
@@ -370,8 +400,12 @@ class LiteratureAIFinalReviewService:
                         "transport_retry_attempts",
                     )
                 }
-        cumulative_limits = request.budget.model_dump(mode="json")
-        if not budget_is_cumulative:
+        cumulative_limits: dict[str, Any]
+        if enforce_cumulative_budget:
+            cumulative_limits = request.budget.model_dump(mode="json")
+        else:
+            cumulative_limits = {"enforcement": "disabled"}
+        if enforce_cumulative_budget and not budget_is_cumulative:
             cumulative_limits = {
                 "max_billable_calls": (
                     request.budget.max_billable_calls
@@ -400,7 +434,7 @@ class LiteratureAIFinalReviewService:
         else:
             _atomic_json(contract_path, expected_contract)
         provider_budget = request.budget
-        if not budget_is_cumulative:
+        if enforce_cumulative_budget and not budget_is_cumulative:
             provider_budget = request.budget.model_copy(
                 update={
                     "max_billable_calls": (
@@ -428,6 +462,7 @@ class LiteratureAIFinalReviewService:
             on_usage=on_usage,
             on_progress=on_progress,
             initial_usage=provider_initial_usage,
+            enforce_cumulative_budget=enforce_cumulative_budget,
         )
         if on_progress is not None:
             on_progress(90.0, "Reconciling AI review decisions", 1, 3, "finalization steps")

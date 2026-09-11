@@ -195,6 +195,68 @@ def test_frozen_output_limit_fails_closed_instead_of_mutating_request() -> None:
     assert provider.calls == 0
 
 
+def test_disabled_cumulative_budget_preserves_request_and_still_tracks_usage() -> None:
+    provider = _BindingProvider()
+    budgeted = BudgetedRoutedProvider(
+        provider,
+        RealAPIBudget(
+            max_billable_calls=1,
+            max_input_tokens=1,
+            max_output_tokens=1,
+        ),
+        enforce_cumulative_budget=False,
+        preserve_max_output_tokens=True,
+        initial_usage={
+            "billable_calls": 1,
+            "input_tokens": 10,
+            "output_tokens": 5,
+        },
+    )
+    payload = {"model": "deepseek-chat", "messages": [], "max_tokens": 6000}
+
+    budgeted.generate_routed(
+        payload,
+        _Response,
+        timeout_seconds=1,
+        max_retries=0,
+    )
+    budgeted.generate_routed(
+        payload,
+        _Response,
+        timeout_seconds=1,
+        max_retries=0,
+    )
+
+    assert provider.calls == 2
+    assert provider.payload == payload
+    assert budgeted.snapshot() == {
+        "billable_calls": 3,
+        "input_tokens": 30,
+        "output_tokens": 15,
+        "semantic_calls": 2,
+        "transport_retry_attempts": 0,
+    }
+
+
+def test_disabled_cumulative_budget_keeps_semantic_call_limit() -> None:
+    provider = _Provider()
+    budgeted = BudgetedRoutedProvider(
+        provider,
+        RealAPIBudget(
+            max_billable_calls=1,
+            max_input_tokens=1,
+            max_output_tokens=1,
+        ),
+        enforce_cumulative_budget=False,
+        max_semantic_calls=1,
+    )
+
+    budgeted.generate_routed({}, _Response, timeout_seconds=1, max_retries=0)
+
+    with pytest.raises(ProviderBudgetExceeded, match="max_semantic_calls"):
+        budgeted.generate_routed({}, _Response, timeout_seconds=1, max_retries=0)
+
+
 def test_executor_auto_binds_raw_capture_before_validation(tmp_path: Path) -> None:
     settings = _settings(tmp_path)
     provider = _Provider()

@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -19,6 +20,49 @@ class PathResolver:
     def resolve(self, value: Path) -> Path:
         value = value.expanduser()
         return value.resolve() if value.is_absolute() else (self.project_root / value).resolve()
+
+    def portable(self, value: str | Path) -> str:
+        """Store project-owned paths without binding state to one checkout location."""
+
+        path = Path(value).expanduser()
+        resolved = path.resolve() if path.is_absolute() else self.resolve(path)
+        try:
+            return resolved.relative_to(self.project_root).as_posix()
+        except ValueError:
+            return resolved.as_posix()
+
+    def restore(self, value: str | Path) -> Path:
+        """Resolve a persisted path, including records from a moved checkout."""
+
+        path = Path(value).expanduser()
+        if not path.is_absolute():
+            return self.resolve(path)
+        if path.exists():
+            return path.resolve()
+        # Older job records stored absolute paths.  Once a checkout is moved,
+        # rebase project-owned data paths onto the current project root.
+        if "data" in path.parts:
+            data_index = path.parts.index("data")
+            candidate = self.resolve(Path(*path.parts[data_index:]))
+            if candidate.exists():
+                return candidate
+        return path.resolve()
+
+    def resolve_database_url(self, database_url: str) -> str:
+        """Anchor relative SQLite URLs to the project instead of process cwd."""
+
+        parsed = make_url(database_url)
+        if parsed.get_backend_name() != "sqlite" or parsed.database in {
+            None,
+            "",
+            ":memory:",
+        }:
+            return database_url
+        database_path = Path(parsed.database).expanduser()
+        if database_path.is_absolute():
+            return database_url
+        resolved = self.resolve(database_path)
+        return parsed.set(database=resolved.as_posix()).render_as_string(hide_password=False)
 
 
 class Settings(BaseSettings):
@@ -169,6 +213,7 @@ class Settings(BaseSettings):
             raise ValueError("DeepSeek and current routing policy versions must match.")
         resolver = PathResolver(self.project_root)
         self.project_root = resolver.project_root
+        self.database_url = resolver.resolve_database_url(self.database_url)
         for field_name in (
             "data_dir",
             "review_output_dir",
@@ -215,6 +260,16 @@ class Settings(BaseSettings):
         ):
             setattr(self, field_name, resolver.resolve(getattr(self, field_name)))
         return self
+
+    def portable_path(self, value: str | Path) -> str:
+        """Return a relocatable representation for a project-owned path."""
+
+        return PathResolver(self.project_root).portable(value)
+
+    def restore_path(self, value: str | Path) -> Path:
+        """Resolve a relocatable or legacy persisted path for this checkout."""
+
+        return PathResolver(self.project_root).restore(value)
 
     @property
     def pilot_document_ids(self) -> tuple[str, ...]:

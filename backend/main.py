@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from backend.api.admin import router as admin_router
 from backend.api.health import router as health_router
 from backend.api.routers.assistant import router as assistant_router
 from backend.api.routers.documents import router as documents_router
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
         description="Traceable research support for waterborne polyurethane R&D.",
         lifespan=lifespan,
     )
+    application.include_router(admin_router)
     application.include_router(health_router, prefix="/api/v1")
     application.include_router(experiments_router, prefix="/api/v1")
     application.include_router(documents_router, prefix="/api/v1")

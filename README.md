@@ -273,7 +273,10 @@ The versioned policy is defined in [config/deepseek_routing.yaml](config/deepsee
 - Clear classification and simple structured extraction prefer Flash with thinking disabled.
 - Complex identity, inheritance, relation, and evidence-review tasks use Pro with an explicitly selected thinking mode.
 - Pro failures do not silently fall back to Flash, mock, or fabricated output.
-- Formal jobs require hard cumulative limits for calls, input tokens, and output tokens.
+- Formal jobs require an explicit calls/input/output planning budget. By default it is
+  enforced as a hard cumulative ceiling; an explicitly confirmed continuous run may
+  disable only those project-level cumulative gates while retaining usage accounting,
+  provider per-request limits, checkpoints, and billing.
 - Provider final content is atomically captured before parsing or business validation.
 - Request SHA, cache key, route, thinking configuration, and evidence whitelist form the execution identity.
 - Transport retry is reserved for network and approved transient HTTP failures.
@@ -300,9 +303,12 @@ Production literature jobs keep one active document worker, while independent
 Stage 2 and Stage 3A evidence packs run concurrently inside that document. The
 defaults above are conservative for a single DeepSeek account; all three values
 accept `1` through `8`. Start at `3/4/3`, monitor 429 responses and timeouts, and
-reduce the limits before changing retry or semantic scope. Raw capture, hard
-budgets, request identity, and atomic checkpoints remain fail-closed under
-parallel execution.
+reduce the limits before changing retry or semantic scope. Raw capture, usage
+accounting, request identity, and atomic checkpoints remain fail-closed under
+parallel execution. The optional continuous-run switch prevents a normal job from
+pausing at its project-level cumulative estimate; it does not remove DeepSeek context
+windows, per-response output limits, rate limits, account balance requirements, or
+actual charges.
 
 Never commit `.env`, API keys, sensitive full payloads, or raw provider responses.
 
@@ -767,14 +773,23 @@ Inspect the current one-document contract before executing it:
 .venv/bin/python -m backend.cli literature process-one --help
 ```
 
-Real provider execution requires the environment gate, explicit real mode, and hard
-calls/input/output budgets. The web application obtains a task-sized recommendation
-from `GET /api/v1/literature/jobs/{job_id}/budget-estimate`; supplying an API key alone
-does not bypass those controls.
+Real provider execution requires the environment gate, explicit real mode, billing
+confirmation, and a calls/input/output planning budget. The web application obtains a
+task-sized recommendation from
+`GET /api/v1/literature/jobs/{job_id}/budget-estimate`. The start/resume contract keeps
+`enforce_cumulative_budget=true` by default; setting it to `false` is an explicit,
+per-run opt-out from the project's cumulative stop thresholds, not from provider limits
+or billing. Supplying an API key alone does not bypass these controls.
 
 ### Common API endpoints
 
 The runtime OpenAPI document at <http://127.0.0.1:8000/docs> is authoritative. Common endpoints include:
+
+The backend-hosted literature task console is available at
+<http://127.0.0.1:8000/admin/literature/jobs>. It uses same-origin relative API paths,
+keeps destructive task administration out of the Streamlit product UI, and supports
+upload/create, list/detail reads, bounded start/resume state transitions, and confirmed
+hard deletion. Opening <http://127.0.0.1:8000> redirects to this console.
 
 - `GET /api/v1/health`
 - `GET /api/v1/ready`
@@ -785,7 +800,12 @@ The runtime OpenAPI document at <http://127.0.0.1:8000/docs> is authoritative. C
 - `POST /api/v1/documents/ingest`
 - `POST /api/v1/assistant/query`
 - `POST /api/v1/literature/jobs`
+- `GET /api/v1/literature/jobs`
+- `GET /api/v1/literature/jobs/{job_id}`
+- `DELETE /api/v1/literature/jobs/{job_id}`
 - `GET /api/v1/literature/jobs/{job_id}/budget-estimate`
+- `POST /api/v1/literature/jobs/{job_id}/start`
+- `POST /api/v1/literature/jobs/{job_id}/resume`
 - `GET /api/v1/literature/catalog`
 - `GET /api/v1/literature/releases`
 - `GET /api/v1/literature/search?query=peel`
@@ -807,6 +827,13 @@ docker compose config
 Real DeepSeek smoke tests are disabled by default to prevent accidental billing. Passing software tests demonstrates contract and traceability behavior, not scientific or industrial validity.
 
 ## 15. Data layout and backup
+
+Filesystem settings in `.env` may be project-relative. They are resolved against the
+checkout root rather than the shell's current working directory. Persisted literature
+job paths are stored project-relative and restored at runtime, so moving the complete
+checkout together with `data/` does not bind jobs to the previous machine path. Relative
+SQLite `DATABASE_URL` values follow the same rule. External database URLs and deliberately
+absolute paths remain unchanged.
 
 ```text
 data/

@@ -186,6 +186,7 @@ class LiteratureProductionBatchService:
             mode=batch.request.mode,
             target_stage=batch.request.target_stage,
             budget=document_budget,
+            enforce_cumulative_budget=batch.request.enforce_cumulative_budget,
             confirm_real_api=batch.request.confirm_real_api,
             confirm_ai_final_review=batch.request.confirm_ai_final_review,
             ai_final_minimum_confidence=batch.request.ai_final_minimum_confidence,
@@ -222,13 +223,21 @@ class LiteratureProductionBatchService:
         )
 
     def _assert_aggregate_budget(self, batch: LiteratureBatchRecord) -> None:
+        if not batch.request.enforce_cumulative_budget:
+            return
         budget = batch.request.aggregate_budget
         if budget is None:
             return
         limits = budget.model_dump()
-        for key, limit in limits.items():
-            if batch.aggregate_usage.get(key, 0) > limit:
-                raise LiteratureJobError(f"Batch aggregate {key} budget exceeded")
+        usage_keys = {
+            "max_billable_calls": "billable_calls",
+            "max_input_tokens": "input_tokens",
+            "max_output_tokens": "output_tokens",
+        }
+        for limit_key, limit in limits.items():
+            usage_key = usage_keys[limit_key]
+            if batch.aggregate_usage.get(usage_key, 0) > limit:
+                raise LiteratureJobError(f"Batch aggregate {usage_key} budget exceeded")
 
     def _write_report(self, batch: LiteratureBatchRecord) -> LiteratureBatchRecord:
         root = self.store.path(batch.batch_id).parent
@@ -240,6 +249,7 @@ class LiteratureProductionBatchService:
             "target_stage": batch.request.target_stage.value,
             "document_count": len(batch.items),
             "aggregate_usage": batch.aggregate_usage,
+            "enforce_cumulative_budget": batch.request.enforce_cumulative_budget,
             "quality_summary": batch.quality_summary,
             "documents": [item.model_dump(mode="json") for item in batch.items],
             "generated_at": datetime.now(UTC).isoformat(),

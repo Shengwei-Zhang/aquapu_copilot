@@ -3,26 +3,39 @@
 import hashlib
 import json
 import os
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel, create_engine
 
 from backend.core.config import Settings
 from backend.domain.literature_jobs import (
     LiteratureBatchCreateRequest,
+    LiteratureBatchStatus,
+    LiteratureJobRecord,
     LiteratureJobStartRequest,
     LiteratureJobStatus,
+    LiteratureStageState,
     LiteratureTargetStage,
 )
 from backend.domain.literature_v2 import DocumentLanguage, DocumentType
+from backend.domain.models import (
+    KnowledgeDocument,
+    LiteratureEntityRecord,
+    LiteratureEvidenceRecord,
+    LiteratureRelease,
+)
 from backend.llm.routing.models import RiskLevel, TaskComplexity, TaskContext, ThinkingMode
 from backend.llm.routing.task_types import TaskType
 from backend.services.literature.catalog import LiteratureCatalogService
+from backend.services.literature.job_deletion import LiteratureJobDeletionService
 from backend.services.literature.production_batches import LiteratureProductionBatchService
 from backend.services.literature.production_jobs import (
     LiteratureJobError,
+    LiteratureJobStore,
     LiteratureProductionJobService,
     _classify_native_text_page_exceptions,
     _ProductionProfileRouter,
@@ -49,6 +62,58 @@ def _settings(tmp_path: Path) -> Settings:
         deepseek_routing_cache_dir=tmp_path / "cache",
         deepseek_routing_usage_path=tmp_path / "routing.csv",
     )
+
+
+def test_job_store_persists_project_relative_paths_and_restores_runtime_paths(
+    tmp_path: Path,
+) -> None:
+    settings = Settings(
+        _env_file=None,
+        project_root=tmp_path,
+        literature_job_root=Path("data/jobs"),
+    )
+    source = tmp_path / "data/uploads/DOC/source.pdf"
+    manifest = tmp_path / "data/jobs/JOB-AAAAAAAAAAAAAAAAAAAA/source_manifest.csv"
+    artifact = tmp_path / "data/stage2/real/DOC"
+    source.parent.mkdir(parents=True)
+    manifest.parent.mkdir(parents=True)
+    artifact.mkdir(parents=True)
+    source.write_bytes(b"portable source")
+    manifest.write_text("document_id\nDOC\n", encoding="utf-8")
+    record = LiteratureJobRecord(
+        job_id="JOB-AAAAAAAAAAAAAAAAAAAA",
+        document_id="DOC",
+        title="Portable task",
+        original_file_name="source.pdf",
+        source_path=source.as_posix(),
+        source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+        manifest_path=manifest.as_posix(),
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        status=LiteratureJobStatus.READY,
+        artifacts={"stage2": artifact.as_posix()},
+        stage_states=[
+            LiteratureStageState(
+                stage=LiteratureTargetStage.STAGE2,
+                artifact_dir=artifact.as_posix(),
+            )
+        ],
+    )
+    store = LiteratureJobStore(settings)
+
+    store.write(record)
+
+    persisted = json.loads(store.path(record.job_id).read_text(encoding="utf-8"))
+    assert persisted["source_path"] == "data/uploads/DOC/source.pdf"
+    assert persisted["manifest_path"] == (
+        "data/jobs/JOB-AAAAAAAAAAAAAAAAAAAA/source_manifest.csv"
+    )
+    assert persisted["artifacts"]["stage2"] == "data/stage2/real/DOC"
+    restored = store.read(record.job_id)
+    assert restored.source_path == source.as_posix()
+    assert restored.manifest_path == manifest.as_posix()
+    assert restored.artifacts["stage2"] == artifact.as_posix()
+    assert restored.stage_states[0].artifact_dir == artifact.as_posix()
 
 
 def test_production_job_runs_existing_pipeline_to_review_workbook(tmp_path: Path) -> None:
@@ -123,6 +188,227 @@ def test_duplicate_upload_reuses_existing_job_and_checkpoint(tmp_path: Path) -> 
     assert duplicate.registration_disposition == "reused_existing_source"
     assert duplicate.usage["billable_calls"] == 2
     assert service.store.list().total == 1
+
+
+def test_delete_job_clears_local_state_and_same_source_creates_fresh_job(
+    tmp_path: Path,
+) -> None:
+    settings = _settings(tmp_path)
+    service = LiteratureProductionJobService(settings)
+    created = service.create(
+        content=("Document source evidence. " * 80).encode(),
+        filename="delete-me.txt",
+        title="Delete inactive task",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    artifact_dir = settings.literature_v2_stage2_root / "real" / created.document_id
+    artifact_dir.mkdir(parents=True)
+    artifact_path = artifact_dir / "document_profile.json"
+    artifact_path.write_text("{}\n", encoding="utf-8")
+    batch = LiteratureProductionBatchService(settings).create(
+        LiteratureBatchCreateRequest(job_ids=[created.job_id])
+    )
+    paused = service.store.update(
+        created.job_id,
+        status=LiteratureJobStatus.PAUSED_FOR_BUDGET,
+        rag_indexed=True,
+        artifacts={"stage2": artifact_dir.as_posix()},
+    )
+    job_dir = service.store.path(paused.job_id).parent
+    (job_dir / "provider-cache.json").write_text("{}\n", encoding="utf-8")
+
+    result = LiteratureJobDeletionService(settings).delete(paused.job_id)
+
+    assert result.job_id == paused.job_id
+    assert result.previous_status == LiteratureJobStatus.PAUSED_FOR_BUDGET
+    assert result.deletion_mode == "hard_delete"
+    assert result.recoverable is False
+    assert result.deleted_job_ids == [paused.job_id]
+    assert result.deleted_batch_ids == [batch.batch_id]
+    assert result.deleted_document_ids == [paused.document_id]
+    assert result.removed_path_count == 5
+    assert not job_dir.exists()
+    assert not Path(paused.source_path).exists()
+    assert not artifact_path.exists()
+    assert not LiteratureProductionBatchService(settings).store.path(batch.batch_id).exists()
+    assert service.store.list().total == 0
+    with pytest.raises(KeyError):
+        service.store.read(paused.job_id)
+
+    recreated = service.create(
+        content=("Document source evidence. " * 80).encode(),
+        filename="delete-me.txt",
+        title="Fresh task",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    assert recreated.job_id != paused.job_id
+    assert recreated.registration_disposition == "new"
+    assert recreated.status == LiteratureJobStatus.READY
+
+
+def test_delete_job_clears_rag_and_formal_release_records(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    jobs = LiteratureProductionJobService(settings)
+    created = jobs.create(
+        content=("Released document source evidence. " * 80).encode(),
+        filename="released.txt",
+        title="Released task",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    completed = jobs.store.update(
+        created.job_id,
+        status=LiteratureJobStatus.COMPLETED,
+        rag_indexed=True,
+    )
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    SQLModel.metadata.create_all(engine)
+
+    class RecordingVectorStore:
+        def __init__(self) -> None:
+            self.deleted: list[tuple[str, str]] = []
+
+        def delete_document(self, *, collection_name: str, document_id: str) -> None:
+            self.deleted.append((collection_name, document_id))
+
+    vectors = RecordingVectorStore()
+    release_id = "LREL-DELETE-TEST"
+    now = datetime.now(UTC)
+    with Session(engine) as session:
+        session.add(
+            KnowledgeDocument(
+                document_id=completed.document_id,
+                title=completed.title,
+                filename=completed.original_file_name,
+                document_type=completed.document_type.value,
+                collection_name="literature_chunks_real",
+                source_path=completed.source_path,
+                content_sha256=completed.source_sha256,
+                chunk_count=2,
+                ingested_at=now,
+            )
+        )
+        session.add(
+            LiteratureRelease(
+                release_id=release_id,
+                document_id=completed.document_id,
+                source_sha256=completed.source_sha256,
+                package_sha256="a" * 64,
+                review_revision_id="review-delete-test",
+                review_artifact_path="review.json",
+                reviewer="test",
+                status="released",
+                entity_count=1,
+                evidence_count=1,
+                vector_indexed_count=1,
+                created_at=now,
+                released_at=now,
+            )
+        )
+        session.add(
+            LiteratureEntityRecord(
+                release_id=release_id,
+                document_id=completed.document_id,
+                entity_type="sample",
+                entity_id="SMP-DELETE-TEST",
+                searchable_text="sample",
+                payload_json="{}",
+            )
+        )
+        session.add(
+            LiteratureEvidenceRecord(
+                release_id=release_id,
+                document_id=completed.document_id,
+                evidence_id="EVID-DELETE-TEST",
+                source_quote="source",
+                locator_json="{}",
+            )
+        )
+        session.commit()
+
+        result = LiteratureJobDeletionService(
+            settings,
+            session=session,
+            vector_store=vectors,  # type: ignore[arg-type]
+        ).delete(completed.job_id)
+
+        assert session.get(KnowledgeDocument, completed.document_id) is None
+        assert session.get(LiteratureRelease, release_id) is None
+        assert result.database_rows_deleted == {
+            "knowledge_documents": 1,
+            "literature_entities": 1,
+            "literature_evidence": 1,
+            "literature_releases": 1,
+        }
+        assert set(result.vector_collections_cleaned) == {
+            "literature_chunks",
+            "literature_chunks_real",
+            "literature_formal_entities",
+        }
+        assert (
+            "literature_chunks_real",
+            completed.document_id,
+        ) in vectors.deleted
+
+
+@pytest.mark.parametrize(
+    "active_status",
+    [
+        LiteratureJobStatus.PREFLIGHTING,
+        LiteratureJobStatus.QUEUED,
+        LiteratureJobStatus.RUNNING,
+    ],
+)
+def test_delete_job_rejects_active_statuses(
+    tmp_path: Path,
+    active_status: LiteratureJobStatus,
+) -> None:
+    service = LiteratureProductionJobService(_settings(tmp_path))
+    created = service.create(
+        content=("Active document source evidence. " * 80).encode(),
+        filename=f"{active_status.value}.txt",
+        title="Active task",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    service.store.update(created.job_id, status=active_status)
+
+    with pytest.raises(LiteratureJobError, match="cannot be deleted"):
+        LiteratureJobDeletionService(service.settings).delete(created.job_id)
+
+    assert service.store.read(created.job_id).status == active_status
+
+
+def test_delete_job_rejects_active_batch_reference(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    service = LiteratureProductionJobService(settings)
+    created = service.create(
+        content=("Batched document source evidence. " * 80).encode(),
+        filename="batched.txt",
+        title="Batched task",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    batches = LiteratureProductionBatchService(settings)
+    batch = batches.create(LiteratureBatchCreateRequest(job_ids=[created.job_id]))
+    batches.store.update(batch.batch_id, status=LiteratureBatchStatus.QUEUED)
+
+    with pytest.raises(LiteratureJobError, match="Active batch"):
+        LiteratureJobDeletionService(settings).delete(created.job_id)
+
+    assert service.store.read(created.job_id).status == LiteratureJobStatus.READY
+    assert batches.store.read(batch.batch_id).status == LiteratureBatchStatus.QUEUED
 
 
 def test_duplicate_upload_prefers_running_job_over_newer_empty_queue(tmp_path: Path) -> None:
@@ -1001,6 +1287,62 @@ def test_deepseek_start_contract_requires_confirmation_and_budget() -> None:
         )
 
 
+def test_deepseek_start_can_explicitly_disable_cumulative_budget_enforcement(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = _settings(tmp_path).model_copy(
+        update={"aquapu_allow_real_api": True, "deepseek_api_key": "test-key"}
+    )
+    service = LiteratureProductionJobService(settings)
+    created = service.create(
+        content=("Explicit run without a project cumulative ceiling. " * 80).encode(),
+        filename="without-cumulative-ceiling.txt",
+        title="Explicit run without a project cumulative ceiling",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    request = LiteratureJobStartRequest(
+        mode="deepseek",
+        target_stage="stage3a",
+        confirm_real_api=True,
+        enforce_cumulative_budget=False,
+        budget={
+            "max_billable_calls": 1,
+            "max_input_tokens": 1,
+            "max_output_tokens": 1,
+        },
+    )
+
+    queued = service.start(created.job_id, request)
+
+    assert queued.enforce_cumulative_budget is False
+    assert service.store.read(created.job_id).enforce_cumulative_budget is False
+    captured: dict[str, object] = {}
+
+    def fake_budgeted_provider(*args: object, **kwargs: object) -> object:
+        captured["args"] = args
+        captured.update(kwargs)
+        return object()
+
+    monkeypatch.setattr(
+        "backend.services.literature.production_jobs.BudgetedRoutedProvider",
+        fake_budgeted_provider,
+    )
+    service._real_executor(created.job_id, queued)
+
+    assert captured["enforce_cumulative_budget"] is False
+
+
+def test_mock_start_rejects_disabled_cumulative_budget_enforcement() -> None:
+    with pytest.raises(ValueError, match="requires DeepSeek"):
+        LiteratureJobStartRequest(
+            mode="mock-local",
+            enforce_cumulative_budget=False,
+        )
+
+
 def test_ai_final_pipeline_requires_deepseek_and_explicit_delegation() -> None:
     budget = {
         "max_billable_calls": 10,
@@ -1105,6 +1447,39 @@ def test_batch_contract_rejects_document_budgets_above_aggregate() -> None:
                     "max_output_tokens": 10_000,
                 }
             },
+        )
+
+
+def test_deepseek_batch_can_disable_cumulative_budget_enforcement() -> None:
+    request = LiteratureBatchCreateRequest(
+        job_ids=["JOB-AAAAAAAAAAAAAAAAAAAA"],
+        mode="deepseek",
+        target_stage="stage3a",
+        confirm_real_api=True,
+        enforce_cumulative_budget=False,
+        aggregate_budget={
+            "max_billable_calls": 1,
+            "max_input_tokens": 1,
+            "max_output_tokens": 1,
+        },
+        document_budgets={
+            "JOB-AAAAAAAAAAAAAAAAAAAA": {
+                "max_billable_calls": 10,
+                "max_input_tokens": 100_000,
+                "max_output_tokens": 20_000,
+            }
+        },
+    )
+
+    assert request.enforce_cumulative_budget is False
+
+
+def test_mock_batch_rejects_disabled_cumulative_budget_enforcement() -> None:
+    with pytest.raises(ValueError, match="requires DeepSeek"):
+        LiteratureBatchCreateRequest(
+            job_ids=["JOB-AAAAAAAAAAAAAAAAAAAA"],
+            mode="mock-local",
+            enforce_cumulative_budget=False,
         )
 
 

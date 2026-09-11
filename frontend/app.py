@@ -266,8 +266,9 @@ def _render_literature_progress_panel(record: dict[str, Any]) -> None:
         if progress.get("blocked_stage"):
             st.warning(
                 "This run stopped at a safe checkpoint because its cumulative DeepSeek "
-                "budget was exhausted. Increase the cumulative limits and resume this same "
-                "job; completed responses remain cached and will not be rerun."
+                "budget was exhausted. Increase the cumulative limits or enable continuous "
+                "execution, then resume this same job; completed responses remain cached "
+                "and will not be rerun."
             )
         if not progress["terminal"]:
             st.caption(
@@ -2263,8 +2264,9 @@ def _render_literature_workspace(
     real_api_enabled = bool(runtime_health.get("real_api_enabled"))
     st.subheader("Literature extraction workspace")
     st.write(
-        "Upload a native-text journal article, patent, or thesis. Every real DeepSeek run "
-        "requires an explicit cumulative call/token budget; OCR-required files fail closed."
+        "Upload a native-text journal article, patent, or thesis. DeepSeek runs use a "
+        "task-sized cumulative budget by default; continuous execution can be enabled "
+        "explicitly. OCR-required files fail closed."
     )
     upload, jobs, batches, review, catalog = st.tabs(
         ["Upload & run", "Jobs", "Batches", "AI/human review & release", "Search & analytics"]
@@ -2412,6 +2414,7 @@ def _render_literature_workspace(
                 )
                 confirm_pipeline_ai = False
                 pipeline_ai_confidence = 0.8
+                enforce_cumulative_budget = True
                 if target == "stage4b_ai":
                     confirm_pipeline_ai = st.checkbox(
                         "Delegate final evidence-bound review to AI; "
@@ -2432,6 +2435,18 @@ def _render_literature_workspace(
                 budget: dict[str, int] | None = None
                 budget_estimate_error: str | None = None
                 if mode == "deepseek":
+                    continue_without_cumulative_ceiling = st.checkbox(
+                        "Continue without a project cumulative calls/token ceiling",
+                        value=False,
+                        help=(
+                            "The application will continue recording usage but will not pause "
+                            "when its task-level cumulative calls, input-token, or output-token "
+                            "estimate is reached. DeepSeek per-request context/output limits, "
+                            "rate limits, account balance, and actual charges still apply."
+                        ),
+                        key=f"lit_unbounded_budget_{active['job_id']}_{target}",
+                    )
+                    enforce_cumulative_budget = not continue_without_cumulative_ceiling
                     try:
                         estimate = get_literature_budget_estimate(
                             base_url,
@@ -2449,8 +2464,13 @@ def _render_literature_workspace(
                         recommended = dict(estimate["recommended_cumulative_budget"])
                         minimum = dict(estimate["minimum_cumulative_budget"])
                         current_usage = dict(estimate.get("current_usage") or {})
+                        budget_label = (
+                            "Planning estimate (not used as a stop limit)"
+                            if continue_without_cumulative_ceiling
+                            else "Task-sized cumulative ceiling"
+                        )
                         st.info(
-                            "Task-sized cumulative ceiling · "
+                            f"{budget_label} · "
                             f"{recommended['max_billable_calls']:,} calls · "
                             f"{recommended['max_input_tokens']:,} input tokens · "
                             f"{recommended['max_output_tokens']:,} output tokens. "
@@ -2496,10 +2516,12 @@ def _render_literature_workspace(
                                 "The recommendation adds bounded repair, retry, and token "
                                 "headroom without changing the task scope."
                             )
-                        customize_budget = st.checkbox(
-                            "Customize task budget ceiling",
-                            key=f"lit_customize_budget_{active['job_id']}_{target}",
-                        )
+                        customize_budget = False
+                        if not continue_without_cumulative_ceiling:
+                            customize_budget = st.checkbox(
+                                "Customize task budget ceiling",
+                                key=f"lit_customize_budget_{active['job_id']}_{target}",
+                            )
                         if customize_budget:
                             budget_columns = st.columns(3)
                             budget = {
@@ -2566,6 +2588,7 @@ def _render_literature_workspace(
                                 target_stage=target,
                                 confirm_real_api=confirm_real,
                                 confirm_ai_final_review=confirm_pipeline_ai,
+                                enforce_cumulative_budget=enforce_cumulative_budget,
                                 ai_final_minimum_confidence=pipeline_ai_confidence,
                                 budget=budget,
                             ),
@@ -2712,17 +2735,49 @@ def _render_literature_workspace(
             )
         aggregate_budget = None
         document_budgets: dict[str, dict[str, int]] = {}
+        enforce_batch_cumulative_budget = True
         if batch_mode == "deepseek":
+            continue_batch_without_cumulative_ceiling = st.checkbox(
+                "Continue the batch without project cumulative calls/token ceilings",
+                value=False,
+                help=(
+                    "Usage remains recorded and billed. Provider per-request limits, rate "
+                    "limits, account balance, and the frozen batch scope still apply."
+                ),
+                key="literature_batch_unbounded_budget",
+            )
+            enforce_batch_cumulative_budget = not continue_batch_without_cumulative_ceiling
             budget_columns = st.columns(3)
-            per_calls = int(budget_columns[0].number_input("Calls/document", 1, 10_000, 80))
+            planning_prefix = (
+                "Planning " if continue_batch_without_cumulative_ceiling else ""
+            )
+            per_calls = int(
+                budget_columns[0].number_input(
+                    f"{planning_prefix}calls/document",
+                    1,
+                    10_000,
+                    80,
+                    key="literature_batch_calls_per_document",
+                )
+            )
             per_input = int(
                 budget_columns[1].number_input(
-                    "Input tokens/document", 1, 500_000_000, 2_000_000, step=10_000
+                    f"{planning_prefix}input tokens/document",
+                    1,
+                    500_000_000,
+                    2_000_000,
+                    step=10_000,
+                    key="literature_batch_input_per_document",
                 )
             )
             per_output = int(
                 budget_columns[2].number_input(
-                    "Output tokens/document", 1, 100_000_000, 500_000, step=10_000
+                    f"{planning_prefix}output tokens/document",
+                    1,
+                    100_000_000,
+                    500_000,
+                    step=10_000,
+                    key="literature_batch_output_per_document",
                 )
             )
             document_budgets = {
@@ -2765,6 +2820,7 @@ def _render_literature_workspace(
                         target_stage=batch_target,
                         confirm_real_api=confirm_batch,
                         confirm_ai_final_review=confirm_batch_ai,
+                        enforce_cumulative_budget=enforce_batch_cumulative_budget,
                         ai_final_minimum_confidence=batch_ai_confidence,
                         aggregate_budget=aggregate_budget,
                         document_budgets=document_budgets,

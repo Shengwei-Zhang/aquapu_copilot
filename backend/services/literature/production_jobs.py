@@ -13,6 +13,7 @@ import json
 import math
 import os
 import re
+import shutil
 import threading
 import uuid
 from datetime import UTC, datetime
@@ -91,6 +92,11 @@ JOB_SCHEMA_VERSION = "literature-production-job-v1"
 _STORE_LOCK = threading.RLock()
 _EXECUTION_LOCK = threading.Lock()
 _STAGE_ORDER = tuple(LiteratureTargetStage)
+_JOB_ARTIFACT_PATH_KEYS = {
+    *(stage.value for stage in LiteratureTargetStage),
+    "review_workbook",
+    "stage4b",
+}
 
 _TASK_BUDGET_STAGE_PROFILES: dict[LiteratureTargetStage, tuple[int, int]] = {
     # Stage 2 contains both compact classification calls and ambiguous table /
@@ -262,7 +268,7 @@ class LiteratureJobStore:
             path.parent.mkdir(parents=True, exist_ok=True)
             temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
             temporary.write_text(
-                record.model_dump_json(indent=2) + "\n",
+                self._portable_record(record).model_dump_json(indent=2) + "\n",
                 encoding="utf-8",
             )
             os.replace(temporary, path)
@@ -271,7 +277,9 @@ class LiteratureJobStore:
         path = self.path(job_id)
         if not path.is_file():
             raise KeyError(job_id)
-        return LiteratureJobRecord.model_validate_json(path.read_text(encoding="utf-8"))
+        return self._runtime_record(
+            LiteratureJobRecord.model_validate_json(path.read_text(encoding="utf-8"))
+        )
 
     def list(self) -> LiteratureJobListResponse:
         records: list[LiteratureJobRecord] = []
@@ -279,7 +287,11 @@ class LiteratureJobStore:
             for path in self.root.glob("JOB-*/job.json"):
                 try:
                     records.append(
-                        LiteratureJobRecord.model_validate_json(path.read_text(encoding="utf-8"))
+                        self._runtime_record(
+                            LiteratureJobRecord.model_validate_json(
+                                path.read_text(encoding="utf-8")
+                            )
+                        )
                     )
                 except (OSError, ValueError):
                     continue
@@ -325,6 +337,71 @@ class LiteratureJobStore:
             updated = current.model_copy(update=updates)
             self.write(updated)
             return updated
+
+    def _portable_record(self, record: LiteratureJobRecord) -> LiteratureJobRecord:
+        path_artifacts = {
+            key: self.settings.portable_path(value)
+            if key in _JOB_ARTIFACT_PATH_KEYS
+            else value
+            for key, value in record.artifacts.items()
+        }
+        stage_states = [
+            state.model_copy(
+                update={"artifact_dir": self.settings.portable_path(state.artifact_dir)}
+            )
+            if state.artifact_dir
+            else state
+            for state in record.stage_states
+        ]
+        return record.model_copy(
+            update={
+                "source_path": self.settings.portable_path(record.source_path),
+                "manifest_path": self.settings.portable_path(record.manifest_path),
+                "artifacts": path_artifacts,
+                "stage_states": stage_states,
+            }
+        )
+
+    def _runtime_record(self, record: LiteratureJobRecord) -> LiteratureJobRecord:
+        path_artifacts = {
+            key: self.settings.restore_path(value).as_posix()
+            if key in _JOB_ARTIFACT_PATH_KEYS
+            else value
+            for key, value in record.artifacts.items()
+        }
+        stage_states = [
+            state.model_copy(
+                update={"artifact_dir": self.settings.restore_path(state.artifact_dir).as_posix()}
+            )
+            if state.artifact_dir
+            else state
+            for state in record.stage_states
+        ]
+        return record.model_copy(
+            update={
+                "source_path": self.settings.restore_path(record.source_path).as_posix(),
+                "manifest_path": self.settings.restore_path(record.manifest_path).as_posix(),
+                "artifacts": path_artifacts,
+                "stage_states": stage_states,
+            }
+        )
+
+    def delete(self, job_id: str) -> LiteratureJobRecord:
+        """Permanently remove one validated job directory from the active store."""
+
+        with _STORE_LOCK:
+            current = self.read(job_id)
+            job_dir = self.path(job_id).parent
+            root = self.root.resolve(strict=False)
+            resolved_job_dir = job_dir.resolve(strict=False)
+            if (
+                job_dir.is_symlink()
+                or resolved_job_dir.parent != root
+                or resolved_job_dir.name != job_id
+            ):
+                raise LiteratureJobError("Unsafe literature job deletion target")
+            shutil.rmtree(job_dir)
+            return current
 
 
 class LiteratureProductionJobService:
@@ -690,38 +767,59 @@ class LiteratureProductionJobService:
         )
 
     def start(self, job_id: str, request: LiteratureJobStartRequest) -> LiteratureJobRecord:
-        current = self.store.read(job_id)
-        if current.status not in {
-            LiteratureJobStatus.READY,
-            LiteratureJobStatus.FAILED,
-            LiteratureJobStatus.PAUSED_FOR_BUDGET,
-            LiteratureJobStatus.COMPLETED,
-            LiteratureJobStatus.COMPLETED_WITH_ISSUES,
-        }:
-            raise LiteratureJobError(f"Job cannot start from status {current.status.value}")
-        if current.ocr_blocking_page_count:
-            raise LiteratureJobError("OCR-required sources are excluded from current capability")
-        if request.mode == LiteratureExecutionMode.DEEPSEEK:
-            if not self.settings.aquapu_allow_real_api:
-                raise LiteratureJobError("AQUAPU_ALLOW_REAL_API=true is required")
-            if not self.settings.deepseek_api_key:
-                raise LiteratureJobError("DEEPSEEK_API_KEY is required")
-        routing_profile = request.routing_profile or DEFAULT_PRODUCTION_ROUTING_PROFILE.get(
-            current.document_type
-        )
-        return self.store.update(
-            job_id,
-            status=LiteratureJobStatus.QUEUED,
-            execution_mode=request.mode,
-            target_stage=request.target_stage,
-            budget=request.budget,
-            routing_profile=routing_profile,
-            ai_final_review_delegated=request.confirm_ai_final_review,
-            ai_final_minimum_confidence=request.ai_final_minimum_confidence,
-            stage_states=_complete_stage_state_contract(current.stage_states),
-            errors=[],
-            completed_at=None,
-        )
+        with _STORE_LOCK:
+            current = self.store.read(job_id)
+            if current.status not in {
+                LiteratureJobStatus.READY,
+                LiteratureJobStatus.FAILED,
+                LiteratureJobStatus.PAUSED_FOR_BUDGET,
+                LiteratureJobStatus.COMPLETED,
+                LiteratureJobStatus.COMPLETED_WITH_ISSUES,
+            }:
+                raise LiteratureJobError(f"Job cannot start from status {current.status.value}")
+            if current.ocr_blocking_page_count:
+                raise LiteratureJobError(
+                    "OCR-required sources are excluded from current capability"
+                )
+            if request.mode == LiteratureExecutionMode.DEEPSEEK:
+                if not self.settings.aquapu_allow_real_api:
+                    raise LiteratureJobError("AQUAPU_ALLOW_REAL_API=true is required")
+                if not self.settings.deepseek_api_key:
+                    raise LiteratureJobError("DEEPSEEK_API_KEY is required")
+            routing_profile = request.routing_profile or DEFAULT_PRODUCTION_ROUTING_PROFILE.get(
+                current.document_type
+            )
+            return self.store.update(
+                job_id,
+                status=LiteratureJobStatus.QUEUED,
+                execution_mode=request.mode,
+                target_stage=request.target_stage,
+                budget=request.budget,
+                enforce_cumulative_budget=request.enforce_cumulative_budget,
+                routing_profile=routing_profile,
+                ai_final_review_delegated=request.confirm_ai_final_review,
+                ai_final_minimum_confidence=request.ai_final_minimum_confidence,
+                stage_states=_complete_stage_state_contract(current.stage_states),
+                errors=[],
+                completed_at=None,
+            )
+
+    def active_stage_locks(self, record: LiteratureJobRecord) -> list[Path]:
+        return [
+            path
+            for root in (
+                self.settings.literature_v2_stage2_root,
+                self.settings.literature_v2_stage3a_root,
+                self.settings.literature_v2_stage3b_root,
+                self.settings.literature_v2_stage3c_root,
+                self.settings.literature_v2_stage4a_root,
+                self.settings.literature_v2_stage4a2_root,
+                self.settings.literature_v2_stage4b_root,
+            )
+            if root.is_dir()
+            for path in root.glob(f"*/{record.document_id}/run.lock")
+            if not RunLock(path, f"delete-probe-{record.job_id}").is_recoverable()
+        ]
 
     def recover_interrupted(
         self,
@@ -1155,6 +1253,7 @@ class LiteratureProductionJobService:
                     on_progress=persist_stage_progress,
                     initial_usage=current_before_review.usage,
                     budget_is_cumulative=True,
+                    enforce_cumulative_budget=record.enforce_cumulative_budget,
                 )
                 artifact_dir = Path(result.artifact_dir)
                 validation = validate_ai_final_artifact_set(artifact_dir)
@@ -1370,9 +1469,11 @@ class LiteratureProductionJobService:
         budgeted = BudgetedRoutedProvider(
             capturing,
             _real_budget(record.budget),
-            # A budget gate must never silently rewrite max_tokens after the
-            # executor has frozen the request identity.  If the remaining output
-            # budget cannot preserve the request, fail before any provider call.
+            enforce_cumulative_budget=record.enforce_cumulative_budget,
+            # When cumulative enforcement is enabled, the gate must never
+            # silently rewrite max_tokens after the executor has frozen the
+            # request identity. If the remaining output budget cannot preserve
+            # the request, fail before any provider call.
             preserve_max_output_tokens=True,
             initial_usage=record.usage,
             on_snapshot=persist_usage,

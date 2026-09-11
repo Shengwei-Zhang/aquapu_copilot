@@ -841,6 +841,7 @@ def _run_llm_batches(
     on_usage: Callable[[dict[str, int]], None] | None = None,
     on_progress: Callable[[float, str, int, int, str], None] | None = None,
     initial_usage: dict[str, int] | None = None,
+    enforce_cumulative_budget: bool = True,
 ) -> tuple[list[LLMReviewSuggestion], dict[str, int]]:
     routed_settings = settings.model_copy(
         update={
@@ -865,33 +866,39 @@ def _run_llm_batches(
             if field.canonical_unit
         }
     )
+    checkpoint_contract_payload: dict[str, Any] = {
+        "version": "literature-evidence-review-checkpoint-v1",
+        "document_id": document_id,
+        "prompt_version": EVIDENCE_BOUND_REVIEW_PROMPT_VERSION,
+        "review_row_ids": sorted(by_id),
+        "review_payload_sha256": hashlib.sha256(
+            json.dumps(
+                [
+                    _build_row_payload(package, by_id[review_row_id])
+                    for review_row_id in sorted(by_id)
+                ],
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest(),
+        "package_sha256": hashlib.sha256(
+            json.dumps(
+                package.model_dump(mode="json"),
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest(),
+    }
+    # Preserve the legacy checkpoint identity for the default capped mode.
+    # Accounting-only execution gets a distinct identity so it can never
+    # silently reuse a checkpoint created under an enforced ceiling.
+    if not enforce_cumulative_budget:
+        checkpoint_contract_payload["cumulative_budget_enforcement"] = "disabled"
     checkpoint_contract = hashlib.sha256(
         json.dumps(
-            {
-                "version": "literature-evidence-review-checkpoint-v1",
-                "document_id": document_id,
-                "prompt_version": EVIDENCE_BOUND_REVIEW_PROMPT_VERSION,
-                "review_row_ids": sorted(by_id),
-                "review_payload_sha256": hashlib.sha256(
-                    json.dumps(
-                        [
-                            _build_row_payload(package, by_id[review_row_id])
-                            for review_row_id in sorted(by_id)
-                        ],
-                        ensure_ascii=False,
-                        sort_keys=True,
-                        separators=(",", ":"),
-                    ).encode("utf-8")
-                ).hexdigest(),
-                "package_sha256": hashlib.sha256(
-                    json.dumps(
-                        package.model_dump(mode="json"),
-                        ensure_ascii=False,
-                        sort_keys=True,
-                        separators=(",", ":"),
-                    ).encode("utf-8")
-                ).hexdigest(),
-            },
+            checkpoint_contract_payload,
             ensure_ascii=False,
             sort_keys=True,
             separators=(",", ":"),
@@ -971,6 +978,7 @@ def _run_llm_batches(
     provider = BudgetedRoutedProvider(
         raw_capturing_provider,
         budget,
+        enforce_cumulative_budget=enforce_cumulative_budget,
         preserve_max_output_tokens=True,
         initial_usage=provider_initial_usage,
         on_snapshot=_persist_checkpoint,
@@ -1192,6 +1200,7 @@ def generate_llm_review_artifacts(
     on_usage: Callable[[dict[str, int]], None] | None = None,
     on_progress: Callable[[float, str, int, int, str], None] | None = None,
     initial_usage: dict[str, int] | None = None,
+    enforce_cumulative_budget: bool = True,
 ) -> dict[str, Any]:
     """Produce suggestion sidecars + annotate workbook."""
 
@@ -1222,6 +1231,7 @@ def generate_llm_review_artifacts(
             on_usage=on_usage,
             on_progress=on_progress,
             initial_usage=initial_usage,
+            enforce_cumulative_budget=enforce_cumulative_budget,
         )
     else:
         suggestions = [
@@ -1395,6 +1405,7 @@ def generate_llm_review_artifacts(
         ],
         "schema_columns": list(ENTITY_SHEET_COLUMNS_WITH_LLM),
         "allow_real_llm": allow_real_llm,
+        "enforce_cumulative_budget": enforce_cumulative_budget,
         "dependency_hash": dependency_hash,
         "evidence_canonicalization": canonicalization,
         "routes": {

@@ -17,13 +17,14 @@ class ProviderBudgetExceeded(RuntimeError):
 
 
 class BudgetedRoutedProvider:
-    """Cap calls and tokens around the existing routed provider."""
+    """Track routed usage and optionally enforce cumulative run ceilings."""
 
     def __init__(
         self,
         provider: RoutedTextProvider,
         budget: RealAPIBudget,
         *,
+        enforce_cumulative_budget: bool = True,
         max_semantic_calls: int | None = None,
         max_transport_retry_attempts: int | None = None,
         preserve_max_output_tokens: bool = False,
@@ -32,6 +33,7 @@ class BudgetedRoutedProvider:
     ) -> None:
         self._provider = provider
         self.budget = budget
+        self.enforce_cumulative_budget = enforce_cumulative_budget
         usage = initial_usage or {}
         self.billable_calls = int(usage.get("billable_calls", 0))
         self.input_tokens = int(usage.get("input_tokens", 0))
@@ -77,42 +79,50 @@ class BudgetedRoutedProvider:
         reserved_calls = 0
         reserved_output = 0
         with self._lock:
-            remaining_calls = (
-                self.budget.max_billable_calls
-                - self.billable_calls
-                - self._reserved_calls
-            )
-            if remaining_calls <= 0:
-                raise ProviderBudgetExceeded("max_billable_calls exceeded")
             if self.max_semantic_calls is not None and (
                 self.semantic_calls >= self.max_semantic_calls
             ):
                 raise ProviderBudgetExceeded("max_semantic_calls exceeded")
-            if (
-                self.input_tokens
-                + self._reserved_input_tokens
-                + estimated_input
-                > self.budget.max_input_tokens
-            ):
-                raise ProviderBudgetExceeded("max_input_tokens exceeded")
-            remaining_output = (
-                self.budget.max_output_tokens
-                - self.output_tokens
-                - self._reserved_output_tokens
-            )
-            if remaining_output <= 0:
-                raise ProviderBudgetExceeded("max_output_tokens exceeded")
-            requested_output = int(payload.get("max_tokens") or remaining_output)
-            if self.preserve_max_output_tokens and requested_output > remaining_output:
-                raise ProviderBudgetExceeded(
-                    "remaining output budget cannot preserve frozen max_tokens"
-                )
             bounded_payload = dict(payload)
-            bounded_payload["max_tokens"] = (
-                requested_output
-                if self.preserve_max_output_tokens
-                else min(requested_output, remaining_output)
-            )
+            remaining_calls: int | None = None
+            if self.enforce_cumulative_budget:
+                remaining_calls = (
+                    self.budget.max_billable_calls
+                    - self.billable_calls
+                    - self._reserved_calls
+                )
+                if remaining_calls <= 0:
+                    raise ProviderBudgetExceeded("max_billable_calls exceeded")
+                if (
+                    self.input_tokens
+                    + self._reserved_input_tokens
+                    + estimated_input
+                    > self.budget.max_input_tokens
+                ):
+                    raise ProviderBudgetExceeded("max_input_tokens exceeded")
+                remaining_output = (
+                    self.budget.max_output_tokens
+                    - self.output_tokens
+                    - self._reserved_output_tokens
+                )
+                if remaining_output <= 0:
+                    raise ProviderBudgetExceeded("max_output_tokens exceeded")
+                requested_output = int(payload.get("max_tokens") or remaining_output)
+                if self.preserve_max_output_tokens and requested_output > remaining_output:
+                    raise ProviderBudgetExceeded(
+                        "remaining output budget cannot preserve frozen max_tokens"
+                    )
+                bounded_payload["max_tokens"] = (
+                    requested_output
+                    if self.preserve_max_output_tokens
+                    else min(requested_output, remaining_output)
+                )
+            else:
+                # Cumulative accounting remains active, but the wrapper does
+                # not rewrite or synthesize a per-request max_tokens value.
+                # The routed request therefore retains its frozen provider,
+                # context-window, and single-response limits.
+                requested_output = int(payload.get("max_tokens") or 0)
             remaining_transport = (
                 max_retries
                 if self.max_transport_retry_attempts is None
@@ -123,12 +133,14 @@ class BudgetedRoutedProvider:
                     - self._reserved_transport_attempts,
                 )
             )
-            effective_retries = min(max_retries, remaining_calls - 1, remaining_transport)
+            effective_retries = min(max_retries, remaining_transport)
+            if remaining_calls is not None:
+                effective_retries = min(effective_retries, remaining_calls - 1)
             # Reserve the complete possible attempt envelope before releasing the
             # lock.  This keeps concurrent requests from jointly crossing the
             # hard call/input/output gates.
             reserved_calls = 1 + effective_retries
-            reserved_output = int(bounded_payload["max_tokens"])
+            reserved_output = requested_output
             self._reserved_calls += reserved_calls
             self._reserved_input_tokens += estimated_input
             self._reserved_output_tokens += reserved_output
@@ -171,12 +183,13 @@ class BudgetedRoutedProvider:
                 transport_attempts=effective_retries,
             )
             self._record_attempt(estimated_input=estimated_input, content=content)
-            if self.billable_calls > self.budget.max_billable_calls:
-                raise ProviderBudgetExceeded("max_billable_calls exceeded")
-            if self.input_tokens > self.budget.max_input_tokens:
-                raise ProviderBudgetExceeded("max_input_tokens exceeded")
-            if self.output_tokens > self.budget.max_output_tokens:
-                raise ProviderBudgetExceeded("max_output_tokens exceeded")
+            if self.enforce_cumulative_budget:
+                if self.billable_calls > self.budget.max_billable_calls:
+                    raise ProviderBudgetExceeded("max_billable_calls exceeded")
+                if self.input_tokens > self.budget.max_input_tokens:
+                    raise ProviderBudgetExceeded("max_input_tokens exceeded")
+                if self.output_tokens > self.budget.max_output_tokens:
+                    raise ProviderBudgetExceeded("max_output_tokens exceeded")
         return content
 
     def _release_reservation(
