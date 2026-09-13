@@ -18,9 +18,9 @@ COPY backend ./backend
 COPY frontend ./frontend
 COPY config ./config
 
-RUN useradd --create-home appuser \
-    && mkdir -p /app/data \
-    && chown -R appuser:appuser /app
+RUN useradd --create-home --uid 1000 --user-group appuser \
+    && mkdir -p /app/data /home/appuser/.cache/chroma \
+    && chown -R appuser:appuser /app /home/appuser/.cache
 USER appuser
 
 EXPOSE 8000

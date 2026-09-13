@@ -11,6 +11,23 @@ from backend.core.config import get_settings
 from backend.main import app
 
 
+def test_liveness_endpoint_does_not_initialize_dependencies(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail_if_called() -> None:
+        raise AssertionError("liveness must not initialize the vector store")
+
+    monkeypatch.setattr(health_router, "get_vector_store", fail_if_called)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/live")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ok",
+        "service": "aquapu-copilot-backend",
+    }
+
+
 def test_health_endpoint() -> None:
     settings = get_settings()
     with TestClient(app) as client:

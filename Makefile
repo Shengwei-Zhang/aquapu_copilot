@@ -1,4 +1,4 @@
-.PHONY: install demo-data seed ingest-docs evaluate run-backend run-frontend test lint format docker-up docker-down pilot-report pilot-review-export pilot-review-validate pilot-review-sync pilot-review-apply route-validate pilot-quality-check
+.PHONY: install demo-data seed ingest-docs evaluate run-backend run-frontend test lint format docker-admin-up docker-up docker-down docker-logs pilot-report pilot-review-export pilot-review-validate pilot-review-sync pilot-review-apply route-validate pilot-quality-check
 
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
@@ -34,11 +34,22 @@ format:
 	ruff format .
 	ruff check --fix .
 
+docker-admin-up:
+	docker compose config --quiet
+	docker compose up -d --build --wait --wait-timeout 300 aquapu-backend
+	@echo "Backend admin: http://$$(docker compose port aquapu-backend 8000)/admin/literature/jobs"
+
 docker-up:
-	docker compose up --build
+	docker compose config --quiet
+	docker compose up -d --build --wait --wait-timeout 300
+	@echo "Backend admin: http://$$(docker compose port aquapu-backend 8000)/admin/literature/jobs"
+	@echo "Frontend: http://$$(docker compose port aquapu-frontend 8501)"
 
 docker-down:
 	docker compose down
+
+docker-logs:
+	docker compose logs --tail=200 aquapu-backend aquapu-frontend
 
 pilot-report:
 	$(PYTHON) -m backend.cli literature report

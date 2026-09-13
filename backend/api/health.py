@@ -17,6 +17,13 @@ from backend.domain.models import LiteratureRelease
 router = APIRouter(tags=["health"])
 
 
+class LivenessResponse(BaseModel):
+    """Minimal process liveness response without dependency initialization."""
+
+    status: Literal["ok"]
+    service: str
+
+
 class HealthResponse(BaseModel):
     """Public service health information."""
 
@@ -43,6 +50,13 @@ class ReadinessResponse(BaseModel):
     real_fulltext_chunk_count: int
     write_access_protected: bool
     errors: list[str]
+
+
+@router.get("/live", response_model=LivenessResponse)
+def liveness() -> LivenessResponse:
+    """Report that the API process can serve requests without loading models."""
+
+    return LivenessResponse(status="ok", service="aquapu-copilot-backend")
 
 
 @router.get("/health", response_model=HealthResponse)

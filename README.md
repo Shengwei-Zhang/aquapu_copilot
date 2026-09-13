@@ -405,7 +405,9 @@ make run-frontend
 Default URLs:
 
 - Streamlit: <http://127.0.0.1:8501>
+- Backend administration: <http://127.0.0.1:8000/admin/literature/jobs>
 - Swagger: <http://127.0.0.1:8000/docs>
+- Liveness: <http://127.0.0.1:8000/api/v1/live>
 - Health: <http://127.0.0.1:8000/api/v1/health>
 - Readiness: <http://127.0.0.1:8000/api/v1/ready>
 
@@ -441,23 +443,45 @@ The Compose stack runs two non-root containers:
 - `aquapu-backend`: FastAPI on container port 8000;
 - `aquapu-frontend`: Streamlit on container port 8501.
 
-The writable deployment profile defaults to DeepSeek and the real-provider gate is
-enabled. A valid `DEEPSEEK_API_KEY` is still required, and every literature run still
-requires an explicit billed-run confirmation. The UI derives the cumulative call/token
-ceiling from the selected target stage, persisted checkpoint progress, materialized
-context packs/candidates, and bounded repair/transport reserves. The recommendation is
-a safety ceiling, not prepaid usage; completed units are excluded and users may raise
-the ceiling without expanding the frozen task scope. Set `PUBLIC_DEMO=true` to disable
-write operations for a public read-only demo.
+The default Compose profile is a private local development deployment bound to
+`127.0.0.1`. It starts without an API token so the backend administration page can
+create and manage tasks locally. A server deployment must explicitly set
+`APP_ENV=production`, configure a non-empty `AQUAPU_API_TOKEN`, and choose which
+interfaces may be exposed. Set `PUBLIC_DEMO=true` to disable write operations for a
+public read-only demo.
 
-`./data` is bind-mounted to `/app/data`, and `./model_cache/chroma` persists the embedding-model cache.
+DeepSeek execution still requires a valid `DEEPSEEK_API_KEY`, the real-provider gate,
+and an explicit billed-run confirmation. `./data` is bind-mounted to `/app/data`;
+the local embedding-model cache is kept in the Docker-managed
+`aquapu-model-cache` volume.
 
 ```bash
 cp .env.example .env
-docker compose config
-docker compose up -d --build
+docker compose config --quiet
+make docker-up
 docker compose ps
 ```
+
+To run only the FastAPI service and its backend administration page:
+
+```bash
+make docker-admin-up
+```
+
+Both commands build the required image, start it in the background, and wait for the
+lightweight process-liveness check. This avoids loading or downloading the embedding
+model inside Docker's recurring health probe. Open:
+
+- backend administration: <http://127.0.0.1:8000/admin/literature/jobs>;
+- backend API documentation: <http://127.0.0.1:8000/docs>; and
+- full-stack frontend: <http://127.0.0.1:8501> (after `make docker-up`).
+
+Use `make docker-logs` for recent container logs and `make docker-down` to stop the
+stack while preserving application data.
+
+These Make targets require Docker Compose v2 with support for `docker compose up
+--wait`. Check availability with `docker compose up --help` before deploying on an
+older server image.
 
 ### Docker build cache
 
@@ -508,9 +532,15 @@ Do not use `docker compose down -v` to remove persistent volumes, and do not ove
 Optional port overrides:
 
 ```dotenv
+BACKEND_BIND_HOST=127.0.0.1
 BACKEND_PORT=8000
+FRONTEND_BIND_HOST=127.0.0.1
 FRONTEND_PORT=8501
 ```
+
+Keep the backend on loopback for local administration. On a remote host, prefer an SSH
+tunnel for port 8000. Set `FRONTEND_BIND_HOST=0.0.0.0` only when the frontend must be
+reachable through a suitably restricted firewall or security group.
 
 ## 12. Alibaba Cloud ECS deployment
 
@@ -581,7 +611,7 @@ Important details:
 
 ```bash
 ssh -p 22122 root@SERVER_IP \
-  'mkdir -p /opt/aquapu_copilot/model_cache/chroma && chown -R 1000:1000 /opt/aquapu_copilot/data /opt/aquapu_copilot/model_cache'
+  'chown -R 1000:1000 /opt/aquapu_copilot/data'
 ```
 
 The backend image runs as UID/GID `1000:1000`. A macOS `rsync -a` transfer that
@@ -606,7 +636,9 @@ DEEPSEEK_API_KEY=your-secret-key
 AQUAPU_ALLOW_REAL_API=true
 DEEPSEEK_ALLOW_MODEL_FALLBACK=false
 BACKEND_PORT=8000
+BACKEND_BIND_HOST=127.0.0.1
 FRONTEND_PORT=8501
+FRONTEND_BIND_HOST=0.0.0.0
 ```
 
 For a public read-only demonstration, set `PUBLIC_DEMO=true` and disable unnecessary write paths.
@@ -672,8 +704,8 @@ stack:
 
 ```bash
 cd /opt/aquapu_copilot
-mkdir -p data model_cache/chroma
-chown -R 1000:1000 data model_cache
+mkdir -p data
+chown -R 1000:1000 data
 COMPOSE_BAKE=false docker compose up -d --build --force-recreate
 ```
 
@@ -692,6 +724,17 @@ Open:
 
 ```text
 http://SERVER_IP:8501
+```
+
+Keep the backend administration port private. From an administrator workstation,
+open an SSH tunnel and then use the local URL:
+
+```bash
+ssh -N -L 8000:127.0.0.1:8000 -p 22122 root@SERVER_IP
+```
+
+```text
+http://127.0.0.1:8000/admin/literature/jobs
 ```
 
 ## 13. dev → release → main workflow
@@ -821,7 +864,7 @@ hard deletion. Opening <http://127.0.0.1:8000> redirects to this console.
 .venv/bin/python -m mypy backend scripts
 .venv/bin/python -m backend.cli llm route validate
 .venv/bin/python -m backend.cli artifacts validate
-docker compose config
+docker compose config --quiet
 ```
 
 Real DeepSeek smoke tests are disabled by default to prevent accidental billing. Passing software tests demonstrates contract and traceability behavior, not scientific or industrial validity.
@@ -913,11 +956,12 @@ Configure an Alibaba Cloud registry accelerator, restart Docker, and verify with
 
 ### A container cannot write `data/`
 
-The images run as a non-root `appuser`. Repair ownership after data synchronization:
+The images run as a non-root `appuser`. Repair ownership after data synchronization;
+the embedding cache itself is stored in a Docker-managed volume:
 
 ```bash
-sudo mkdir -p model_cache/chroma
-sudo chown -R 1000:1000 data model_cache
+sudo mkdir -p data
+sudo chown -R 1000:1000 data
 ```
 
 ### Streamlit reports that the backend is unavailable

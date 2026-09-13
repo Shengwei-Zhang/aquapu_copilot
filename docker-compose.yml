@@ -4,7 +4,7 @@ services:
       context: .
       dockerfile: Dockerfile.backend
     environment:
-      APP_ENV: production
+      APP_ENV: ${APP_ENV:-development}
       PUBLIC_DEMO: ${PUBLIC_DEMO:-false}
       AQUAPU_API_TOKEN: ${AQUAPU_API_TOKEN:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-deepseek}
@@ -18,20 +18,20 @@ services:
       DEEPSEEK_FLASH_MODEL: ${DEEPSEEK_FLASH_MODEL:-deepseek-v4-flash}
       DEEPSEEK_PRO_MODEL: ${DEEPSEEK_PRO_MODEL:-deepseek-v4-pro}
     ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      - "${BACKEND_BIND_HOST:-127.0.0.1}:${BACKEND_PORT:-8000}:8000"
     volumes:
       - ./data:/app/data
-      - ./model_cache/chroma:/home/appuser/.cache/chroma
+      - aquapu-model-cache:/home/appuser/.cache/chroma
     healthcheck:
       test:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/ready')"
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/live')"
       interval: 10s
-      timeout: 3s
-      retries: 5
-      start_period: 10s
+      timeout: 30s
+      retries: 10
+      start_period: 60s
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
@@ -44,7 +44,7 @@ services:
       FRONTEND_API_BASE_URL: http://aquapu-backend:8000
       AQUAPU_API_TOKEN: ${AQUAPU_API_TOKEN:-}
     ports:
-      - "${FRONTEND_PORT:-8501}:8501"
+      - "${FRONTEND_BIND_HOST:-127.0.0.1}:${FRONTEND_PORT:-8501}:8501"
     depends_on:
       aquapu-backend:
         condition: service_healthy
@@ -61,3 +61,6 @@ services:
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
+
+volumes:
+  aquapu-model-cache: {}

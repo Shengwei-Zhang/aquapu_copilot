@@ -49,9 +49,33 @@ jobs:
   containers:
     runs-on: ubuntu-latest
     needs: quality
+    env:
+      APP_ENV: test
+      PUBLIC_DEMO: "true"
+      LLM_PROVIDER: mock
+      EMBEDDING_PROVIDER: mock
+      AQUAPU_ALLOW_REAL_API: "false"
     steps:
       - uses: actions/checkout@v4
+      - name: Prepare writable container data
+        run: sudo chown -R 1000:1000 data
       - name: Validate Compose
         run: docker compose config --quiet
       - name: Build services
         run: docker compose build
+      - name: Smoke test backend administration
+        run: |
+          docker compose up -d --wait --wait-timeout 180 aquapu-backend
+          docker compose exec -T aquapu-backend test -r /app/backend/templates/admin_literature_jobs.html
+          curl --fail --silent --show-error --output /dev/null \
+            --dump-header /tmp/aquapu-admin-redirect.headers \
+            http://127.0.0.1:8000/
+          grep --ignore-case '^location: /admin/literature/jobs' \
+            /tmp/aquapu-admin-redirect.headers
+          curl --fail --silent --show-error \
+            http://127.0.0.1:8000/admin/literature/jobs \
+            | grep --fixed-strings 'id="job-rows"'
+          curl --fail --silent --show-error http://127.0.0.1:8000/api/v1/ready
+      - name: Stop container smoke stack
+        if: always()
+        run: docker compose down --remove-orphans
