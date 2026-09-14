@@ -7,6 +7,7 @@ class LocalEmbeddingClient:
     """Use Chroma's ONNX MiniLM model without sending source text externally."""
 
     model_name = "all-MiniLM-L6-v2"
+    embedding_dimensions = 384
 
     def __init__(self) -> None:
         from chromadb.utils.embedding_functions import DefaultEmbeddingFunction

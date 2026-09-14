@@ -143,7 +143,7 @@ def _bootstrap_data() -> None:
 def _is_healthy(base_url: str) -> bool:
     try:
         with urllib.request.urlopen(  # noqa: S310 - loopback URL is configuration controlled
-            f"{base_url}/api/v1/health",
+            f"{base_url}/api/v1/live",
             timeout=0.5,
         ) as response:
             return response.status == 200

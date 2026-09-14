@@ -28,8 +28,13 @@ def test_liveness_endpoint_does_not_initialize_dependencies(
     }
 
 
-def test_health_endpoint() -> None:
+def test_health_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail_if_called() -> None:
+        raise AssertionError("health must not initialize the vector store")
+
     settings = get_settings()
+    get_vector_store.cache_clear()
+    monkeypatch.setattr(health_router, "get_vector_store", fail_if_called)
     with TestClient(app) as client:
         response = client.get("/api/v1/health")
 
@@ -42,9 +47,10 @@ def test_health_endpoint() -> None:
         "generation_ready": True,
         "real_api_enabled": settings.aquapu_allow_real_api,
         "embedding_provider": settings.embedding_provider,
-        "embedding_dimension": get_vector_store().embedding_dimension,
+        "embedding_dimension": 384 if settings.embedding_provider == "local" else 1024,
         "public_demo": settings.public_demo,
     }
+    assert get_vector_store.cache_info().currsize == 0
 
 
 def test_readiness_endpoint_reports_persistent_search_state() -> None:

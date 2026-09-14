@@ -411,6 +411,11 @@ Default URLs:
 - Health: <http://127.0.0.1:8000/api/v1/health>
 - Readiness: <http://127.0.0.1:8000/api/v1/ready>
 
+`/live` and `/health` are non-blocking connectivity/configuration endpoints and do
+not initialize Chroma or download an embedding model. `/ready` performs the full
+database, vector-index, model, and storage readiness check; its first call can take
+longer while the local MiniLM model is populated in the Docker model-cache volume.
+
 If port 8501 is already used, run Streamlit on 8502 or set `FRONTEND_PORT=8502` for Docker.
 
 ### Private writable mode
@@ -684,6 +689,7 @@ docker compose up -d --build
 docker compose ps
 docker compose logs --tail=200 aquapu-backend
 docker compose logs --tail=200 aquapu-frontend
+curl --fail http://127.0.0.1:8000/api/v1/live
 curl --fail http://127.0.0.1:8000/api/v1/health
 curl --fail http://127.0.0.1:8000/api/v1/ready
 curl --fail http://127.0.0.1:8501/_stcore/health

@@ -13,6 +13,8 @@ from backend.api.dependencies import get_vector_store
 from backend.core.config import get_settings
 from backend.core.database import get_engine
 from backend.domain.models import LiteratureRelease
+from backend.llm.local_embedding import LocalEmbeddingClient
+from backend.llm.mock_client import MockLLMClient
 
 router = APIRouter(tags=["health"])
 
@@ -61,13 +63,19 @@ def liveness() -> LivenessResponse:
 
 @router.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:
-    """Report process availability and non-secret runtime configuration."""
+    """Report process availability and non-secret runtime configuration.
+
+    This endpoint is called on every Streamlit render, so it must not initialize
+    Chroma or run an embedding probe. Full persistence and model readiness belongs
+    to ``/ready``.
+    """
 
     settings = get_settings()
-    try:
-        embedding_dimension = get_vector_store().embedding_dimension
-    except Exception:  # pragma: no cover - surfaced as unavailable runtime metadata
-        embedding_dimension = None
+    embedding_dimension = (
+        LocalEmbeddingClient.embedding_dimensions
+        if settings.embedding_provider == "local"
+        else MockLLMClient.embedding_dimensions
+    )
     return HealthResponse(
         status="ok",
         service="aquapu-copilot-backend",
