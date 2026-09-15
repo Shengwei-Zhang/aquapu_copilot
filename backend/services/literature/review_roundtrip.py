@@ -137,6 +137,10 @@ def _workbook_change_issues(reference: Path, submitted: Path) -> list[dict[str, 
                 right_value = right.cell(row_index, column_index).value
                 if left_value == right_value:
                     continue
+                # XLSX writers may serialize an empty cell as an empty string.
+                # Preserve strict comparisons for whitespace, zero and formulas.
+                if left_value in (None, "") and right_value in (None, ""):
+                    continue
                 if row_index > 1 and header in editable:
                     continue
                 issues.append(
@@ -654,7 +658,11 @@ class LiteratureReviewRoundtripService:
         decision_counts = Counter(item.review_decision.value for item in decisions)
         for value in ("accept", "correct", "reject", "defer", "pending"):
             decision_counts.setdefault(value, 0)
-        unresolved_count = decision_counts["pending"] + decision_counts["defer"]
+        pending_decision_count = decision_counts["pending"] + decision_counts["defer"]
+        unresolved_missing_count = sum(
+            item.import_status != "added_to_package" for item in missing
+        )
+        unresolved_count = pending_decision_count + unresolved_missing_count
         counts = {
             "samples": len(reviewed.samples),
             "formulation_facts": len(reviewed.formulation_facts),
@@ -696,7 +704,7 @@ class LiteratureReviewRoundtripService:
                 "workbook_sha256": digest,
                 "counts": dict(decision_counts),
                 "explicit_decision_count": explicit_count,
-                "pending_or_defer_count": unresolved_count,
+                "pending_or_defer_count": pending_decision_count,
                 "llm_suggestions_imported_as_human": 0,
             },
         )
@@ -719,11 +727,12 @@ class LiteratureReviewRoundtripService:
                 "document_id": document_id,
                 "review_row_count": len(decisions),
                 "explicit_decision_count": explicit_count,
-                "pending_or_defer_count": unresolved_count,
+                "pending_or_defer_count": pending_decision_count,
                 "explicit_review_coverage": (
                     explicit_count / len(decisions) if decisions else 1.0
                 ),
                 "missing_fact_count": len(missing),
+                "unresolved_missing_fact_count": unresolved_missing_count,
             },
         )
         _atomic_json(

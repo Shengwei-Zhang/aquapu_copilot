@@ -23,6 +23,7 @@ _ISSUE_LABELS = {
     "invalid_corrected_unit": "Corrected unit is invalid",
     "human_decision_dependency_conflict": "Human decision dependency conflict",
     "human_decision_release_conflict": "Formal release dependency conflict",
+    "missing_fact_procedure_deps": "Procedure candidate needs sample assignment",
 }
 
 

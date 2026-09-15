@@ -469,6 +469,39 @@ def apply_missing_fact_candidates(
             continue
 
         # Hard reject DerivedFeature already handled in validation.
+        if record.entity_type == "procedure_step" and record.sample_id not in sample_ids:
+            # Missing_Facts has no procedure selector. Inheriting the first
+            # procedure's samples would invent scope; source-only samples may
+            # also have been rejected by the reviewer.
+            issues.append(
+                ReviewIssue(
+                    issue_id=stable_id(
+                        "ISSUE", document_id, "mf_proc_deps", record.missing_fact_id
+                    ),
+                    document_id=document_id,
+                    issue_code="missing_fact_procedure_deps",
+                    severity="warning",
+                    message=(
+                        f"Missing_Facts {record.missing_fact_id}: "
+                        "Procedure add_candidate requires an explicit sample_id "
+                        "present in the reviewed package; retained as a missing "
+                        "record until its sample assignment is resolved"
+                    ),
+                    review_row_id=record.missing_fact_id,
+                    details={"sample_id": record.sample_id},
+                )
+            )
+            updated_records.append(
+                record.model_copy(
+                    update={
+                        "import_status": "issue_only",
+                        "eligible_for_reviewed_package": False,
+                        "created_entity_id": None,
+                    }
+                )
+            )
+            continue
+
         if record.entity_type == "measurement":
             sample_ok = bool(record.sample_id) and (
                 record.sample_id in sample_ids or record.sample_id in source_sample_ids
