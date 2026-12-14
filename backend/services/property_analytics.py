@@ -11,6 +11,7 @@ from backend.domain.modeling import (
     CorrelationResult,
     DescriptiveStatistics,
     GroupComparison,
+    ModelDataSource,
     PropertyAnalyticsResponse,
     PropertyTarget,
 )
@@ -69,6 +70,8 @@ def analyze_property(
     details: list[ExperimentDetail],
     target: PropertyTarget,
     group_by: str = "formulation_family",
+    *,
+    data_source: ModelDataSource = "synthetic",
 ) -> PropertyAnalyticsResponse:
     """Compute missingness, descriptive summaries, groups, and Spearman values."""
 
@@ -127,6 +130,7 @@ def analyze_property(
     available = len(target_values)
     return PropertyAnalyticsResponse(
         target=target,
+        data_source=data_source,
         total_experiments=total,
         available_count=available,
         missing_count=total - available,
@@ -135,5 +139,5 @@ def analyze_property(
         grouped_by=group_by,
         grouped_comparisons=comparisons,
         correlations=correlations,
-        synthetic_data_warning=SYNTHETIC_WARNING,
+        synthetic_data_warning=SYNTHETIC_WARNING if data_source == "synthetic" else "",
     )

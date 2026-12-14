@@ -1,0 +1,241 @@
+[
+  {
+    "canonical_name": "butane-1,4-diol",
+    "identity_kind": "small_molecule",
+    "role": "chain_extender",
+    "aliases": [
+      "1,4-butanediol",
+      "1,4-丁二醇",
+      "1,4-BDO"
+    ],
+    "requires_expansion": [
+      "BDO"
+    ],
+    "pubchem_cid": 8064,
+    "smiles": "C(CCO)CO",
+    "inchikey": "WERYXYBDKMZEQL-UHFFFAOYSA-N",
+    "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/8064",
+    "needs_review": false
+  },
+  {
+    "canonical_name": "ethylenediamine",
+    "identity_kind": "small_molecule",
+    "role": "chain_extender",
+    "aliases": [
+      "ethane-1,2-diamine",
+      "乙二胺",
+      "1,2-乙二胺"
+    ],
+    "requires_expansion": [
+      "EDA"
+    ],
+    "pubchem_cid": 3301,
+    "smiles": "C(CN)N",
+    "inchikey": "PIICEJLVQHRZGT-UHFFFAOYSA-N",
+    "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/3301",
+    "needs_review": false
+  },
+  {
+    "canonical_name": "triethylamine",
+    "identity_kind": "small_molecule",
+    "role": "neutralizer",
+    "aliases": [
+      "三乙胺",
+      "Et3N",
+      "N,N-diethylethanamine"
+    ],
+    "requires_expansion": [
+      "TEA"
+    ],
+    "pubchem_cid": 8471,
+    "smiles": "CCN(CC)CC",
+    "inchikey": "ZMANZCXQSJIPKH-UHFFFAOYSA-N",
+    "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/8471",
+    "needs_review": false
+  },
+  {
+    "canonical_name": "isophorone diisocyanate",
+    "identity_kind": "small_molecule",
+    "role": "diisocyanate",
+    "aliases": [
+      "IPDI",
+      "异佛尔酮二异氰酸酯",
+      "异佛酮二异氰酸酯"
+    ],
+    "requires_expansion": [],
+    "pubchem_cid": 169132,
+    "smiles": "CC1(CC(CC(C1)(C)CN=C=O)N=C=O)C",
+    "inchikey": "NIMLQBUJDJZYEJ-UHFFFAOYSA-N",
+    "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/169132",
+    "needs_review": false
+  },
+  {
+    "canonical_name": "dimethylolpropionic acid",
+    "identity_kind": "small_molecule",
+    "role": "internal_emulsifier",
+    "aliases": [
+      "二羟甲基丙酸",
+      "2,2-二羟甲基丙酸",
+      "2,2-bis(hydroxymethyl)propionic acid"
+    ],
+    "requires_expansion": [
+      "DMPA"
+    ],
+    "pubchem_cid": 78501,
+    "smiles": "CC(CO)(CO)C(=O)O",
+    "inchikey": "PTBDIHRZYDMNKB-UHFFFAOYSA-N",
+    "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/78501",
+    "needs_review": false
+  },
+  {
+    "canonical_name": "2,2-bis(hydroxymethyl)butanoic acid",
+    "identity_kind": "small_molecule",
+    "role": "internal_emulsifier",
+    "aliases": [
+      "dimethylolbutanoic acid",
+      "dimethylolbutyric acid",
+      "二羟甲基丁酸"
+    ],
+    "requires_expansion": [
+      "DMBA"
+    ],
+    "pubchem_cid": 3301396,
+    "smiles": "CCC(CO)(CO)C(=O)O",
+    "inchikey": "JVYDLYGCSIHCMR-UHFFFAOYSA-N",
+    "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/3301396",
+    "needs_review": false
+  },
+  {
+    "canonical_name": "hexamethylene diisocyanate",
+    "identity_kind": "small_molecule",
+    "role": "diisocyanate",
+    "aliases": [
+      "HDI",
+      "六亚甲基二异氰酸酯",
+      "1,6-diisocyanatohexane"
+    ],
+    "requires_expansion": [],
+    "pubchem_cid": 13192,
+    "smiles": "C(CCCN=C=O)CCN=C=O",
+    "inchikey": "RRAMGCGOFNQTLD-UHFFFAOYSA-N",
+    "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/13192",
+    "needs_review": false
+  },
+  {
+    "canonical_name": "4,4'-methylenediphenyl diisocyanate",
+    "identity_kind": "small_molecule",
+    "role": "diisocyanate",
+    "aliases": [
+      "4,4'-MDI",
+      "4,4'-亚甲基二苯基二异氰酸酯",
+      "4,4'-diphenylmethane diisocyanate"
+    ],
+    "requires_expansion": [
+      "MDI"
+    ],
+    "pubchem_cid": 7570,
+    "smiles": "C1=CC(=CC=C1CC2=CC=C(C=C2)N=C=O)N=C=O",
+    "inchikey": "UPMLOUAZCHDJJD-UHFFFAOYSA-N",
+    "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/7570",
+    "needs_review": false
+  },
+  {
+    "canonical_name": "water",
+    "identity_kind": "small_molecule",
+    "role": "water",
+    "aliases": [
+      "水",
+      "去离子水",
+      "H2O",
+      "deionized water",
+      "distilled water"
+    ],
+    "requires_expansion": [],
+    "pubchem_cid": 962,
+    "smiles": "O",
+    "inchikey": "XLYOFNOQVPJJNP-UHFFFAOYSA-N",
+    "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/962",
+    "needs_review": false
+  },
+  {
+    "canonical_name": "acetone",
+    "identity_kind": "small_molecule",
+    "role": "other",
+    "aliases": [
+      "丙酮",
+      "propan-2-one"
+    ],
+    "requires_expansion": [
+      "Ac"
+    ],
+    "pubchem_cid": 180,
+    "smiles": "CC(=O)C",
+    "inchikey": "CSCPPACGZOOCGX-UHFFFAOYSA-N",
+    "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/180",
+    "needs_review": false
+  },
+  {
+    "canonical_name": "poly(tetramethylene ether) glycol",
+    "identity_kind": "polymer",
+    "role": "polyol",
+    "aliases": [
+      "PTMEG",
+      "PTMG",
+      "聚四氢呋喃醚二醇",
+      "聚四氢呋喃二醇",
+      "polytetramethylene ether glycol"
+    ],
+    "requires_expansion": [],
+    "repeat_unit_smiles": "[*]CCCCO[*]",
+    "end_groups": "hydroxyl at both chain ends",
+    "verification_source": "https://patents.google.com/patent/WO2007031505A1",
+    "needs_review": true
+  },
+  {
+    "canonical_name": "dimer acid diisocyanate",
+    "identity_kind": "industrial_material",
+    "role": "diisocyanate",
+    "aliases": [
+      "DDI",
+      "二聚酸二异氰酸酯",
+      "二聚脂肪酸二异氰酸酯",
+      "dimer fatty acid diisocyanate"
+    ],
+    "requires_expansion": [],
+    "needs_review": true
+  },
+  {
+    "canonical_name": "polycaprolactone diol",
+    "identity_kind": "polymer",
+    "role": "polyol",
+    "aliases": [
+      "聚己内酯二醇"
+    ],
+    "requires_expansion": [
+      "PCL"
+    ],
+    "needs_review": true
+  },
+  {
+    "canonical_name": "polycarbonate diol",
+    "identity_kind": "polymer",
+    "role": "polyol",
+    "aliases": [
+      "聚碳酸酯二醇",
+      "PCDL"
+    ],
+    "requires_expansion": [],
+    "needs_review": true
+  },
+  {
+    "canonical_name": "polypropylene glycol",
+    "identity_kind": "polymer",
+    "role": "polyol",
+    "aliases": [
+      "聚丙二醇",
+      "PPG"
+    ],
+    "requires_expansion": [],
+    "needs_review": true
+  }
+]

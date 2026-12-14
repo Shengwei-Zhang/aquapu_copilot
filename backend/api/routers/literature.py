@@ -34,6 +34,7 @@ from backend.domain.literature_jobs import (
     LiteratureBatchCreateRequest,
     LiteratureBatchListResponse,
     LiteratureBatchRecord,
+    LiteratureBudgetAssessmentRequest,
     LiteratureCatalogResponse,
     LiteratureFactSearchResponse,
     LiteratureHybridSearchResponse,
@@ -289,6 +290,29 @@ def get_literature_job_budget_estimate(
         )
     except (KeyError, LiteratureJobError) as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found") from exc
+
+
+@router.post(
+    "/jobs/{job_id}/budget-estimate",
+    response_model=LiteratureJobBudgetEstimate,
+)
+def assess_literature_job_budget(
+    job_id: str,
+    request: LiteratureBudgetAssessmentRequest,
+    _write_permission: WritePermission,
+) -> LiteratureJobBudgetEstimate:
+    """Make an explicitly confirmed, cached DeepSeek assessment of article samples."""
+
+    if not request.confirm_real_api:
+        raise HTTPException(status_code=422, detail="Confirm billed DeepSeek budget assessment")
+    try:
+        return LiteratureProductionJobService(get_settings()).assess_budget_with_deepseek(
+            job_id, target_stage=request.target_stage
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Job not found") from exc
+    except LiteratureJobError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.post("/jobs/{job_id}/start", response_model=LiteratureJobRecord)

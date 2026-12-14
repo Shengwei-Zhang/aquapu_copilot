@@ -25,6 +25,7 @@ def test_literature_routes_are_exposed() -> None:
     assert "/api/v1/literature/jobs" in paths
     assert "delete" in paths["/api/v1/literature/jobs/{job_id}"]
     assert "/api/v1/literature/jobs/{job_id}/budget-estimate" in paths
+    assert "post" in paths["/api/v1/literature/jobs/{job_id}/budget-estimate"]
     assert "/api/v1/literature/jobs/{job_id}/start" in paths
     assert "/api/v1/literature/batches" in paths
     assert "/api/v1/literature/batches/{batch_id}/start" in paths

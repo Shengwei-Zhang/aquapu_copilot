@@ -1,0 +1,406 @@
+[
+  {
+    "document_id": "LIT-BCAE462C8926",
+    "geometry": "180",
+    "features": {
+      "test_rate_mm_min": 150,
+      "specimen_width_mm": 25,
+      "substrate_pair": "PET / stainless steel 304",
+      "substrate_backing_thickness_um": 50,
+      "substrate_steel_thickness_mm": 1,
+      "specimen_length_mm": 300,
+      "test_roller_mass_kg": 2,
+      "test_roller_tolerance_g": 40,
+      "test_roller_round_trips": 1,
+      "test_peeled_length_mm": 150,
+      "test_discarded_initial_length_mm": 60,
+      "replicate_count_min": 3,
+      "prebond_dry_temp_c": 70,
+      "prebond_dry_time_h": 0.3333333333333333,
+      "coat_dry_thickness_min_um": 40,
+      "coat_dry_thickness_max_um": 50
+    },
+    "source": "data/real_data/literature/materials-15-02011-v2.pdf",
+    "locator": "PDF pp.5–6, §3, loop tack specimen preparation and 180° peel method (Fig. S3)",
+    "evidence": "Peel-specific section gives 150 mm/min, 300 × 25 mm strips, 304 steel, one forward/back 2 kg roller pass and at least three strips. Peel strips follow loop-tack preparation except dimensions; dried film thickness is approximate. The 100 mm/min setting is for loop tack."
+  },
+  {
+    "document_id": "LIT-BCAE462C8926",
+    "geometry": "180",
+    "features": {
+      "polyol": "PPG + HHTPB",
+      "polyol_nominal_mw_da": 2000,
+      "diisocyanate": "HDI",
+      "prepolymer_nco_oh_molar_ratio": 1.5,
+      "prepolymer_temp_min_c": 75,
+      "prepolymer_temp_max_c": 80,
+      "prepolymer_time_h": 1.5,
+      "emulsification_rpm": 800,
+      "neutralization_temp_c": 50,
+      "neutralization_time_min": 30
+    },
+    "source": "data/real_data/literature/materials-15-02011-v2.pdf",
+    "locator": "PDF pp.3–4 §§2.1–2.2, Figure 2 and Table 1",
+    "evidence": "Both polyols are 2000 Da. Initial HDI 37.5 mmol, PPG 11.25 mmol, HHTPB 1.25 mmol and DMPA 12.5 mmol give a nominal NCO/OH of 1.5 before chain extension from the difunctional species drawn in Figure 2. Table 1 links this stage to all four recipes."
+  },
+  {
+    "document_id": "LIT-BCAE462C8926",
+    "geometry": "180",
+    "features": {
+      "chain_extender": "BDO",
+      "dispersion_temp_c": 20
+    },
+    "source": "data/real_data/literature/materials-15-02011-v2.pdf",
+    "locator": "PDF pp.3–4 §2.2 and Table 1",
+    "evidence": "The BDO-only recipe disperses in water at 20 °C.",
+    "samples": [
+      "PSA1"
+    ]
+  },
+  {
+    "document_id": "LIT-BCAE462C8926",
+    "geometry": "180",
+    "features": {
+      "chain_extender": "BDO + EDA"
+    },
+    "source": "data/real_data/literature/materials-15-02011-v2.pdf",
+    "locator": "PDF pp.3–4 §2.2 and Table 1",
+    "evidence": "PSA2 contains BDO and EDA. The methods text and Figure 2 differ on dispersion temperature.",
+    "samples": [
+      "PSA2"
+    ]
+  },
+  {
+    "document_id": "LIT-BCAE462C8926",
+    "geometry": "180",
+    "features": {
+      "chain_extender": "BDO + AEEA"
+    },
+    "source": "data/real_data/literature/materials-15-02011-v2.pdf",
+    "locator": "PDF pp.3–4 §2.2 and Table 1",
+    "evidence": "PSA3 contains BDO and AEEA. The methods text and Figure 2 differ on dispersion temperature.",
+    "samples": [
+      "PSA3"
+    ]
+  },
+  {
+    "document_id": "LIT-BCAE462C8926",
+    "geometry": "180",
+    "features": {
+      "chain_extender": "BDO + ODA"
+    },
+    "source": "data/real_data/literature/materials-15-02011-v2.pdf",
+    "locator": "PDF pp.3–4 §2.2 and Table 1",
+    "evidence": "PSA4 contains BDO and ODA. The methods text and Figure 2 differ on dispersion temperature.",
+    "samples": [
+      "PSA4"
+    ]
+  },
+  {
+    "document_id": "PAT-10744598F872",
+    "geometry": "180",
+    "features": {
+      "polyol": "PTMG + PCL",
+      "diisocyanate": "IPDI",
+      "prepolymer_temp_c": 75,
+      "prepolymer_time_h": 2,
+      "neutralization_temp_c": 35,
+      "emulsification_rpm": 1200
+    },
+    "source": "data/real_data/patents/CN202511919924_FullTextImage.pdf",
+    "locator": "PDF pp.6–7, [0019]–[0027]",
+    "evidence": "Examples 1–3 specify PTMG, PCL and IPDI and give the same preparation method as Example 1. Monomers react at 75 °C for 2 h. Neutralization at 35 °C and dispersion at 1200 rpm.",
+    "samples": [
+      "实施例1",
+      "实施例2",
+      "实施例3"
+    ]
+  },
+  {
+    "document_id": "PAT-10744598F872",
+    "geometry": "180",
+    "features": {
+      "polyol_nominal_mw_da": 2000,
+      "hydroxysilicone_nominal_mw_da": 3000
+    },
+    "source": "data/real_data/patents/CN202511919924_FullTextImage.pdf",
+    "locator": "PDF p.6 [0019]",
+    "evidence": "Example 1 specifies both PTMG and PCL at molecular weight 2000, and hydroxyl silicone oil at 3000.",
+    "samples": [
+      "实施例1"
+    ]
+  },
+  {
+    "document_id": "PAT-10744598F872",
+    "geometry": "180",
+    "features": {
+      "polyol": "PPG + castor oil + hydroxyl PDMS + flame-retardant polyether",
+      "diisocyanate": "2,4-TDI + IPDI"
+    },
+    "source": "data/real_data/patents/CN202511919924_FullTextImage.pdf",
+    "locator": "PDF p.7, [0028]",
+    "evidence": "The separate comparative formulation lists the hydroxyl-terminated PDMS, PPG, castor oil, flame-retardant polyol and both diisocyanates.",
+    "samples": [
+      "对比例1"
+    ]
+  },
+  {
+    "document_id": "PAT-666252D84970",
+    "geometry": "180",
+    "features": {
+      "test_standard": "GB/T 15254-2014",
+      "substrate_sheet_thickness_mm": 5,
+      "condition_time_h": 24,
+      "diisocyanate": "HDI + IPDI",
+      "prepolymer_temp_c": 85,
+      "neutralization_temp_c": 35,
+      "emulsification_rpm": 1200
+    },
+    "source": "data/real_data/patents/CN202511999070_FullTextImage.pdf",
+    "locator": "PDF pp.7–9, [0021]–[0026], S7 and adhesion test",
+    "evidence": "All S7 prepolymers react at 85 °C with HDI and IPDI, followed by neutralization at 35 °C. The test applies to all five recipes. Each of the two sheets in every joint is 0.5 cm thick, with 24 h post-load dwell; the authors refer to the specified method. No measured pulling speed is given."
+  },
+  {
+    "document_id": "PAT-666252D84970",
+    "geometry": "180",
+    "features": {
+      "prepolymer_time_h": 2,
+      "s6_dmpa_g": 3.5,
+      "s6_bdo_g": 1,
+      "s7_eda_active_g": 1,
+      "s2_ipdi_g": 8.7,
+      "s2_ppg1000_g": 30
+    },
+    "source": "data/real_data/patents/CN202511999070_FullTextImage.pdf",
+    "locator": "PDF pp.7–9, [0021]–[0025], S2, S6 and S7",
+    "evidence": "S6 quantities are charges in the precursor solution; S7 receives a measured amount of that solution. Active EDA equals the 10 wt% solution mass times 0.10. For the two comparatives only S2 GO or S7 crosslinker changes as explicitly specified.",
+    "samples": [
+      "实施例1",
+      "对比例1",
+      "对比例2"
+    ]
+  },
+  {
+    "document_id": "PAT-666252D84970",
+    "geometry": "180",
+    "features": {
+      "prepolymer_time_h": 2.3,
+      "s6_dmpa_g": 3.8,
+      "s6_bdo_g": 1.1,
+      "s7_eda_active_g": 1.1,
+      "s2_ipdi_g": 8.9,
+      "s2_ppg1000_g": 30
+    },
+    "source": "data/real_data/patents/CN202511999070_FullTextImage.pdf",
+    "locator": "PDF pp.7–9, [0021]–[0025], S2, S6 and S7",
+    "evidence": "S6 quantities are charges in the precursor solution; S7 receives a measured amount of that solution. Active EDA equals the 10 wt% solution mass times 0.10. For the two comparatives only S2 GO or S7 crosslinker changes as explicitly specified.",
+    "samples": [
+      "实施例2"
+    ]
+  },
+  {
+    "document_id": "PAT-666252D84970",
+    "geometry": "180",
+    "features": {
+      "prepolymer_time_h": 2.5,
+      "s6_dmpa_g": 4.2,
+      "s6_bdo_g": 1.2,
+      "s7_eda_active_g": 1.2,
+      "s2_ipdi_g": 9,
+      "s2_ppg1000_g": 30
+    },
+    "source": "data/real_data/patents/CN202511999070_FullTextImage.pdf",
+    "locator": "PDF pp.7–9, [0021]–[0025], S2, S6 and S7",
+    "evidence": "S6 quantities are charges in the precursor solution; S7 receives a measured amount of that solution. Active EDA equals the 10 wt% solution mass times 0.10. For the two comparatives only S2 GO or S7 crosslinker changes as explicitly specified.",
+    "samples": [
+      "实施例3"
+    ]
+  },
+  {
+    "document_id": "THS-EF260825E03E",
+    "geometry": "180",
+    "features": {
+      "polyol_nominal_mw_da": 1000,
+      "test_standard": "GB/T 15254-2014",
+      "substrate_wood_thickness_mm": 5
+    },
+    "source": "data/real_data/literature/低黏度高粘结强度水性聚氨酯胶黏剂的制备及放大工艺研究_赵贺强.pdf",
+    "locator": "PDF pp.30–31 §2.2.3, p.35 §2.3.4, pp.62–63 §§4.2.4 and 4.3",
+    "evidence": "PPG1000 is identified for the small-scale and scaled formulations. The second chapter uses a 0.5 cm wood panel and cites the 180° standard. Scale-up tests follow Chapter 2. The adjacent tensile speed is for free films."
+  },
+  {
+    "document_id": "THS-EF260825E03E",
+    "geometry": "180",
+    "features": {
+      "substrate_surface_treatment": "PE: flame treatment and sanding"
+    },
+    "source": "data/real_data/literature/低黏度高粘结强度水性聚氨酯胶黏剂的制备及放大工艺研究_赵贺强.pdf",
+    "locator": "PDF p.35 §2.3.4; p.63 §4.3",
+    "evidence": "The method explicitly qualifies the PE with flame treatment and abrasion.",
+    "row_ids": [
+      "obs-31f2d859b75d2d01",
+      "obs-92dadf7fe6bcd1ec",
+      "obs-380283dff876fa75",
+      "obs-4cd2890e67f44af4",
+      "obs-0db0cdaf5bc95e38",
+      "obs-39dc9f34df82555e",
+      "obs-9cbdbedc64be4f07",
+      "obs-b54ee04575392c06",
+      "obs-b840163161826c2d",
+      "obs-c08f6663cfdaccc0",
+      "obs-bdb806697055150c",
+      "obs-e3165dfe6431f0ba",
+      "obs-40bdcef528f10faa",
+      "obs-e9fc9d14ba6ecc73",
+      "obs-0ca5dbbe62efbd58",
+      "obs-eb13ae571d8c0538"
+    ]
+  },
+  {
+    "document_id": "THS-EF260825E03E",
+    "geometry": "180",
+    "features": {
+      "condition_time_h": 0.16666666666666666
+    },
+    "source": "data/real_data/literature/低黏度高粘结强度水性聚氨酯胶黏剂的制备及放大工艺研究_赵贺强.pdf",
+    "locator": "PDF p.35 §2.3.4; p.63 §4.3; Table 4-2 p.66",
+    "evidence": "Time after releasing the 10 kg load: 10 min for the initial joint measurement and 24 h for the final value. Same physical interval as postpress_wait_min, expressed in the shared hours column.",
+    "row_ids": [
+      "obs-4be8e509de0836c6",
+      "obs-92dadf7fe6bcd1ec",
+      "obs-ba516ce4f6f9a25c",
+      "obs-380283dff876fa75",
+      "obs-529072ffb02ffd2b",
+      "obs-a2981a1323c53760",
+      "obs-39dc9f34df82555e",
+      "obs-3d3ba9b870698bf5",
+      "obs-51abd7926ad3a8b6",
+      "obs-22978b4ba79161bc",
+      "obs-b54ee04575392c06",
+      "obs-ffa175b8e7f08b5f",
+      "obs-43473ca28580bc3c",
+      "obs-ab5d90e3edd87f75",
+      "obs-b840163161826c2d",
+      "obs-7b36486307232306",
+      "obs-e3165dfe6431f0ba",
+      "obs-f5d141daecf3617a",
+      "obs-e9fc9d14ba6ecc73",
+      "obs-f1cc13a3fecb891f",
+      "obs-fd2d819ff791c26a",
+      "obs-0ca5dbbe62efbd58",
+      "obs-209b113d7cd846c1",
+      "obs-bf3582ae19059177"
+    ]
+  },
+  {
+    "document_id": "THS-EF260825E03E",
+    "geometry": "180",
+    "features": {
+      "condition_time_h": 24
+    },
+    "source": "data/real_data/literature/低黏度高粘结强度水性聚氨酯胶黏剂的制备及放大工艺研究_赵贺强.pdf",
+    "locator": "PDF p.35 §2.3.4; p.63 §4.3; Table 4-2 p.66",
+    "evidence": "Time after releasing the 10 kg load: 10 min for the initial joint measurement and 24 h for the final value. Same physical interval as postpress_wait_min, expressed in the shared hours column.",
+    "row_ids": [
+      "obs-31f2d859b75d2d01",
+      "obs-5ee3f25086f6f400",
+      "obs-8d92056b6bee1ab5",
+      "obs-4c69abbb82f325d0",
+      "obs-4cd2890e67f44af4",
+      "obs-68ca731319dd79a3",
+      "obs-0db0cdaf5bc95e38",
+      "obs-46d782d1e63d6421",
+      "obs-fd5f17db58af12d7",
+      "obs-43194761ebf0cabe",
+      "obs-722f23d2290c32f4",
+      "obs-9cbdbedc64be4f07",
+      "obs-bf42dc1986459737",
+      "obs-c08f6663cfdaccc0",
+      "obs-d80f0794f386543e",
+      "obs-9607659e40734a85",
+      "obs-bdb806697055150c",
+      "obs-c3acc4abf64b47d6",
+      "obs-1c7f5b6e8a02d653",
+      "obs-20be77d52530ce33",
+      "obs-40bdcef528f10faa",
+      "obs-29499564442ad6bd",
+      "obs-e8e50fee9f189d71",
+      "obs-eb13ae571d8c0538"
+    ]
+  },
+  {
+    "document_id": "THS-EF260825E03E",
+    "geometry": "180",
+    "features": {
+      "nco_oh_molar_ratio": 1.4
+    },
+    "source": "data/real_data/literature/低黏度高粘结强度水性聚氨酯胶黏剂的制备及放大工艺研究_赵贺强.pdf",
+    "locator": "PDF p.46, Chapter 2 conclusion (3), and Table 2-7 pp.42–43",
+    "evidence": "The author identifies R=1.4, DMPA 4% and E-51 6 wt% together for the selected formulation. Applied only to the explicitly selected 6% sample.",
+    "samples": [
+      "EWPU，E-51 6 wt%"
+    ]
+  },
+  {
+    "document_id": "LIT-E41A64C91F28",
+    "geometry": "180",
+    "features": {
+      "polyol_nominal_mw_da": 2000,
+      "polyol_grade": "UH200",
+      "chain_extender": "BDO",
+      "substrate_surface_treatment": "PU plate: wash with water, dry, wipe with acetone",
+      "test_standard": "GB/T 2790-1995",
+      "specimen_length_mm": 200,
+      "neutralization_time_min": 5,
+      "dispersion_time_min": 30
+    },
+    "source": "data/real_data/literature/低气味水性聚氨酯胶黏剂的制备及性能研究_江晓飞.pdf",
+    "locator": "PDF pp.51–54, Table 4.1, §§4.2.2 and 4.2.3(6)",
+    "evidence": "Polycarbonate diol UH200 has Mn 2000 g/mol. Method specifies BDO chain extension, five minutes neutralization, 30 min water dispersion, 200 mm peel strip and surface cleaning."
+  },
+  {
+    "document_id": "Fuensanta2020_PUU_PSA",
+    "geometry": "180",
+    "features": {
+      "polyol_nominal_mw_da": 2000,
+      "polyol_grade": "Eternacoll UT200",
+      "polyol_functionality": 2,
+      "prebond_dry_time_h": 72,
+      "substrate_backing_thickness_um": 50,
+      "coat_dry_thickness_min_um": 40,
+      "coat_dry_thickness_max_um": 70,
+      "prepolymer_temp_min_c": 60,
+      "prepolymer_temp_max_c": 65,
+      "emulsification_rpm": 4000,
+      "neutralization_time_min": 45
+    },
+    "source": "https://www.mdpi.com/1996-1944/13/3/627",
+    "locator": "§§2.1, 2.2, 2.4, 2.5.11",
+    "evidence": "UT200 is a 2000 g/mol ether–carbonate diol. PSA coating was dried on 50 µm PET for 72 h at room temperature, yielding 40–70 µm dry adhesive. The article describes this specimen preparation for the 180° test. The metal identity conflict between method and Table 9 remains documented in the original record."
+  },
+  {
+    "document_id": "Zhou2026_catechol",
+    "geometry": "180",
+    "features": {
+      "test_standard": "GB/T 2792-2014",
+      "substrate_backing": "PET",
+      "specimen_length_mm": 200,
+      "test_roller_mass_kg": 2,
+      "test_roller_round_trips": 3,
+      "replicate_count_min": 3,
+      "condition_time_h": 0.3333333333333333,
+      "prebond_dry_temp_c": 80,
+      "prebond_dry_time_h": 0.5,
+      "coat_applied_thickness_um": 10,
+      "target_solids_wt_pct": 30,
+      "emulsification_rpm": 1000,
+      "dispersion_time_min": 30,
+      "prepolymer_temp_c": 70,
+      "prepolymer_time_h": 3,
+      "neutralization_time_min": 30
+    },
+    "source": "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1002/pola.70313",
+    "locator": "PDF pp.3–5, §§2.3–2.5, Table 1",
+    "evidence": "Four WPU preparations share the 70 °C, 3 h PPG/IPDI reaction and the 30 wt% target solids. Tapes on PET were coated to a 10 μm applied setting before oven drying. Peel specimens have 20 min dwell after three forward/backward passes with the 2 kg roller. The reported replicate count is a minimum."
+  }
+]

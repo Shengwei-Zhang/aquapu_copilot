@@ -4,6 +4,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -11,9 +12,11 @@ from pathlib import Path
 from typing import Any, Literal
 
 from openpyxl import load_workbook
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from backend.core.config import Settings
 from backend.core.exceptions import ImportFileError
+from backend.domain.enums import ComponentRole
 from backend.domain.ingestion import (
     ImportCommitResponse,
     ImportIssue,
@@ -24,14 +27,16 @@ from backend.domain.models import (
     CharacterizationResult,
     Experiment,
     FormulationComponent,
+    ImportedComponentAmount,
     ProcessConditions,
     ProvenanceRecord,
 )
-from backend.domain.validation_rules import validate_import_row
+from backend.domain.validation_rules import COMPONENT_MASS_FIELDS, validate_import_row
 from backend.repositories.experiment_repository import (
     ExperimentBundle,
     ExperimentRepository,
 )
+from backend.services.material_normalization import resolve_material_identity
 from backend.services.unit_normalization import normalize_unit
 
 CANONICAL_FIELDS = (
@@ -42,6 +47,7 @@ CANONICAL_FIELDS = (
     "substrate_b",
     "operator",
     "notes",
+    "components_json",
     "polyol_name",
     "polyol_mass_g",
     "diisocyanate_name",
@@ -69,6 +75,7 @@ CANONICAL_FIELDS = (
     "wet_peel_unit",
     "wet_peel_n_15mm",
     "failure_mode",
+    "test_standard",
     "replicate_count",
     "standard_deviation",
 )
@@ -86,6 +93,7 @@ TEXT_FIELDS = {
     "dry_peel_unit",
     "wet_peel_unit",
     "failure_mode",
+    "test_standard",
 }
 FLOAT_FIELDS = {
     "polyol_mass_g",
@@ -134,6 +142,7 @@ ALIASES: dict[str, set[str]] = {
     "dry_peel_unit": {"drypeelunit", "干剥离单位"},
     "wet_peel_value": {"wetpeelvalue", "wetpeel", "湿剥离"},
     "wet_peel_unit": {"wetpeelunit", "湿剥离单位"},
+    "test_standard": {"teststandard", "测试标准", "测试方法"},
 }
 
 
@@ -143,6 +152,45 @@ class ParsedTable:
 
     columns: list[str]
     rows: list[dict[str, Any]]
+
+
+class _Ingredient(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=150)
+    role: ComponentRole
+    amount: float = Field(strict=True, ge=0, allow_inf_nan=False)
+    unit: Literal["g", "kg", "mg", "mL", "L"]
+    expanded_name: str | None = Field(default=None, min_length=1)
+    supplier_grade: str | None = Field(default=None, min_length=1, max_length=100)
+    mn_g_mol: float | None = Field(default=None, strict=True, gt=0, allow_inf_nan=False)
+
+
+_INGREDIENTS = TypeAdapter(list[_Ingredient])
+_GRAMS = {"g": 1.0, "mg": 0.001, "kg": 1000.0}
+_MILLILITRES = {"mL": 1.0, "L": 1000.0}
+
+
+def _parse_ingredients(mapped: dict[str, Any]) -> list[dict[str, Any]]:
+    legacy = set(COMPONENT_MASS_FIELDS) | {"polyol_name", "diisocyanate_name"}
+    if legacy.intersection(mapped):
+        raise ValueError("Use either components_json or the individual ingredient columns per row.")
+    try:
+        ingredients = _INGREDIENTS.validate_json(mapped["components_json"])
+    except ValidationError as exc:
+        raise ValueError(str(exc.errors(include_url=False, include_input=False))) from exc
+    if not ingredients:
+        raise ValueError("components_json must contain at least one ingredient.")
+    seen = set()
+    for item in ingredients:
+        key = (item.name.casefold(), item.role)
+        if key in seen:
+            raise ValueError(f"Duplicate ingredient {item.name!r} with role {item.role}.")
+        seen.add(key)
+        factor = (_GRAMS | _MILLILITRES)[item.unit]
+        if not math.isfinite(item.amount * factor):
+            raise ValueError("Ingredient amount exceeds the normalized unit range.")
+    return [item.model_dump(mode="json", exclude_none=True) for item in ingredients]
 
 
 def preview_experiment_import(
@@ -412,6 +460,22 @@ def _normalize_row(
     issues: list[ImportIssue] = []
     experiment_id = _text_or_none(mapped.get("experiment_id"))
 
+    if "components_json" in mapped:
+        try:
+            normalized["components_json"] = _parse_ingredients(mapped)
+        except ValueError as exc:
+            issues.append(
+                _issue(
+                    row_number,
+                    experiment_id,
+                    "components_json",
+                    "error",
+                    "invalid_components",
+                    str(exc),
+                    None,
+                )
+            )
+
     for field in TEXT_FIELDS:
         if field in mapped:
             normalized[field] = str(mapped[field]).strip()
@@ -586,6 +650,7 @@ def build_import_bundle(
         if role != "water" and isinstance(data.get(mass_field), int | float)
     )
     components: list[FormulationComponent] = []
+    reported_amounts: list[ImportedComponentAmount] = []
     for name_field, mass_field, role, default_name in component_specs:
         mass_value = data.get(mass_field)
         if not isinstance(mass_value, int | float):
@@ -610,6 +675,36 @@ def build_import_bundle(
                 ),
             )
         )
+
+    if "components_json" in data:
+        for ingredient in _INGREDIENTS.validate_python(data["components_json"]):
+            identity = resolve_material_identity(
+                ingredient.name, expanded_name=ingredient.expanded_name
+            )
+            quantities = _GRAMS if ingredient.unit in _GRAMS else _MILLILITRES
+            quantity = ingredient.amount * quantities[ingredient.unit]
+            components.append(
+                FormulationComponent(
+                    experiment_id=experiment_id,
+                    component_name=ingredient.name,
+                    component_role=ingredient.role.value,
+                    mass_g=quantity if ingredient.unit in _GRAMS else None,
+                    supplier_grade=ingredient.supplier_grade,
+                    smiles=identity.smiles,
+                )
+            )
+            reported_amounts.append(
+                ImportedComponentAmount(
+                    experiment_id=experiment_id,
+                    component_name=ingredient.name,
+                    component_role=ingredient.role.value,
+                    reported_amount=ingredient.amount,
+                    reported_unit=ingredient.unit,
+                    volume_ml=quantity if ingredient.unit in _MILLILITRES else None,
+                    expanded_name=ingredient.expanded_name,
+                    mn_g_mol=ingredient.mn_g_mol,
+                )
+            )
 
     experiment = Experiment(
         experiment_id=experiment_id,
@@ -645,6 +740,7 @@ def build_import_bundle(
         dry_peel_n_15mm=_float_or_none(data.get("dry_peel_n_15mm")),
         wet_peel_n_15mm=_float_or_none(data.get("wet_peel_n_15mm")),
         failure_mode=_text_or_none(data.get("failure_mode")),
+        test_standard=_text_or_none(data.get("test_standard")),
         replicate_count=(
             int(data["replicate_count"])
             if isinstance(data.get("replicate_count"), int | float)
@@ -666,6 +762,7 @@ def build_import_bundle(
         process_conditions=process,
         characterization_results=results,
         provenance=provenance,
+        reported_amounts=tuple(reported_amounts),
     )
 
 

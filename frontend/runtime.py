@@ -128,9 +128,9 @@ def _bootstrap_data() -> None:
             )
     with Session(engine) as session:
         model_repository = ModelRepository(session)
-        if not model_repository.list_models().items:
-            details = ExperimentRepository(session).all_details()
-            for target in ("dry_peel_n_15mm", "wet_peel_n_15mm", "viscosity_mpas"):
+        details = ExperimentRepository(session).all_details(source_type="synthetic")
+        for target in ("dry_peel_n_15mm", "wet_peel_n_15mm", "viscosity_mpas"):
+            if model_repository.latest_for_target(target) is None:
                 card, _ = train_property_model(
                     details,
                     TrainModelRequest(target=target, model_scope="pre_experiment"),

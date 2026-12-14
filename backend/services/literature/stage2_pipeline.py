@@ -75,6 +75,11 @@ from backend.services.literature.corpus_manifest import (
     load_literature_v2_config,
     read_manifest,
 )
+from backend.services.literature.explicit_table_semantics import (
+    EXPLICIT_SAMPLE_GRID_REASON,
+    classify_explicit_sample_table,
+    secondary_block_ids,
+)
 from backend.services.literature.file_integrity import (
     FileIntegrityReport,
     FileIntegrityStatus,
@@ -113,6 +118,7 @@ STAGE2_PROMPT_VERSIONS = {
     "section_map_recovery": SECTION_MAP_RECOVERY_POLICY_VERSION,
     "chunk_classification": CHUNK_CLASSIFICATION_PROMPT_VERSION,
     "table_semantics": TABLE_SEMANTICS_PROMPT_VERSION,
+    "explicit_sample_grid": EXPLICIT_SAMPLE_GRID_REASON,
 }
 _PROMPT_FILES = {
     "document_profile": "document_profile_v1.txt",
@@ -404,6 +410,15 @@ class Stage2PipelineService:
 
         try:
             table_semantics = self._classify_tables(artifact, executor, mode)
+            secondary_blocks = secondary_block_ids(section_map.sections)
+            table_semantics = [
+                _unresolved_table_semantics(
+                    table, "Table occurs in secondary or excluded source context."
+                )
+                if item.reason == EXPLICIT_SAMPLE_GRID_REASON and table.block_id in secondary_blocks
+                else item
+                for table, item in zip(artifact.tables, table_semantics, strict=True)
+            ]
             self._report_progress(
                 76.0,
                 "Table semantics",
@@ -418,7 +433,45 @@ class Stage2PipelineService:
                 table_semantics,
             )
             self._report_progress(79.0, "Chunk assembly", len(chunks), len(chunks), "chunks")
-            classifications = self._classify_chunks(chunks, executor, mode)
+            # The grid's sample axis and property columns already establish these
+            # chunks' tasks. A second classification can lose the physical evidence.
+            explicit_ids = {
+                semantic.table_id
+                for semantic in table_semantics
+                if semantic.reason == EXPLICIT_SAMPLE_GRID_REASON
+            }
+            remaining_chunks = []
+            grid_classifications = []
+            for chunk in chunks:
+                if (
+                    len(chunk.source_table_ids) != 1
+                    or chunk.source_table_ids[0] not in explicit_ids
+                ):
+                    remaining_chunks.append(chunk)
+                    continue
+                category = (
+                    ChunkCategory.FORMULATION
+                    if SectionRole.FORMULATION in chunk.section_roles
+                    else ChunkCategory.MEASUREMENT
+                )
+                grid_classifications.append(
+                    ChunkClassification(
+                        chunk_id=chunk.chunk_id,
+                        relevant=True,
+                        categories=[ChunkCategory.TABLE, ChunkCategory.SAMPLE_DEFINITION, category],
+                        confidence=1.0,
+                        reason=EXPLICIT_SAMPLE_GRID_REASON,
+                        requires_table_context=True,
+                        evidence_ids=chunk.evidence_ids,
+                    )
+                )
+            classifications_by_id = {
+                item.chunk_id: item
+                for item in [
+                    *self._classify_chunks(remaining_chunks, executor, mode), *grid_classifications
+                ]
+            }
+            classifications = [classifications_by_id[chunk.chunk_id] for chunk in chunks]
             packs = build_candidate_context_packs(
                 chunks,
                 classifications,
@@ -1009,20 +1062,27 @@ class Stage2PipelineService:
         executor: RoutedExecutor | None,
         mode: Stage2Mode,
     ) -> list[TableSemanticClassification]:
-        results: list[TableSemanticClassification] = []
-        completed_tables = 0
+        results = []
+        remaining = []
+        for table in artifact.tables:
+            explicit = classify_explicit_sample_table(table)
+            if explicit is None:
+                remaining.append(table)
+            else:
+                results.append(explicit)
+        completed_tables = len(results)
         total_tables = len(artifact.tables)
         self._report_progress(60.0, "Table semantics", 0, total_tables, "tables")
         maximum = self.config.stage2_chunking.table_semantics_batch_max
         simple_tables = [
             table
-            for table in artifact.tables
+            for table in remaining
             if table.cells
             and table.header_row_count <= 1
             and not table.review_issues
             and not table.is_cross_page_continuation
         ]
-        complex_tables = [table for table in artifact.tables if table not in simple_tables]
+        complex_tables = [table for table in remaining if table not in simple_tables]
         for ambiguous, tables in (
             (False, simple_tables),
             (True, complex_tables),
@@ -1158,6 +1218,11 @@ class Stage2PipelineService:
         response = _complete_missing_table_semantics(batch, response)
         response = _quarantine_invalid_table_semantics(batch, response)
         _validate_table_semantics_batch(batch, response)
+        for result in response.results:
+            # The reason token certifies the local physical-grid check. A provider's
+            # free-text rationale must never grant the same downstream authority.
+            if result.reason == EXPLICIT_SAMPLE_GRID_REASON:
+                result.reason = "Provider table classification."
         return response.results
 
     def _classify_chunks(
@@ -2111,7 +2176,7 @@ def _table_header_path(
     headers = [
         cell.raw_text.strip()
         for cell in table.cells
-        if cell.column_index == target.column_index
+        if cell.column_index <= target.column_index < cell.column_index + cell.column_span
         and cell.row_index
         < min(
             target.row_index,
@@ -2310,7 +2375,7 @@ def _unresolved_table_semantics(
     return _mock_table_semantics(table).model_copy(
         update={
             "candidate_type": TableCandidateType.UNCERTAIN,
-            "purposes": [TablePurpose.UNRELATED],
+            "purposes": [TablePurpose.UNRESOLVED],
             "review_required": True,
             "review_issues": [reason],
             "confidence": 0.0,

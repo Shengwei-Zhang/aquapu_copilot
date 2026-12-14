@@ -2,7 +2,7 @@
 
 from sqlmodel import Session, col, func, select
 
-from backend.domain.modeling import ModelCard, ModelListResponse, ModelSummary
+from backend.domain.modeling import ModelCard, ModelDataSource, ModelListResponse, ModelSummary
 from backend.domain.models import TrainedModel
 
 
@@ -39,23 +39,28 @@ class ModelRepository:
     def list_models(self) -> ModelListResponse:
         """Return compact model inventory."""
 
-        total = int(self._session.exec(select(func.count()).select_from(TrainedModel)).one())
-        records = self._session.exec(
-            select(TrainedModel).order_by(col(TrainedModel.created_at).desc())
+        summaries = self._session.exec(
+            select(
+                TrainedModel,
+                func.coalesce(
+                    func.json_extract(TrainedModel.model_card_json, "$.data_source"), "synthetic"
+                ),
+            ).order_by(col(TrainedModel.created_at).desc())
         ).all()
         return ModelListResponse(
-            total=total,
+            total=len(summaries),
             items=[
                 ModelSummary(
                     model_id=record.model_id,
                     target=record.target,
                     model_scope=record.model_scope,
+                    data_source=data_source,
                     selected_algorithm=record.selected_algorithm,
                     created_at=record.created_at,
                     sample_count=record.sample_count,
                     baseline_outperformed=record.baseline_outperformed,
                 )
-                for record in records
+                for record, data_source in summaries
             ],
         )
 
@@ -63,6 +68,7 @@ class ModelRepository:
         self,
         target: str,
         model_scope: str = "pre_experiment",
+        data_source: ModelDataSource = "synthetic",
     ) -> ModelCard | None:
         """Return the newest compatible model card for recommendation ranking."""
 
@@ -71,6 +77,10 @@ class ModelRepository:
             .where(
                 TrainedModel.target == target,
                 TrainedModel.model_scope == model_scope,
+                func.coalesce(
+                    func.json_extract(TrainedModel.model_card_json, "$.data_source"), "synthetic"
+                )
+                == data_source,
             )
             .order_by(col(TrainedModel.created_at).desc())
         ).first()

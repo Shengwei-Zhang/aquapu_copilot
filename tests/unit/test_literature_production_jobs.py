@@ -105,9 +105,7 @@ def test_job_store_persists_project_relative_paths_and_restores_runtime_paths(
 
     persisted = json.loads(store.path(record.job_id).read_text(encoding="utf-8"))
     assert persisted["source_path"] == "data/uploads/DOC/source.pdf"
-    assert persisted["manifest_path"] == (
-        "data/jobs/JOB-AAAAAAAAAAAAAAAAAAAA/source_manifest.csv"
-    )
+    assert persisted["manifest_path"] == ("data/jobs/JOB-AAAAAAAAAAAAAAAAAAAA/source_manifest.csv")
     assert persisted["artifacts"]["stage2"] == "data/stage2/real/DOC"
     restored = store.read(record.job_id)
     assert restored.source_path == source.as_posix()
@@ -722,6 +720,75 @@ def test_task_budget_uses_remaining_checkpoint_units_not_fixed_defaults(
     assert estimate.recommended_cumulative_budget.max_billable_calls == 54
     assert estimate.recommended_cumulative_budget.max_input_tokens > 292_015
     assert estimate.recommended_cumulative_budget.max_output_tokens > 476_832
+
+
+def test_deepseek_budget_doubles_remaining_only_and_reuses_cached_assessment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = _settings(tmp_path).model_copy(
+        update={"aquapu_allow_real_api": True, "deepseek_api_key": "test-key"}
+    )
+    service = LiteratureProductionJobService(settings)
+    created = service.create(
+        content=("Polyurethane tensile strength 42 MPa and elongation 250%. " * 80).encode(),
+        filename="article.txt",
+        title="Polyurethane article",
+        document_type=DocumentType.JOURNAL_ARTICLE,
+        language=DocumentLanguage.EN,
+        rights_confirmed=True,
+    )
+    service.store.update(
+        created.job_id,
+        usage={"billable_calls": 10, "input_tokens": 100_000, "output_tokens": 50_000},
+    )
+    calls = []
+
+    class FakeDeepSeekClient:
+        def __init__(self, *_args: object) -> None:
+            self.last_call_metrics = SimpleNamespace(
+                retry_count=0, repair_count=0, prompt_tokens=300, completion_tokens=80
+            )
+
+        def generate_structured(self, _system: str, prompt: str, _schema: object) -> object:
+            calls.append(json.loads(prompt))
+            return SimpleNamespace(
+                remaining_billable_calls=100,
+                remaining_input_tokens=2_000_000,
+                remaining_output_tokens=1_000_000,
+                information_assessment="Dense measurements and tables",
+            )
+
+    monkeypatch.setattr(
+        "backend.services.literature.production_jobs.DeepSeekClient", FakeDeepSeekClient
+    )
+    assessed = service.assess_budget_with_deepseek(
+        created.job_id, target_stage=LiteratureTargetStage.STAGE2
+    )
+    assert len(calls) == 1
+    assert "Polyurethane tensile strength" in calls[0]["sample"]
+    assert assessed.recommended_cumulative_budget.max_billable_calls == 210
+    assert assessed.recommended_cumulative_budget.max_input_tokens == 4_100_000
+    assert assessed.recommended_cumulative_budget.max_output_tokens == 2_050_000
+    assert assessed.estimation_usage == {
+        "minimum_attempted_calls": 1,
+        "last_call_input_tokens": 300,
+        "last_call_output_tokens": 80,
+    }
+    cached = service.estimate_budget(created.job_id, target_stage=LiteratureTargetStage.STAGE2)
+    assert cached.estimation_source == "deepseek"
+    service.assess_budget_with_deepseek(created.job_id, target_stage=LiteratureTargetStage.STAGE2)
+    assert len(calls) == 1
+
+    service.store.update(
+        created.job_id,
+        usage={"billable_calls": 11, "input_tokens": 101_000, "output_tokens": 50_100},
+    )
+    assert (
+        service.estimate_budget(
+            created.job_id, target_stage=LiteratureTargetStage.STAGE2
+        ).estimation_source
+        == "task_graph"
+    )
 
 
 def test_stage2_budget_uses_observed_checkpoint_batch_size(tmp_path: Path) -> None:

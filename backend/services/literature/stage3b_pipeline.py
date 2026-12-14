@@ -81,6 +81,10 @@ from backend.llm.routing.models import (
 from backend.llm.routing.policies import load_routing_policy
 from backend.llm.routing.task_types import TaskType
 from backend.services.literature.corpus_manifest import load_literature_v2_config
+from backend.services.literature.formulation_identity import (
+    resolve_formulation_identity,
+    source_definition_spans,
+)
 from backend.services.literature.stage2_pipeline import validate_stage2_artifact_set
 from backend.services.literature.stage3a_pipeline import (
     _build_validation_context,
@@ -101,6 +105,7 @@ from backend.services.literature.stage3b_validation import (
     validate_relation_graph,
     validate_resolved_package,
 )
+from backend.services.material_normalization import CHEMICAL_IDENTITY_VERSION
 
 Stage3BMode = Literal["dry-run", "mock-local", "real"]
 Stage3BResponseT = TypeVar("Stage3BResponseT", bound=BaseModel)
@@ -769,6 +774,9 @@ class Stage3BPipelineService:
             )
             field_code = payload.get("canonical_field_code") or row.get("canonical_field_code")
             accept = bool(proposal.accept) if proposal else bool(sample_id and field_code)
+            explicit_code = _explicit_sample_code(payload)
+            if explicit_code and sample_code:
+                accept = accept and normalize_sample_code(sample_code) == explicit_code
             if proposal and not proposal.accept:
                 accept = False
             evidence_ok = all(eid in ctx.evidence for eid in evidence_ids)
@@ -899,14 +907,26 @@ class Stage3BPipelineService:
         state: _State,
     ) -> DocumentPackage:
         anchors_by_id: dict[str, EvidenceAnchor] = {}
+        definition_spans = source_definition_spans(document_id, source_hash, artifacts)
+        cell_locators = {
+            cell["evidence_id"]: cell["locator"]
+            for table in artifacts.get("table_semantics", [])
+            for cell in table.get("physical_cells", [])
+            if cell.get("evidence_id") and cell.get("locator")
+        }
 
         def ensure_anchor(evidence_id: str) -> EvidenceAnchor:
             if evidence_id in anchors_by_id:
                 return anchors_by_id[evidence_id]
+            if evidence_id in definition_spans:
+                anchors_by_id[evidence_id] = definition_spans[evidence_id]
+                return anchors_by_id[evidence_id]
             record = ctx.evidence.get(evidence_id)
             text = record.text if record else ""
             table_id = record.table_id if record else None
-            if record and record.is_table_cell and table_id:
+            if evidence_id in cell_locators:
+                locator = CanonicalEvidenceLocator.model_validate(cell_locators[evidence_id])
+            elif record and record.is_table_cell and table_id:
                 locator = CanonicalEvidenceLocator(
                     locator_type=EvidenceLocatorType.TABLE_CELL,
                     source_table_id=table_id,
@@ -927,7 +947,7 @@ class Stage3BPipelineService:
             anchor = EvidenceAnchor(
                 evidence_id=evidence_id,
                 document_id=document_id,
-                pdf_page_index=0,
+                pdf_page_index=locator.pdf_page_index or 0,
                 source_quote=(text[:500] if text else None),
                 table_id=table_id,
                 evidence_method="stage3b_resolution",
@@ -1012,12 +1032,27 @@ class Stage3BPipelineService:
                 # when the source omits its amount.  Preserve that distinction
                 # explicitly; never invent a numeric value to satisfy the schema.
                 formulation_missing_reason = MissingReason.NOT_REPORTED
+            name, identity = resolve_formulation_identity(
+                str(payload.get("material_name_raw") or ""),
+                field_code,
+                evidence_ids,
+                ctx,
+                definition_spans,
+            )
+            if identity:
+                for eid in identity.verification_evidence_ids:
+                    ensure_anchor(eid)
+                evidence_ids = list(
+                    dict.fromkeys([*evidence_ids, *identity.verification_evidence_ids])
+                )
             fact = FormulationFact(
                 fact_id=stable_id("FACT", row["candidate_id"]),
                 document_id=document_id,
                 sample_id=sample_id,
                 canonical_field_code=field_code,
                 material_name_raw=payload.get("material_name_raw"),
+                material_name_canonical=name,
+                chemical_identity=identity,
                 raw_value=payload.get("raw_value"),
                 raw_unit=payload.get("raw_unit"),
                 value_basis=basis,
@@ -1666,6 +1701,7 @@ class Stage3BPipelineService:
             "artifact_version": metadata.artifact_version,
             "prompt_versions": metadata.prompt_versions,
             "routing_policy_version": metadata.routing_policy_version,
+            "chemical_identity_version": CHEMICAL_IDENTITY_VERSION,
             "stage2": stage2_hashes,
             "stage3a": stage3a_hashes,
         }
@@ -1890,6 +1926,20 @@ def _mock_sample_relation_response(state: _State) -> SampleRelationResolutionRes
     return SampleRelationResolutionResponse(series=series, notes=["mock relation resolution"])
 
 
+def _explicit_sample_code(payload: dict[str, Any]) -> str | None:
+    raw = payload.get("sample_code_raw")
+    if isinstance(raw, str) and raw.strip():
+        return normalize_sample_code(raw)
+    # A table extractor can use the source row label as its local reference.
+    # Ordinary provider-local references such as S1 are scoped to their pack.
+    local = normalize_sample_code(str(payload.get("local_sample_ref") or ""))
+    if payload.get("table_id") and local and any(
+        local == normalize_sample_code(part) for part in payload.get("header_path") or []
+    ):
+        return local
+    return None
+
+
 def _infer_sample_code_for_fact(
     row: dict[str, Any],
     state: _State,
@@ -1897,6 +1947,9 @@ def _infer_sample_code_for_fact(
 ) -> str | None:
     del candidates_hint
     payload = row.get("raw_payload") or {}
+    explicit = _explicit_sample_code(payload)
+    if explicit:
+        return explicit if explicit in state.code_to_sample else None
     header = " ".join(payload.get("header_path") or [])
     for sample in state.samples:
         if normalize_match_text(sample.sample_code) in normalize_match_text(header):
@@ -1920,6 +1973,9 @@ def _infer_sample_code_for_fact(
 
 
 def _resolve_sample_id_for_payload(payload: dict[str, Any], state: _State) -> str | None:
+    explicit = _explicit_sample_code(payload)
+    if explicit:
+        return state.code_to_sample.get(explicit)
     header = " ".join(payload.get("header_path") or [])
     for sample in state.samples:
         if normalize_match_text(sample.sample_code) in normalize_match_text(header):
@@ -1931,6 +1987,9 @@ def _resolve_sample_id_for_payload(payload: dict[str, Any], state: _State) -> st
 
 
 def _resolve_sample_id_for_measurement(payload: dict[str, Any], state: _State) -> str | None:
+    explicit = _explicit_sample_code(payload)
+    if explicit:
+        return state.code_to_sample.get(explicit)
     for key in ("sample_code_raw", "local_sample_ref"):
         value = payload.get(key)
         if isinstance(value, str) and value.strip():

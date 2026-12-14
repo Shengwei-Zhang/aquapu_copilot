@@ -11,6 +11,7 @@ from backend.domain.models import (
     CharacterizationResult,
     Experiment,
     FormulationComponent,
+    ImportedComponentAmount,
     ProcessConditions,
     ProvenanceRecord,
 )
@@ -23,6 +24,7 @@ from backend.domain.schemas import (
     NumericRange,
     ProcessConditionsRead,
 )
+from backend.services.material_normalization import resolve_material_identity
 
 
 @dataclass(frozen=True)
@@ -34,6 +36,7 @@ class ExperimentBundle:
     process_conditions: ProcessConditions
     characterization_results: CharacterizationResult
     provenance: ProvenanceRecord | list[ProvenanceRecord] | None = None
+    reported_amounts: tuple[ImportedComponentAmount, ...] = ()
 
 
 class ExperimentRepository:
@@ -47,6 +50,7 @@ class ExperimentRepository:
 
         self._session.add(bundle.experiment)
         self._session.add_all(bundle.components)
+        self._session.add_all(bundle.reported_amounts)
         self._session.add(bundle.process_conditions)
         self._session.add(bundle.characterization_results)
         if isinstance(bundle.provenance, list):
@@ -256,6 +260,25 @@ class ExperimentRepository:
         ).all()
         process = self._session.get(ProcessConditions, experiment_id)
         results = self._session.get(CharacterizationResult, experiment_id)
+        read_components = [ComponentRead.model_validate(item) for item in components]
+        if experiment.source_type == "file_import" and read_components:
+            amounts = self._session.exec(
+                select(ImportedComponentAmount).where(
+                    ImportedComponentAmount.experiment_id == experiment_id
+                )
+            ).all()
+            amounts_by_key = {(row.component_name, row.component_role): row for row in amounts}
+            for item in read_components:
+                if extra := amounts_by_key.get((item.component_name, item.component_role)):
+                    item.reported_amount = extra.reported_amount
+                    item.reported_unit = extra.reported_unit
+                    item.volume_ml = extra.volume_ml
+                    item.expanded_name = extra.expanded_name
+                    item.mn_g_mol = extra.mn_g_mol
+                item.material_identity = resolve_material_identity(
+                    item.component_name, expanded_name=item.expanded_name
+                )
+                item.smiles = item.material_identity.smiles
         return ExperimentDetail(
             experiment_id=experiment.experiment_id,
             experiment_date=experiment.experiment_date,
@@ -267,7 +290,7 @@ class ExperimentRepository:
             source_id=experiment.source_id,
             notes=experiment.notes,
             data_quality_status=experiment.data_quality_status,
-            components=[ComponentRead.model_validate(item) for item in components],
+            components=read_components,
             process_conditions=(ProcessConditionsRead.model_validate(process) if process else None),
             characterization_results=(
                 CharacterizationResultRead.model_validate(results) if results else None
@@ -283,7 +306,9 @@ class ExperimentRepository:
         process = self._session.get(ProcessConditions, experiment.experiment_id)
         results = self._session.get(CharacterizationResult, experiment.experiment_id)
 
-        component_by_role = {item.component_role: item.component_name for item in components}
+        def names_for_role(role: str) -> str | None:
+            names = {item.component_name for item in components if item.component_role == role}
+            return " + ".join(sorted(names)) or None
         return ExperimentSummary(
             experiment_id=experiment.experiment_id,
             experiment_date=experiment.experiment_date,
@@ -292,8 +317,8 @@ class ExperimentRepository:
             substrate_b=experiment.substrate_b,
             source_type=experiment.source_type,
             data_quality_status=experiment.data_quality_status,
-            polyol=component_by_role.get("polyol"),
-            diisocyanate=component_by_role.get("diisocyanate"),
+            polyol=names_for_role("polyol"),
+            diisocyanate=names_for_role("diisocyanate"),
             nco_oh_ratio=process.nco_oh_ratio if process else None,
             solid_content_pct=results.solid_content_pct if results else None,
             viscosity_mpas=results.viscosity_mpas if results else None,

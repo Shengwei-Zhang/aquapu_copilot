@@ -4,6 +4,8 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.services.material_normalization import MaterialIdentityRecord
+
 
 class ComponentRead(BaseModel):
     """Public formulation component representation."""
@@ -21,6 +23,12 @@ class ComponentRead(BaseModel):
     functionality: float | None
     smiles: str | None
     supplier_grade: str | None
+    reported_amount: float | None = None
+    reported_unit: str | None = None
+    volume_ml: float | None = None
+    expanded_name: str | None = None
+    mn_g_mol: float | None = None
+    material_identity: MaterialIdentityRecord | None = None
 
 
 class ProcessConditionsRead(BaseModel):

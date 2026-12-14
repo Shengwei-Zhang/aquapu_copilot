@@ -116,6 +116,40 @@ def test_pdf_recovers_caption_bounded_formulation_cells(
     }
 
 
+def test_three_rule_table_ignores_neighbor_column_and_caption_reference(tmp_path: Path) -> None:
+    path = tmp_path / "two-column.pdf"
+    with pymupdf.open() as doc:
+        page = doc.new_page(width=600, height=450)
+        page.insert_text((72, 70), "Table 3. Measured properties")
+        for y in (84, 108, 177):
+            # Segments at the same y form a single continuous rule.
+            page.draw_line((42, y), (135, y))
+            page.draw_line((135, y), (230, y))
+        values = [
+            ("Sample", "Solids/%", "Size/nm"),
+            ("S1", "12. 78", "43. 80"),
+            ("S2", "16. 65", "39. 47"),
+        ]
+        for y, row in zip((101, 130, 161), values, strict=True):
+            for x, value in zip((48, 110, 180), row, strict=True):
+                page.insert_text((x, y), value, fontsize=9)
+            page.insert_text((315, y), "Unrelated neighboring text.")
+        page.insert_text((42, 210), "Table 3 shows detailed results for each sample.")
+        doc.save(path)
+    artifact = PDFLiteratureParser(tmp_path).parse(
+        _source(path, SourceFormat.PDF), options=ParseOptions()
+    )
+    assert len(artifact.tables) == 1
+    table = artifact.tables[0]
+    assert (table.header_row_count, table.row_count, table.column_count) == (1, 3, 3)
+    assert table.extraction_method == "pymupdf_ruled_text_geometry"
+    cells = {(cell.row_index, cell.column_index): cell for cell in table.cells}
+    assert cells[1, 1].raw_text == "12. 78"
+    assert cells[1, 1].cleaned_text == "12.78"
+    assert cells[2, 2].cleaned_text == "39.47"
+    assert all(cell.bbox and cell.bbox[2] < 230 for cell in table.cells)
+
+
 def test_pdf_cross_page_continuation_uses_stable_table_group(
     tmp_path: Path,
 ) -> None:

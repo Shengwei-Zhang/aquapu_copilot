@@ -1,0 +1,1816 @@
+{
+  "format_version": 1,
+  "material_reference": {
+    "IPDI": {
+      "canonical_name": "isophorone diisocyanate",
+      "identity_kind": "small_molecule",
+      "smiles": "CC1(CC(CC(C1)(C)CN=C=O)N=C=O)C",
+      "pubchem_cid": 169132,
+      "inchikey": "NIMLQBUJDJZYEJ-UHFFFAOYSA-N",
+      "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/169132"
+    },
+    "H12MDI": {
+      "canonical_name": "4,4'-methylenebis(cyclohexyl isocyanate)",
+      "identity_kind": "small_molecule",
+      "pubchem_cid": 21202,
+      "smiles": "C1CC(CCC1CC2CCC(CC2)N=C=O)N=C=O",
+      "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/21202"
+    },
+    "DMPA": {
+      "canonical_name": "dimethylolpropionic acid",
+      "identity_kind": "small_molecule",
+      "smiles": "CC(CO)(CO)C(=O)O",
+      "pubchem_cid": 78501,
+      "inchikey": "PTBDIHRZYDMNKB-UHFFFAOYSA-N",
+      "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/78501"
+    },
+    "TEA": {
+      "canonical_name": "triethylamine",
+      "identity_kind": "small_molecule",
+      "smiles": "CCN(CC)CC",
+      "pubchem_cid": 8471,
+      "inchikey": "ZMANZCXQSJIPKH-UHFFFAOYSA-N",
+      "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/8471"
+    },
+    "EDA": {
+      "canonical_name": "ethylenediamine",
+      "identity_kind": "small_molecule",
+      "smiles": "C(CN)N",
+      "pubchem_cid": 3301,
+      "inchikey": "PIICEJLVQHRZGT-UHFFFAOYSA-N",
+      "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/3301"
+    },
+    "PTMG": {
+      "canonical_name": "poly(tetramethylene ether) glycol",
+      "identity_kind": "polymer",
+      "repeat_unit_smiles": "[*]CCCCO[*]",
+      "end_groups": "hydroxyl at both chain ends",
+      "verification_source": "https://patents.google.com/patent/WO2007031505A1"
+    },
+    "BDO": {
+      "canonical_name": "butane-1,4-diol",
+      "identity_kind": "small_molecule",
+      "smiles": "C(CCO)CO",
+      "pubchem_cid": 8064,
+      "inchikey": "WERYXYBDKMZEQL-UHFFFAOYSA-N",
+      "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/8064"
+    },
+    "MLA": {
+      "canonical_name": "amine-modified lignin",
+      "identity_kind": "modified_polymer"
+    },
+    "MK": {
+      "canonical_name": "metakaolin",
+      "identity_kind": "inorganic_material"
+    },
+    "WPU": {
+      "canonical_name": "waterborne polyurethane",
+      "identity_kind": "polymer_class"
+    },
+    "DBTDL": {
+      "canonical_name": "dibutyltin dilaurate",
+      "identity_kind": "small_molecule",
+      "smiles": "CCCCCCCCCCCC(=O)O[Sn](CCCC)(CCCC)OC(=O)CCCCCCCCCCC",
+      "pubchem_cid": 16682738,
+      "inchikey": "UKLDJPRMSDWDSL-UHFFFAOYSA-L",
+      "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/16682738"
+    },
+    "NMP": {
+      "canonical_name": "N-methyl-2-pyrrolidone",
+      "identity_kind": "small_molecule",
+      "smiles": "CN1CCCC1=O",
+      "pubchem_cid": 13387,
+      "inchikey": "SECXISVLQFMRJM-UHFFFAOYSA-N",
+      "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/13387"
+    },
+    "PCL": {
+      "canonical_name": "polycaprolactone diol",
+      "identity_kind": "polymer"
+    },
+    "EtOH": {
+      "canonical_name": "ethanol",
+      "identity_kind": "small_molecule",
+      "pubchem_cid": 702,
+      "smiles": "CCO",
+      "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/702",
+      "inchikey": "LFQSCWFLJHTTHZ-UHFFFAOYSA-N"
+    },
+    "Ac": {
+      "canonical_name": "acetone",
+      "identity_kind": "small_molecule",
+      "smiles": "CC(=O)C",
+      "pubchem_cid": 180,
+      "inchikey": "CSCPPACGZOOCGX-UHFFFAOYSA-N",
+      "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/180"
+    },
+    "water": {
+      "canonical_name": "water",
+      "identity_kind": "small_molecule",
+      "smiles": "O",
+      "pubchem_cid": 962,
+      "inchikey": "XLYOFNOQVPJJNP-UHFFFAOYSA-N",
+      "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/962"
+    },
+    "SiO2": {
+      "canonical_name": "silica nanoparticles",
+      "identity_kind": "inorganic_material"
+    },
+    "PBA": {
+      "canonical_name": "poly(butylene adipate) polyol",
+      "identity_kind": "polymer"
+    },
+    "E51": {
+      "canonical_name": "epoxy resin E-51",
+      "identity_kind": "industrial_grade"
+    },
+    "E44": {
+      "canonical_name": "bisphenol A epoxy resin E-44",
+      "identity_kind": "industrial_grade"
+    },
+    "PMDA": {
+      "canonical_name": "pyromellitic dianhydride",
+      "identity_kind": "small_molecule",
+      "pubchem_cid": 6966,
+      "smiles": "C1=C2C(=CC3=C1C(=O)OC3=O)C(=O)OC2=O",
+      "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/6966",
+      "inchikey": "ANSXAPJVJOKRDJ-UHFFFAOYSA-N"
+    },
+    "APTES": {
+      "canonical_name": "3-aminopropyltriethoxysilane",
+      "identity_kind": "small_molecule",
+      "smiles": "CCO[Si](CCCN)(OCC)OCC",
+      "pubchem_cid": 13521,
+      "inchikey": "WYTZZXDRDKSJID-UHFFFAOYSA-N",
+      "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/13521"
+    },
+    "PCDL": {
+      "canonical_name": "polycarbonate diol",
+      "identity_kind": "polymer"
+    },
+    "KH550": {
+      "canonical_name": "silane coupling agent KH550",
+      "identity_kind": "industrial_grade"
+    },
+    "GO": {
+      "canonical_name": "graphene oxide powder",
+      "identity_kind": "inorganic_material"
+    },
+    "MEKO": {
+      "canonical_name": "butan-2-one oxime",
+      "identity_kind": "small_molecule",
+      "pubchem_cid": 7292,
+      "smiles": "CCC(=NO)C",
+      "verification_source": "https://pubchem.ncbi.nlm.nih.gov/compound/7292"
+    },
+    "PBA/PTMG": {
+      "canonical_name": "PBA / PTMG polymer polyol blend",
+      "identity_kind": "mixture"
+    },
+    "HDIgrade": {
+      "canonical_name": "low-residual-monomer HDI material",
+      "identity_kind": "industrial_grade"
+    },
+    "CO": {
+      "canonical_name": "castor oil",
+      "identity_kind": "natural_mixture"
+    },
+    "PPG": {
+      "canonical_name": "polypropylene glycol",
+      "identity_kind": "polymer"
+    }
+  },
+  "documents": {
+    "1424950d5cedf89437e566e2240544f5a1898e093fdcef5fa0371329e9c1fc37": {
+      "document_id": "LIT-1424950D5CED",
+      "materials": {
+        "TEA": {
+          "material": "TEA",
+          "blocks": [
+            "BLK-83634D4CAE422917265B"
+          ]
+        },
+        "EDA": {
+          "material": "EDA",
+          "blocks": [
+            "BLK-83634D4CAE422917265B"
+          ]
+        },
+        "DMPA": {
+          "material": "DMPA",
+          "blocks": [
+            "BLK-83634D4CAE422917265B"
+          ]
+        },
+        "H12MDI": {
+          "material": "H12MDI",
+          "blocks": [
+            "BLK-83634D4CAE422917265B"
+          ]
+        },
+        "PTMG": {
+          "material": "PTMG",
+          "blocks": [
+            "BLK-79F0DC859C8B608A176F",
+            "BLK-83634D4CAE422917265B"
+          ],
+          "grade": "Mn 2000 (as reported)"
+        },
+        "MLA": {
+          "material": "MLA",
+          "blocks": [
+            "BLK-57A1A32E18BB06529F52",
+            "BLK-83634D4CAE422917265B"
+          ],
+          "quality_issue": "Article-specific modified lignin. The chain-length and substitution distributions are unspecified."
+        }
+      },
+      "reviewed_blocks": {
+        "BLK-83634D4CAE422917265B": {
+          "page": 3,
+          "text_sha256": "34880d9bf6cf9d36c5fce8646b0da0e78942c626f8f380c3da4f418c418866ef"
+        },
+        "BLK-79F0DC859C8B608A176F": {
+          "page": 2,
+          "text_sha256": "8efaebc895c2aac7a8a651493066fcf7d2e9b2db8add96c4f6c20db36822faff"
+        },
+        "BLK-57A1A32E18BB06529F52": {
+          "page": 2,
+          "text_sha256": "36d912dc4a38f2573d9aa78d609aa97419f8aa06dc63526120e89d21fb01cd82"
+        }
+      },
+      "sample_features": {}
+    },
+    "6ce9f328ee0b02846ff936a692d366d535a172811d06fd22130da3feac35b575": {
+      "document_id": "LIT-6CE9F328EE0B",
+      "materials": {},
+      "reviewed_blocks": {
+        "BLK-B8F12AD3A090F1FBB2C3": {
+          "page": 24,
+          "text_sha256": "a0033dbcd5accf8caf13a08269cdb386308ce961bc63d758cd7f562b0633e249"
+        },
+        "BLK-4843779C131358BEC222": {
+          "page": 25,
+          "text_sha256": "9c6083488b229df365feafc93309373ab90c85bb6bc2d13aa7f5c764492ce44b"
+        }
+      },
+      "sample_features": {},
+      "additional_evidence": {
+        "nco_oh_ratio": [
+          "BLK-B8F12AD3A090F1FBB2C3",
+          "BLK-4843779C131358BEC222"
+        ]
+      }
+    },
+    "75b95f7e59b0a2fa480f104b66a888d63f0a69484089dd58c3b1cdd86ce8b342": {
+      "document_id": "LIT-75B95F7E59B0",
+      "materials": {
+        "DBTDL": {
+          "material": "DBTDL",
+          "blocks": [
+            "BLK-EC7719B9C3332C983BB5"
+          ],
+          "grade": "化学纯"
+        },
+        "TEA": {
+          "material": "TEA",
+          "blocks": [
+            "BLK-498930AB33D80C4E42B5"
+          ],
+          "grade": "分析纯"
+        },
+        "EDA": {
+          "material": "EDA",
+          "blocks": [
+            "BLK-F8542EA3BF4BC0A2431F"
+          ],
+          "grade": "分析纯"
+        },
+        "NMP": {
+          "material": "NMP",
+          "blocks": [
+            "BLK-059B0D061478CC94797A"
+          ],
+          "grade": "分析纯"
+        },
+        "DMPA": {
+          "material": "DMPA",
+          "blocks": [
+            "BLK-176DA4E41B63E98DADE3"
+          ],
+          "grade": "化学纯"
+        },
+        "PCL1000": {
+          "material": "PCL",
+          "blocks": [
+            "BLK-6A8CC499478185D3A3F3"
+          ],
+          "grade": "PCL1000 工业品"
+        },
+        "乙醇": {
+          "material": "EtOH",
+          "blocks": [
+            "BLK-731A8B3F35FEA44B2789"
+          ],
+          "grade": "分析纯"
+        },
+        "丙酮": {
+          "material": "Ac",
+          "blocks": [
+            "BLK-7CB97D59A81B1B0F3616"
+          ],
+          "grade": "分析纯"
+        },
+        "PTMG1000": {
+          "material": "PTMG",
+          "blocks": [
+            "BLK-BEE3F8965CC417FCAE05"
+          ],
+          "grade": "PTMG1000 工业品"
+        },
+        "去离子水": {
+          "material": "water",
+          "blocks": [
+            "BLK-461E252D445C4DB4BBB2"
+          ],
+          "grade": "去离子水"
+        },
+        "IPDI": {
+          "material": "IPDI",
+          "blocks": [
+            "BLK-F9F58DD88538C47C23E4"
+          ],
+          "grade": "工业品"
+        },
+        "纳米SiO2 或纳米CaCO3": {
+          "material": "SiO2",
+          "blocks": [
+            "BLK-2408ACCDC7CB7699FE6E",
+            "BLK-06B9DF67038E6CA9DDA4",
+            "BLK-F39F3C6992BBCA9E05E1"
+          ],
+          "quality_issue": "The common procedure lists alternatives. Page 33 identifies SiO2 for WPUNS and CaCO3 for WPUNC."
+        }
+      },
+      "reviewed_blocks": {
+        "BLK-EC7719B9C3332C983BB5": {
+          "page": 27,
+          "text_sha256": "a414fe692fd8eab932dd11d66919d47f074a07288a036f3d560ea5f546deed36"
+        },
+        "BLK-498930AB33D80C4E42B5": {
+          "page": 27,
+          "text_sha256": "b7636a7802b3a74a1bc1e1cb88875e95d04e7e97fc31d814c3e15e366ab4ab3a"
+        },
+        "BLK-F8542EA3BF4BC0A2431F": {
+          "page": 27,
+          "text_sha256": "bb17e7d45e62326effa271ce46c27fd01a6c91c32ead3a5db606ea74733d52e8"
+        },
+        "BLK-059B0D061478CC94797A": {
+          "page": 27,
+          "text_sha256": "3193654931574d935d32a41d7f7e8363bd4a9b21b1687e23fda40de6ce46cfe3"
+        },
+        "BLK-176DA4E41B63E98DADE3": {
+          "page": 27,
+          "text_sha256": "81fd2ce4c1c258b28a981e5b0628ea348a599554ff7cdf659d109bc33b427d91"
+        },
+        "BLK-6A8CC499478185D3A3F3": {
+          "page": 27,
+          "text_sha256": "8443c870c7fb39a2a54a664089f96aefcc220b86c6cf6e4c1a64962b22a2d2db"
+        },
+        "BLK-731A8B3F35FEA44B2789": {
+          "page": 27,
+          "text_sha256": "b38376ede762cd2a9d57bf6827d4b31597e76a4427e4e838eeecc4ed8a793ae9"
+        },
+        "BLK-7CB97D59A81B1B0F3616": {
+          "page": 27,
+          "text_sha256": "f32e35441bdca1836f20501aa2af1366acf0ae834bbc4a9711fec42448674972"
+        },
+        "BLK-BEE3F8965CC417FCAE05": {
+          "page": 27,
+          "text_sha256": "3ee5fa034c9b0e5c6ed3e59eecfd8240b17f2662d574e1a7a9a6e0b1cbac036d"
+        },
+        "BLK-461E252D445C4DB4BBB2": {
+          "page": 27,
+          "text_sha256": "2d862741011d05f6b220fdaf52d1f80f83c5acf5c6a3ffc276a24ff5da691155"
+        },
+        "BLK-F9F58DD88538C47C23E4": {
+          "page": 27,
+          "text_sha256": "26ba71f88392176c6e4e7f6b5b6f1c0a409586f060d9c4ba3fe0b8692c9b2288"
+        },
+        "BLK-2408ACCDC7CB7699FE6E": {
+          "page": 28,
+          "text_sha256": "958ea5d733fdaabc5ee2660cd68f357ca6bd30f6676f38083703cc3ebbb6a93b"
+        },
+        "BLK-06B9DF67038E6CA9DDA4": {
+          "page": 33,
+          "text_sha256": "83c8027ba6f260150a27dd3bf3eb02075e2a0c9c105247deb0b71dbb06961ab2"
+        },
+        "BLK-F39F3C6992BBCA9E05E1": {
+          "page": 33,
+          "text_sha256": "67ab59a7d97a221feec6eb1a9cd28543ba5aa762e4ea7f30895271b77f04e997"
+        },
+        "BLK-D489B3219D4EA005A28D": {
+          "page": 55,
+          "text_sha256": "b191a798c0519617d9d8b5b6b7f798fdd5b54166e9afb0f4718c5b9f98efb7c8"
+        },
+        "BLK-25DA6F7B871056597F2E": {
+          "page": 55,
+          "text_sha256": "4af0d4ecadddac6bf4f0384a6cb1da4f819a28c7ee3b2de05ed40f42db3ea60f"
+        },
+        "BLK-C42435649411F4CF0204": {
+          "page": 58,
+          "text_sha256": "583885e104a704334eabdf1bd253be34f53ffe366985e89a47262b83abbe4bbe"
+        },
+        "BLK-5AF2E66A19EC1422812B": {
+          "page": 58,
+          "text_sha256": "aabc6adc567c7a09962586ad0d1696bda6aef27d5017fd1e31af0fff007bf75f"
+        }
+      },
+      "sample_features": {
+        "WPUNS": [
+          {
+            "values": {
+              "base_WPUNS_silica_wt_pct": 2,
+              "BWP_to_WPUNS_dispersion_mass_ratio": 0
+            },
+            "blocks": [
+              "BLK-D489B3219D4EA005A28D",
+              "BLK-25DA6F7B871056597F2E",
+              "BLK-C42435649411F4CF0204",
+              "BLK-5AF2E66A19EC1422812B"
+            ]
+          }
+        ],
+        "WPUNS/BWP-12": [
+          {
+            "values": {
+              "base_WPUNS_silica_wt_pct": 2,
+              "BWP_to_WPUNS_dispersion_mass_ratio": 1,
+              "BWP_blocking_agent_mol_pct_of_NCO": 12
+            },
+            "blocks": [
+              "BLK-D489B3219D4EA005A28D",
+              "BLK-25DA6F7B871056597F2E",
+              "BLK-C42435649411F4CF0204",
+              "BLK-5AF2E66A19EC1422812B"
+            ]
+          }
+        ]
+      }
+    },
+    "7d3fc1e75ef3ef3b8ca4f7bef380ccba61d97a616e97478c8ea31219b36256c3": {
+      "document_id": "LIT-7D3FC1E75EF3",
+      "materials": {
+        "ethylenediamine (EDA)": {
+          "material": "EDA",
+          "blocks": [
+            "BLK-B576B61CB9FB7645C43C",
+            "BLK-E73797526F5428A07B40"
+          ],
+          "grade": "分析纯"
+        },
+        "acetone": {
+          "material": "Ac",
+          "blocks": [
+            "BLK-1937157671B307ED45C2",
+            "BLK-E73797526F5428A07B40"
+          ],
+          "grade": "工业级"
+        },
+        "dibutyltin dilaurate": {
+          "material": "DBTDL",
+          "blocks": [
+            "BLK-B576B61CB9FB7645C43C",
+            "BLK-E73797526F5428A07B40"
+          ],
+          "grade": "分析纯"
+        },
+        "DMPA": {
+          "material": "DMPA",
+          "blocks": [
+            "BLK-A52E941AC15C0D2FA5F0"
+          ],
+          "grade": "工业级"
+        },
+        "E51": {
+          "material": "E51",
+          "blocks": [
+            "BLK-200FBD4B5B8BD5979C5B"
+          ],
+          "grade": "E51 工业级"
+        },
+        "water": {
+          "material": "water",
+          "blocks": [
+            "BLK-A3F87FE7CE31FD608416",
+            "BLK-E73797526F5428A07B40"
+          ],
+          "grade": "蒸馏水"
+        },
+        "PBA": {
+          "material": "PBA",
+          "blocks": [
+            "BLK-B8AD98A075F240B12944"
+          ],
+          "grade": "Mn 2000 工业级"
+        },
+        "IPDI": {
+          "material": "IPDI",
+          "blocks": [
+            "BLK-89BB4F5E024E61185905"
+          ],
+          "grade": "工业级"
+        },
+        "TEA": {
+          "material": "TEA",
+          "blocks": [
+            "BLK-B576B61CB9FB7645C43C",
+            "BLK-E0EE32BF8049692D60E9"
+          ],
+          "grade": "工业级"
+        },
+        "BDO": {
+          "material": "BDO",
+          "blocks": [
+            "BLK-8F9747FDC91A3AFCD68A"
+          ],
+          "grade": "工业级"
+        }
+      },
+      "reviewed_blocks": {
+        "BLK-B576B61CB9FB7645C43C": {
+          "page": 2,
+          "text_sha256": "f2d92d1a576e070f82a8888dc3fa999bd9af0ec283f0373ea3e7b0b82a0c4a63"
+        },
+        "BLK-E73797526F5428A07B40": {
+          "page": 2,
+          "text_sha256": "f4dd5559c85ad6b8f3f301a6f86b61c94b42c7d160b2f45ee00a3a51116fd2ad"
+        },
+        "BLK-1937157671B307ED45C2": {
+          "page": 2,
+          "text_sha256": "aff602ca0d795e7d8b01b637387f9f1a8f2735dbda846538421042aad0a80f8e"
+        },
+        "BLK-A52E941AC15C0D2FA5F0": {
+          "page": 2,
+          "text_sha256": "e5b65ca8240b0a503475f67f183cf721b9c55d6953bbe127cefcea7f896a09a1"
+        },
+        "BLK-200FBD4B5B8BD5979C5B": {
+          "page": 2,
+          "text_sha256": "b77794d404e78285fc2f7e0c4832e9050b1d1b0be38575c98fc8533977312c91"
+        },
+        "BLK-A3F87FE7CE31FD608416": {
+          "page": 2,
+          "text_sha256": "a4c45a404a2406361ae332572d885d0206067453800b3be3d4a0f19f28473e41"
+        },
+        "BLK-B8AD98A075F240B12944": {
+          "page": 2,
+          "text_sha256": "480599b8e9dd53988ed0c75c77e781aaaa1cd307852ac21d57b039ddb0bbd2f4"
+        },
+        "BLK-89BB4F5E024E61185905": {
+          "page": 2,
+          "text_sha256": "c87dbd2b9a6a2b82d4b8ee6ed1c956e2315d993f8ddcddd7d6e2e06d4367132d"
+        },
+        "BLK-E0EE32BF8049692D60E9": {
+          "page": 1,
+          "text_sha256": "f9b78a0ca1a398bc2cce38311b9dd2a76aee87c31893b65bc532d58e9b64fbf8"
+        },
+        "BLK-8F9747FDC91A3AFCD68A": {
+          "page": 2,
+          "text_sha256": "3a31ae2403e5865a182dc96480983179a98903c9ea71f871b22e603d9939baf8"
+        }
+      },
+      "sample_features": {},
+      "additional_evidence": {
+        "optimum_not_series_sample": [
+          "BLK-E0EE32BF8049692D60E9"
+        ]
+      }
+    },
+    "aaeef490e2217968fedac9f87db7cb773388c76b7ebd4e25954598c54ab935f3": {
+      "document_id": "LIT-AAEEF490E221",
+      "materials": {
+        "MK": {
+          "material": "MK",
+          "blocks": [
+            "BLK-E4E5FE3A973C99D73510"
+          ],
+          "grade": "commercial metakaolin",
+          "quality_issue": "The paper defines MK as an aluminosilicate. The released polyol role is incorrect."
+        },
+        "WPU": {
+          "material": "WPU",
+          "blocks": [
+            "BLK-01B837CB8AD867A955C9",
+            "BLK-38959416DDACE3B5E315"
+          ],
+          "grade": "commercial WPU",
+          "quality_issue": "The source charges a purchased WPU dispersion. The released polyol role is incorrect."
+        }
+      },
+      "reviewed_blocks": {
+        "BLK-E4E5FE3A973C99D73510": {
+          "page": 2,
+          "text_sha256": "49f17b928998ebff1fe0b10ddc4a82f727f9acd7f7e325ec1de247a08a936866"
+        },
+        "BLK-01B837CB8AD867A955C9": {
+          "page": 2,
+          "text_sha256": "ce23f73a4fd446a70f68792cbbde0b85a3ac1cafa13492d28a0c79320198255c"
+        },
+        "BLK-38959416DDACE3B5E315": {
+          "page": 3,
+          "text_sha256": "f3fbfc798ac57f7777aead3263e2cc6331910aacd3d69a1494338b89847fbcf7"
+        }
+      },
+      "sample_features": {}
+    },
+    "be96ea1bb5816310ae424055124fc87a6e1b2be3220e2763b7d81c13384ed416": {
+      "document_id": "LIT-BE96EA1BB581",
+      "materials": {
+        "PMDA": {
+          "material": "PMDA",
+          "blocks": [
+            "BLK-99E968333E32AD6FE1ED"
+          ]
+        },
+        "APTES": {
+          "material": "APTES",
+          "blocks": [
+            "BLK-99E968333E32AD6FE1ED"
+          ]
+        },
+        "DBTDL": {
+          "material": "DBTDL",
+          "blocks": [
+            "BLK-99E968333E32AD6FE1ED"
+          ]
+        },
+        "DMPA": {
+          "material": "DMPA",
+          "blocks": [
+            "BLK-99E968333E32AD6FE1ED"
+          ]
+        },
+        "EDA": {
+          "material": "EDA",
+          "blocks": [
+            "BLK-99E968333E32AD6FE1ED"
+          ]
+        },
+        "TEA": {
+          "material": "TEA",
+          "blocks": [
+            "BLK-99E968333E32AD6FE1ED"
+          ]
+        },
+        "acetone": {
+          "material": "Ac",
+          "blocks": [
+            "BLK-99E968333E32AD6FE1ED"
+          ]
+        },
+        "IPDI": {
+          "material": "IPDI",
+          "blocks": [
+            "BLK-99E968333E32AD6FE1ED"
+          ]
+        },
+        "PTMG": {
+          "material": "PTMG",
+          "blocks": [
+            "BLK-99E968333E32AD6FE1ED"
+          ],
+          "grade": "Mn 2000"
+        }
+      },
+      "reviewed_blocks": {
+        "BLK-99E968333E32AD6FE1ED": {
+          "page": 2,
+          "text_sha256": "e4c8dfd37e4350853b52ffb3f11b383758f89cf5756ca82013fcfcd2c7339a47"
+        },
+        "BLK-F882EA0A84C7B2F7D1C4": {
+          "page": 2,
+          "text_sha256": "da8cadbce16320fa459f7c3ca5dc54fa9fd2177bff5d642f7f19f54b8d36e8b1"
+        },
+        "BLK-33F78A249A83D0B5A410": {
+          "page": 3,
+          "text_sha256": "59ac5f9ed659d87e4aea6bfe6476ad520d15a80a40429927d44746d4a16016db"
+        }
+      },
+      "sample_features": {
+        "WPU": [
+          {
+            "values": {
+              "APTES_in_AWPU_base_wt_pct": 0,
+              "PMDA_added_to_AWPU_wt_pct": 0
+            },
+            "blocks": [
+              "BLK-F882EA0A84C7B2F7D1C4",
+              "BLK-33F78A249A83D0B5A410"
+            ]
+          }
+        ],
+        "AWPU": [
+          {
+            "values": {
+              "APTES_in_AWPU_base_wt_pct": 1,
+              "PMDA_added_to_AWPU_wt_pct": 0
+            },
+            "blocks": [
+              "BLK-F882EA0A84C7B2F7D1C4",
+              "BLK-33F78A249A83D0B5A410"
+            ]
+          }
+        ],
+        "PAWPU-1": [
+          {
+            "values": {
+              "APTES_in_AWPU_base_wt_pct": 1,
+              "PMDA_added_to_AWPU_wt_pct": 2
+            },
+            "blocks": [
+              "BLK-F882EA0A84C7B2F7D1C4",
+              "BLK-33F78A249A83D0B5A410"
+            ]
+          }
+        ],
+        "PAWPU-2": [
+          {
+            "values": {
+              "APTES_in_AWPU_base_wt_pct": 1,
+              "PMDA_added_to_AWPU_wt_pct": 4
+            },
+            "blocks": [
+              "BLK-F882EA0A84C7B2F7D1C4",
+              "BLK-33F78A249A83D0B5A410"
+            ]
+          }
+        ],
+        "PAWPU-3": [
+          {
+            "values": {
+              "APTES_in_AWPU_base_wt_pct": 1,
+              "PMDA_added_to_AWPU_wt_pct": 6
+            },
+            "blocks": [
+              "BLK-F882EA0A84C7B2F7D1C4",
+              "BLK-33F78A249A83D0B5A410"
+            ]
+          }
+        ],
+        "PAWPU-4": [
+          {
+            "values": {
+              "APTES_in_AWPU_base_wt_pct": 1,
+              "PMDA_added_to_AWPU_wt_pct": 8
+            },
+            "blocks": [
+              "BLK-F882EA0A84C7B2F7D1C4",
+              "BLK-33F78A249A83D0B5A410"
+            ]
+          }
+        ]
+      }
+    },
+    "c4e98a76973736cb4e1a5332a3de5d53c3245b8d959cf2a3d187e8db933dfe7f": {
+      "document_id": "LIT-C4E98A769737",
+      "materials": {
+        "PU": {
+          "material": "WPU",
+          "blocks": [
+            "BLK-565A34943E88034065AF"
+          ]
+        }
+      },
+      "reviewed_blocks": {
+        "BLK-565A34943E88034065AF": {
+          "page": 1,
+          "text_sha256": "9000d8a74d5a13cdc08ce2fc56285577d1de1eee04ba86c0179c0c9c516edac5"
+        }
+      },
+      "sample_features": {},
+      "additional_evidence": {
+        "approximate_abstract": [
+          "BLK-565A34943E88034065AF"
+        ]
+      }
+    },
+    "e41a64c91f28c70ce617dc20cb934c9674393ca3c18a62429b3c5dbe1bc2951d": {
+      "document_id": "LIT-E41A64C91F28",
+      "materials": {
+        "DMPA": {
+          "material": "DMPA",
+          "blocks": [
+            "BLK-ABF53DB8593A03A1B110"
+          ],
+          "grade": "工业级"
+        },
+        "异佛尔酮二异氰酸酯（IPDI）": {
+          "material": "IPDI",
+          "blocks": [
+            "BLK-C92B47A10E287A0310DC"
+          ],
+          "grade": "分析纯"
+        },
+        "TEA (triethylamine)": {
+          "material": "TEA",
+          "blocks": [
+            "BLK-F507F936224FC6B87D50"
+          ],
+          "grade": "分析纯"
+        },
+        "acetone (AC)": {
+          "material": "Ac",
+          "blocks": [
+            "BLK-99CA92107F9141F815B0",
+            "BLK-2FF9052D6F2D45F1AD01"
+          ],
+          "grade": "分析纯"
+        },
+        "BDO (1,4-butanediol)": {
+          "material": "BDO",
+          "blocks": [
+            "BLK-0D38E02BBFA243F16047"
+          ],
+          "grade": "分析纯"
+        },
+        "deionized water": {
+          "material": "water",
+          "blocks": [
+            "BLK-0004225A23097485DAE5"
+          ],
+          "grade": "去离子水"
+        },
+        "E-44 (bisphenol A epoxy resin)": {
+          "material": "E44",
+          "blocks": [
+            "BLK-E4BFF72127929A2385D6"
+          ],
+          "grade": "E-44"
+        },
+        "PCDL (polycarbonate diol)": {
+          "material": "PCDL",
+          "blocks": [
+            "BLK-C71BDD08DC0C5736AE79",
+            "BLK-004B4EE6A0C88392BA11"
+          ],
+          "grade": "PCDL"
+        },
+        "DBTDL": {
+          "material": "DBTDL",
+          "blocks": [
+            "BLK-B54132C5C7886F6A2E73"
+          ],
+          "grade": "分析纯"
+        },
+        "IPDI": {
+          "material": "IPDI",
+          "blocks": [
+            "BLK-C92B47A10E287A0310DC"
+          ],
+          "grade": "分析纯"
+        }
+      },
+      "reviewed_blocks": {
+        "BLK-ABF53DB8593A03A1B110": {
+          "page": 24,
+          "text_sha256": "d40ce4c581ac3d688759062a2c360558c7d860aad1f82d0568c6898fda7f0c1b"
+        },
+        "BLK-C92B47A10E287A0310DC": {
+          "page": 24,
+          "text_sha256": "a9fc893d8811858c5e444beee400cf9f4afd3f49cdd2b18a288bf86bbc581923"
+        },
+        "BLK-F507F936224FC6B87D50": {
+          "page": 25,
+          "text_sha256": "059e18d8a8b7ac62a019042ffa1c66d527d19152c2eb83d9fbd173f04885c638"
+        },
+        "BLK-99CA92107F9141F815B0": {
+          "page": 25,
+          "text_sha256": "2f7e3bb183a42347d22b80097455e9d7722276e944a0ae2d7dda93fecde9ac42"
+        },
+        "BLK-2FF9052D6F2D45F1AD01": {
+          "page": 62,
+          "text_sha256": "16e87abf7a163e973c7ccec2b7b3dde0356ad4a3caddcdc2aeb36c1ae549c5c5"
+        },
+        "BLK-0D38E02BBFA243F16047": {
+          "page": 25,
+          "text_sha256": "4bb34e7501ba820c7f15da7fc948f902f74cab6886e0aa6bfab5fbb6a70b1e0d"
+        },
+        "BLK-0004225A23097485DAE5": {
+          "page": 25,
+          "text_sha256": "821fe8c897677c45e54c4752a0ff30dab3e1e78c08ebb5e15948e57b234144ba"
+        },
+        "BLK-E4BFF72127929A2385D6": {
+          "page": 25,
+          "text_sha256": "b4c463bcc74d492ee4744b06771017f37e815eea1cd918a12a0f0b3b18a0f1f1"
+        },
+        "BLK-C71BDD08DC0C5736AE79": {
+          "page": 24,
+          "text_sha256": "1507f5881d32fa96c66b74d101f192ad15e1fb465c025519384e3cca832e78a7"
+        },
+        "BLK-004B4EE6A0C88392BA11": {
+          "page": 24,
+          "text_sha256": "b7fce64881b1bca7cc3401111c33f9b80e14ac3147c98fabcf05dca9a139f9e8"
+        },
+        "BLK-B54132C5C7886F6A2E73": {
+          "page": 25,
+          "text_sha256": "f46651e631288e4ba5ee600a1d79900129bc3e7d339834925972eb5332031a04"
+        },
+        "BLK-E6E136D22240F9E60617": {
+          "page": 62,
+          "text_sha256": "867824a5481c7ac5c7bb96ee271993ad0cadda69c1c5f4eeac434c2a32b4de86"
+        },
+        "BLK-7E62A7D21791D7956870": {
+          "page": 62,
+          "text_sha256": "afd672aceffae7de62a1aba327cda03726823b2f757b9f097aaf01986b973747"
+        },
+        "BLK-014159B943DA11EAF4B8": {
+          "page": 62,
+          "text_sha256": "3dc048caa8d911f6edcf5283336224aa1bf6a2508aa9a8c636c9de584c5c8aab"
+        },
+        "BLK-6A5CE9AE022F8BEC6B82": {
+          "page": 62,
+          "text_sha256": "d55635ba48c61c8fc4350a536d34ff13b66aab008e0e1feda058bc00646f6bde"
+        },
+        "BLK-4C3B0E66B7F9B174614F": {
+          "page": 62,
+          "text_sha256": "606f389bafef8e06420bbb5aa9258a89aa905a246a6d984cb0861f45549ee814"
+        }
+      },
+      "sample_features": {
+        "WPU-1": [
+          {
+            "values": {
+              "WPU_HEA_to_MMA_mass_ratio": 10,
+              "AIBN_wt_pct_of_MMA": 2,
+              "polymerization_temperature_C": 75,
+              "polymerization_time_h": 4
+            },
+            "blocks": [
+              "BLK-E6E136D22240F9E60617",
+              "BLK-7E62A7D21791D7956870",
+              "BLK-014159B943DA11EAF4B8",
+              "BLK-6A5CE9AE022F8BEC6B82",
+              "BLK-4C3B0E66B7F9B174614F"
+            ]
+          }
+        ],
+        "WPU-2": [
+          {
+            "values": {
+              "WPU_HEA_to_MMA_mass_ratio": 9,
+              "AIBN_wt_pct_of_MMA": 2,
+              "polymerization_temperature_C": 75,
+              "polymerization_time_h": 4
+            },
+            "blocks": [
+              "BLK-E6E136D22240F9E60617",
+              "BLK-7E62A7D21791D7956870",
+              "BLK-014159B943DA11EAF4B8",
+              "BLK-6A5CE9AE022F8BEC6B82",
+              "BLK-4C3B0E66B7F9B174614F"
+            ]
+          }
+        ],
+        "WPU-3": [
+          {
+            "values": {
+              "WPU_HEA_to_MMA_mass_ratio": 8,
+              "AIBN_wt_pct_of_MMA": 2,
+              "polymerization_temperature_C": 75,
+              "polymerization_time_h": 4
+            },
+            "blocks": [
+              "BLK-E6E136D22240F9E60617",
+              "BLK-7E62A7D21791D7956870",
+              "BLK-014159B943DA11EAF4B8",
+              "BLK-6A5CE9AE022F8BEC6B82",
+              "BLK-4C3B0E66B7F9B174614F"
+            ]
+          }
+        ],
+        "WPU-4": [
+          {
+            "values": {
+              "WPU_HEA_to_MMA_mass_ratio": 7,
+              "AIBN_wt_pct_of_MMA": 2,
+              "polymerization_temperature_C": 75,
+              "polymerization_time_h": 4
+            },
+            "blocks": [
+              "BLK-E6E136D22240F9E60617",
+              "BLK-7E62A7D21791D7956870",
+              "BLK-014159B943DA11EAF4B8",
+              "BLK-6A5CE9AE022F8BEC6B82",
+              "BLK-4C3B0E66B7F9B174614F"
+            ]
+          }
+        ]
+      }
+    },
+    "666252d849709c5f8c05f6b28c6aa8bec63774354b9fb5930493b0f6c5dd9cd9": {
+      "document_id": "PAT-666252D84970",
+      "materials": {
+        "无水乙醇": {
+          "material": "EtOH",
+          "blocks": [
+            "BLK-33262D2990F651433FCD",
+            "BLK-1BC61068A22CEE761C3A"
+          ],
+          "grade": "无水",
+          "quality_issue": "Intermediate S1 dispersion charge; final adhesive composition is not given by this quantity."
+        },
+        "硅烷偶联剂KH550": {
+          "material": "KH550",
+          "blocks": [
+            "BLK-33262D2990F651433FCD",
+            "BLK-1BC61068A22CEE761C3A"
+          ],
+          "grade": "KH550",
+          "quality_issue": "Intermediate S1 dispersion charge; final adhesive composition is not given by this quantity."
+        },
+        "氧化石墨烯粉末": {
+          "material": "GO",
+          "blocks": [
+            "BLK-33262D2990F651433FCD",
+            "BLK-1BC61068A22CEE761C3A"
+          ],
+          "grade": "粉末",
+          "quality_issue": "Intermediate S1 dispersion charge; final adhesive composition is not given by this quantity."
+        },
+        "去离子水": {
+          "material": "water",
+          "blocks": [
+            "BLK-33262D2990F651433FCD",
+            "BLK-1BC61068A22CEE761C3A"
+          ],
+          "grade": "去离子水",
+          "quality_issue": "Intermediate S1 dispersion charge; final adhesive composition is not given by this quantity."
+        }
+      },
+      "reviewed_blocks": {
+        "BLK-33262D2990F651433FCD": {
+          "page": 6,
+          "text_sha256": "30f5ec96fda9cdb8a136ae65a51a84cb6c549f311df9a77facf66dce6c45fb07"
+        },
+        "BLK-1BC61068A22CEE761C3A": {
+          "page": 7,
+          "text_sha256": "6381a3a2ab06b0a152cd812cbe5a837dbd44e421fe4c1c56318ea5330f2fe93f"
+        },
+        "BLK-25965703BDDB357757A4": {
+          "page": 7,
+          "text_sha256": "e91fe507052dae22b4e08c39471b3583dde79b0f0e94306e522c7bbae65b86d0"
+        },
+        "BLK-95641063682008725033": {
+          "page": 8,
+          "text_sha256": "abdc1f2c00f86831d0cfa0fda6f59062bb4104d97a3816aaf4002c32a13f0517"
+        },
+        "BLK-99BEA4A4DBCC631F36D7": {
+          "page": 9,
+          "text_sha256": "d36e1293a1234cf898192d33bab7b1f3023d378a979f80f9bc278b6cd4476c4c"
+        },
+        "BLK-1D0C2957A89892873605": {
+          "page": 7,
+          "text_sha256": "eddff0d69d791a290e52c66154d57ef1f726b915a24b8c84555ad72f740ecb64"
+        },
+        "BLK-45E716F268F5FE5D305A": {
+          "page": 8,
+          "text_sha256": "1c1e98d1cc90255de18f47533427ddfc0ade032030de19ee7d13f7c2888332ff"
+        },
+        "BLK-5A75103628408687B1E3": {
+          "page": 9,
+          "text_sha256": "76b893abd31b8a6a22504770cd30abcf84fec6947c8e109e5bad24580b9edefc"
+        },
+        "BLK-CE874EF707D1E93007C4": {
+          "page": 9,
+          "text_sha256": "86e6342687c0888bbdf265528932f1283cabd44210e57179300f13feb11ec3e9"
+        },
+        "BLK-81E4161EE4692ADDF0CE": {
+          "page": 10,
+          "text_sha256": "3aeeaf5abe17a053148b6091796a5416ffa0b80643b7f0deb99976769ab04bcb"
+        },
+        "BLK-43CE7C03188F73935C65": {
+          "page": 9,
+          "text_sha256": "5cc1304e9e8ed32ef950d350f948a24c5bcd413935ec36694777068a058143c4"
+        }
+      },
+      "sample_features": {
+        "实施例1": [
+          {
+            "values": {
+              "GO_S1_ethanol_mL": 190,
+              "GO_S1_water_mL": 20,
+              "GO_S1_graphene_oxide_g": 0.5,
+              "GO_S1_KH550_g": 2,
+              "GO_S1_stir_min": 10,
+              "GO_S1_initial_sonication_h": 2,
+              "GO_S1_reflux_h": 24,
+              "GO_S1_wash_count": 5
+            },
+            "blocks": [
+              "BLK-33262D2990F651433FCD",
+              "BLK-1BC61068A22CEE761C3A"
+            ]
+          },
+          {
+            "values": {
+              "amino_GO_dispersion_in_S2": 1,
+              "silane_dynamic_crosslinker_in_S7": 1
+            },
+            "blocks": [
+              "BLK-33262D2990F651433FCD",
+              "BLK-1BC61068A22CEE761C3A",
+              "BLK-1D0C2957A89892873605"
+            ]
+          }
+        ],
+        "实施例2": [
+          {
+            "values": {
+              "GO_S1_ethanol_mL": 195,
+              "GO_S1_water_mL": 20,
+              "GO_S1_graphene_oxide_g": 0.5,
+              "GO_S1_KH550_g": 2,
+              "GO_S1_stir_min": 15,
+              "GO_S1_initial_sonication_h": 2.5,
+              "GO_S1_reflux_h": 24.5,
+              "GO_S1_wash_count": 6
+            },
+            "blocks": [
+              "BLK-25965703BDDB357757A4"
+            ]
+          },
+          {
+            "values": {
+              "amino_GO_dispersion_in_S2": 1,
+              "silane_dynamic_crosslinker_in_S7": 1
+            },
+            "blocks": [
+              "BLK-25965703BDDB357757A4",
+              "BLK-45E716F268F5FE5D305A"
+            ]
+          }
+        ],
+        "实施例3": [
+          {
+            "values": {
+              "GO_S1_ethanol_mL": 200,
+              "GO_S1_water_mL": 20,
+              "GO_S1_graphene_oxide_g": 0.5,
+              "GO_S1_KH550_g": 2,
+              "GO_S1_stir_min": 20,
+              "GO_S1_initial_sonication_h": 3,
+              "GO_S1_reflux_h": 25,
+              "GO_S1_wash_count": 7
+            },
+            "blocks": [
+              "BLK-95641063682008725033"
+            ]
+          },
+          {
+            "values": {
+              "amino_GO_dispersion_in_S2": 1,
+              "silane_dynamic_crosslinker_in_S7": 1
+            },
+            "blocks": [
+              "BLK-95641063682008725033",
+              "BLK-5A75103628408687B1E3"
+            ]
+          }
+        ],
+        "对比例2": [
+          {
+            "values": {
+              "GO_S1_ethanol_mL": 190,
+              "GO_S1_water_mL": 20,
+              "GO_S1_graphene_oxide_g": 0.5,
+              "GO_S1_KH550_g": 2,
+              "GO_S1_stir_min": 10,
+              "GO_S1_initial_sonication_h": 2,
+              "GO_S1_reflux_h": 24,
+              "GO_S1_wash_count": 5
+            },
+            "blocks": [
+              "BLK-33262D2990F651433FCD",
+              "BLK-1BC61068A22CEE761C3A",
+              "BLK-99BEA4A4DBCC631F36D7"
+            ]
+          },
+          {
+            "values": {
+              "amino_GO_dispersion_in_S2": 1,
+              "silane_dynamic_crosslinker_in_S7": 0
+            },
+            "blocks": [
+              "BLK-33262D2990F651433FCD",
+              "BLK-1BC61068A22CEE761C3A",
+              "BLK-99BEA4A4DBCC631F36D7"
+            ]
+          }
+        ],
+        "对比例1": [
+          {
+            "values": {
+              "amino_GO_dispersion_in_S2": 0,
+              "silane_dynamic_crosslinker_in_S7": 1
+            },
+            "blocks": [
+              "BLK-33262D2990F651433FCD",
+              "BLK-1D0C2957A89892873605",
+              "BLK-CE874EF707D1E93007C4"
+            ]
+          }
+        ]
+      },
+      "additional_evidence": {
+        "peel_table": [
+          "BLK-81E4161EE4692ADDF0CE",
+          "BLK-43CE7C03188F73935C65"
+        ]
+      }
+    },
+    "e09c7b2a7867ef7b9d322af1adf09f290017f15619e543cf9cff223d90e86506": {
+      "document_id": "PAT-E09C7B2A7867",
+      "materials": {
+        "deionized water": {
+          "material": "water",
+          "blocks": [
+            "BLK-3013A40AA1DA7C3FC02F"
+          ],
+          "grade": "去离子水"
+        },
+        "HDI": {
+          "material": "HDIgrade",
+          "blocks": [
+            "BLK-930A32F90472A1132E01"
+          ],
+          "grade": "低单体残留 HDI，游离单体含量 0.5%"
+        },
+        "TEA": {
+          "material": "TEA",
+          "blocks": [
+            "BLK-972C039913B2A2C460D2"
+          ]
+        },
+        "DMPA": {
+          "material": "DMPA",
+          "blocks": [
+            "BLK-9C0B82DF8E531BC908B5"
+          ]
+        },
+        "MEKO": {
+          "material": "MEKO",
+          "blocks": [
+            "BLK-7749E5ACB4C8F43AAD4B"
+          ]
+        },
+        "polymer polyol": {
+          "material": "PBA/PTMG",
+          "blocks": [
+            "BLK-930A32F90472A1132E01",
+            "BLK-96B15AF96B9ACCEB7F4A"
+          ]
+        },
+        "DBTDL": {
+          "material": "DBTDL",
+          "blocks": [
+            "BLK-930A32F90472A1132E01"
+          ]
+        },
+        "1,4-butanediol": {
+          "material": "BDO",
+          "blocks": [
+            "BLK-9C0B82DF8E531BC908B5"
+          ]
+        }
+      },
+      "reviewed_blocks": {
+        "BLK-3013A40AA1DA7C3FC02F": {
+          "page": 9,
+          "text_sha256": "25d29ca44797bdcd6917195264b03b79a94a6ddbcd6b3601315728d0f4ebf7f3"
+        },
+        "BLK-930A32F90472A1132E01": {
+          "page": 9,
+          "text_sha256": "e2c09c5264f41253ba017931973d6914e77873f2efcf820c5de31575559c1b10"
+        },
+        "BLK-972C039913B2A2C460D2": {
+          "page": 9,
+          "text_sha256": "1e2bbed61e55efa5065771338613e1c7f67c52d5dd2f3f35a3b1d1ed9d5097e0"
+        },
+        "BLK-9C0B82DF8E531BC908B5": {
+          "page": 9,
+          "text_sha256": "8e15dfefa363f2de0b30161d2da7cea2fc58397b8a1b332695eeec7d0fbc4a12"
+        },
+        "BLK-7749E5ACB4C8F43AAD4B": {
+          "page": 9,
+          "text_sha256": "8964eddb1f00648dbba43036dc92bd31788cab3979ebb727683bb5f89308a7e3"
+        },
+        "BLK-96B15AF96B9ACCEB7F4A": {
+          "page": 7,
+          "text_sha256": "f71c4f7edd53ecfc46f48cdebd35166b18080af027ea5c51f07bd99349ed1935"
+        }
+      },
+      "sample_features": {}
+    },
+    "ef260825e03eb4eee22d31e713dde985f418a725a5366490cf5e044490669841": {
+      "document_id": "THS-EF260825E03E",
+      "materials": {
+        "PPG": {
+          "material": "PPG",
+          "blocks": [
+            "BLK-8DDDF27263CCE773AC08",
+            "BLK-D436CFDF5AF62872802E"
+          ]
+        },
+        "TEA": {
+          "material": "TEA",
+          "blocks": [
+            "BLK-B281DF44E8637C7230ED",
+            "BLK-6F7583825F23F29CB571"
+          ]
+        },
+        "BDO": {
+          "material": "BDO",
+          "blocks": [
+            "BLK-81552F13A29F21C8D1C1",
+            "BLK-D6D199DA8B4E4D363665",
+            "BLK-D94680C5BE49531702F3"
+          ]
+        },
+        "CO": {
+          "material": "CO",
+          "blocks": [
+            "BLK-D436CFDF5AF62872802E"
+          ]
+        },
+        "E-51": {
+          "material": "E51",
+          "blocks": [
+            "BLK-2B43B770657377BF3FAB",
+            "BLK-910AB47F6298461E4565"
+          ],
+          "grade": "E-51"
+        },
+        "EDA": {
+          "material": "EDA",
+          "blocks": [
+            "BLK-F8E42E6A52CB050C8F90",
+            "BLK-81552F13A29F21C8D1C1",
+            "BLK-D946104F5AF02595C50E"
+          ]
+        },
+        "DMPA": {
+          "material": "DMPA",
+          "blocks": [
+            "BLK-805774B5D5BFEBC9B70E",
+            "BLK-9DF22F036538293E97B2"
+          ]
+        },
+        "IPDI": {
+          "material": "IPDI",
+          "blocks": [
+            "BLK-48B7C171E084E40F5701"
+          ]
+        }
+      },
+      "reviewed_blocks": {
+        "BLK-8DDDF27263CCE773AC08": {
+          "page": 30,
+          "text_sha256": "c2a18e2e595c910d53e272a58afd471b9f0989f9a5312beff9c76867cf738d80"
+        },
+        "BLK-D436CFDF5AF62872802E": {
+          "page": 32,
+          "text_sha256": "d22ff7c7959ed97ba8079decc9aa5dd1e1b468da88656d0a794f4b65ab21fc10"
+        },
+        "BLK-B281DF44E8637C7230ED": {
+          "page": 63,
+          "text_sha256": "a4ba606471c9c8376b1b940e8dc41d5dc953fb588a2e736727d5b8d48446806f"
+        },
+        "BLK-6F7583825F23F29CB571": {
+          "page": 63,
+          "text_sha256": "d36f4f3e60397bd7f6c9275655b2e2d8a51b1947f1d17eb557fa6aea1a5a9fa8"
+        },
+        "BLK-81552F13A29F21C8D1C1": {
+          "page": 19,
+          "text_sha256": "2bea44d3c1fd085261a4645832815d76df2da6c571b93db66a4b2c26305785d0"
+        },
+        "BLK-D6D199DA8B4E4D363665": {
+          "page": 19,
+          "text_sha256": "a6a0a1a8c956e4bc14c40a0717d003783a1440cfc6679d3d98496f79ad026a07"
+        },
+        "BLK-D94680C5BE49531702F3": {
+          "page": 30,
+          "text_sha256": "9ebcb9cbeb40890bda4f5e91407f2624bef31225f560dffb460f29d28f2d58c8"
+        },
+        "BLK-2B43B770657377BF3FAB": {
+          "page": 27,
+          "text_sha256": "8f6062274d10e1c9276807dbc772fbf58a889bf98da801e3c48c631ac1c38aa4"
+        },
+        "BLK-910AB47F6298461E4565": {
+          "page": 31,
+          "text_sha256": "0b632ac58856176ae19589a326b444efe169e006b628708857207f49ef219922"
+        },
+        "BLK-F8E42E6A52CB050C8F90": {
+          "page": 19,
+          "text_sha256": "73219b4659206ff1646aa725d24b4bd47344b894996104c2347ef49d3af53cdf"
+        },
+        "BLK-D946104F5AF02595C50E": {
+          "page": 30,
+          "text_sha256": "200ecc181eb33a3ad02511bc2fff29b22efcc08495c301af0da48de56a1c4dad"
+        },
+        "BLK-805774B5D5BFEBC9B70E": {
+          "page": 5,
+          "text_sha256": "9d991603a82f201ae88a062a488001a8a122c479d04a9d23c77d98427e388a87"
+        },
+        "BLK-9DF22F036538293E97B2": {
+          "page": 30,
+          "text_sha256": "af48efb7f05941408d3c8f5c351bc24b7fa39c1bd6f25f6257b319581a5b8da5"
+        },
+        "BLK-48B7C171E084E40F5701": {
+          "page": 17,
+          "text_sha256": "23da0ea925981d33ee8c2a7b25a5130aa5a6e76d3d80d2a62001ba25def41ac9"
+        },
+        "BLK-46875DAC6603E85355D8": {
+          "page": 41,
+          "text_sha256": "0f6f680470c42552dd411991f2f1a757cf477e7bfbaee2b370c3fc1609564f19"
+        },
+        "BLK-AF7A8E9FCDC6B0FEDD2F": {
+          "page": 42,
+          "text_sha256": "6491afe01d86c44d4dfa9b199f7d6720507a0891e8e256bd8be3a323c496fed1"
+        },
+        "BLK-85A937206BED29257DAB": {
+          "page": 41,
+          "text_sha256": "db9b0bddb44c1b5998acf8df87ec47c02246aaf4c8d1aea17dda74078c18248c"
+        }
+      },
+      "sample_features": {},
+      "additional_evidence": {
+        "absorption_endpoints": [
+          "BLK-46875DAC6603E85355D8",
+          "BLK-AF7A8E9FCDC6B0FEDD2F",
+          "BLK-D436CFDF5AF62872802E",
+          "BLK-85A937206BED29257DAB"
+        ]
+      }
+    },
+    "839ab8306af0e369d5dd4f2b65b4b65058c9747b7c898575582efa0143b29119": {
+      "document_id": "LIT-839AB8306AF0",
+      "materials": {},
+      "reviewed_blocks": {
+        "BLK-B15EC07A80DC071D5815": {
+          "page": 2,
+          "text_sha256": "977cf78af8a8ea054476b16fe0112f06c9dc51fdffb81c47fe1dd9328bd28407"
+        },
+        "BLK-E6A7D83572AD7D64FF42": {
+          "page": 2,
+          "text_sha256": "d3844a1be8751044b9f1250c800088f63106cfc89d7fbad6293b8a0ee846cae1"
+        }
+      },
+      "sample_features": {},
+      "additional_evidence": {
+        "HPSi_definition": [
+          "BLK-B15EC07A80DC071D5815",
+          "BLK-E6A7D83572AD7D64FF42"
+        ]
+      }
+    },
+    "7a94c83a6c1785f5d0d533e2300385133abce8703aa3a9f5a0312e5d78aa799f": {
+      "document_id": "PAT-7A94C83A6C17",
+      "materials": {},
+      "reviewed_blocks": {
+        "BLK-1CC386092F16616E4B6A": {
+          "page": 8,
+          "text_sha256": "e4c9822f888c9cb18116a5a4ae7ba4266d0fa80a0564800a6830a7f0f6ef0f14"
+        },
+        "BLK-F4174560DCD7BC4D4F29": {
+          "page": 8,
+          "text_sha256": "cdf9cbfd7f8f132b6e68af21afb1b08dc6bc5a5fbb990d9288bb1a93f1fb658c"
+        },
+        "BLK-41909DFD210D29199671": {
+          "page": 7,
+          "text_sha256": "d96e20fce72d38235fb6d2c65e3b6aa3c36708a800ba90f6db9226da84c4b75c"
+        },
+        "BLK-1E75B0301DFED09AD3C9": {
+          "page": 7,
+          "text_sha256": "3bf2e1aac041222dfb20383777db929e27e578e85441d8bf358f142802997478"
+        },
+        "BLK-DDED527F3717BCFC7B98": {
+          "page": 8,
+          "text_sha256": "7e46470736df10e61885c86064bca289363599b55982fefb0a9943638cab7855"
+        },
+        "BLK-27B91DD57512E74B194E": {
+          "page": 8,
+          "text_sha256": "a0ed187175b82cf3b5cca77fd84b2985181aeadf192da66eb6b230aeaca31f23"
+        },
+        "BLK-BA2E0303D9BB2D2E809C": {
+          "page": 8,
+          "text_sha256": "d64cacf292081c8a05125d38a44a3b6b89e1cbaf5586f043972e48952154b386"
+        },
+        "BLK-DD53B192990BDA0BC86A": {
+          "page": 8,
+          "text_sha256": "6aa06d515297b25131300fe62ddc003202755811f421edf151ab9a21f1460c30"
+        },
+        "BLK-A4960A341108ABDB4172": {
+          "page": 8,
+          "text_sha256": "804845d0369f76d98344b4aae638d86025a1b7d9e0d82dbb89af36463591d706"
+        },
+        "BLK-5A0826D2D555FE9E2A7E": {
+          "page": 9,
+          "text_sha256": "a2c01d6fbc53386a6d705d4f2261b30d7f407c183583144ecbcb51738532bec0"
+        },
+        "BLK-D99F931FA2767201A7CF": {
+          "page": 9,
+          "text_sha256": "c12da43a9b8888b09f3a9dbaa754f57e6e895ba058d4aa99dfbc9fec55b0d93d"
+        },
+        "BLK-2D28014D9F2A50FC5336": {
+          "page": 9,
+          "text_sha256": "16f8e69e3f57525d6c01e8d8dbad3a581c19c8dbb679de3185eea2923352e184"
+        },
+        "BLK-44CAB6AAADC142246C21": {
+          "page": 9,
+          "text_sha256": "81d5543ebf0cd3e5c7add8f16ce79d2684a0d3a70f859ee4861f48549b1cc714"
+        },
+        "BLK-D8E8E8E750044CD9EDD3": {
+          "page": 9,
+          "text_sha256": "f5ae957e897cce3818384e0f9c3337494f29f18f2968b60679ed020f735049d2"
+        },
+        "BLK-FFD97AE74364BC28AABC": {
+          "page": 9,
+          "text_sha256": "67caf856a587a8fb79fc7c2cd602ededc302cf0120df24b3b364297645e45ac3"
+        },
+        "BLK-8A599F6E491629F9B525": {
+          "page": 9,
+          "text_sha256": "e6f27883afbc4155ee047064e1e807b249927ce58a4fc96d889bfd21104fbeb6"
+        },
+        "BLK-0FFE932A1A4CC2C5FDD3": {
+          "page": 6,
+          "text_sha256": "25afa3c4c55ccbb74bac56ca1ac3c1164c89966293dde34a1ad5b87a546d3887"
+        },
+        "BLK-A323A7075DA400C0F22E": {
+          "page": 6,
+          "text_sha256": "67c57095def6e2af5a064e119e3fddcdf2bcf4517ccb218e70ebf2b787e3a447"
+        },
+        "BLK-5D29D4F0BDBE0882B25E": {
+          "page": 7,
+          "text_sha256": "aa5e337056cb4505adf06412ad4304ebd9171e5052a74820d30c94c7f0b49005"
+        },
+        "BLK-559C6A035F8F167C1CA6": {
+          "page": 7,
+          "text_sha256": "1ebe54b9578e9595a4fa80fda8667910780a0db6a107ecc119f01e6df20c352e"
+        }
+      },
+      "sample_features": {
+        "实施例4": [
+          {
+            "values": {
+              "PTMG_parts_by_mass": 20,
+              "CO2_polyol_parts_by_mass": 80,
+              "IPDI_parts_by_mass": 25,
+              "DMPA_parts_by_mass": 5,
+              "bismuth_catalyst_parts_by_mass": 0.2,
+              "TEA_parts_by_mass": 3,
+              "IPDA_parts_by_mass": 2,
+              "water_parts_by_mass": 200
+            },
+            "blocks": [
+              "BLK-1CC386092F16616E4B6A",
+              "BLK-F4174560DCD7BC4D4F29"
+            ]
+          },
+          {
+            "values": {
+              "co2_polyol_theoretical_molar_mass_g_mol": 4000,
+              "co2_polyol_hydroxyl_value_mg_KOH_per_g": 28.93,
+              "co2_polyol_carbonate_mol_pct": 32.58
+            },
+            "blocks": [
+              "BLK-1CC386092F16616E4B6A",
+              "BLK-F4174560DCD7BC4D4F29",
+              "BLK-0FFE932A1A4CC2C5FDD3",
+              "BLK-A323A7075DA400C0F22E",
+              "BLK-5D29D4F0BDBE0882B25E",
+              "BLK-559C6A035F8F167C1CA6"
+            ],
+            "visual_locator": {
+              "pdf_page": 7,
+              "locator": "表2及续表，二氧化碳基多元醇4列，[0057]–[0058]",
+              "bbox_fraction": [
+                0.18,
+                0.07,
+                0.89,
+                0.47
+              ]
+            }
+          }
+        ],
+        "实施例5": [
+          {
+            "values": {
+              "PTMG_parts_by_mass": 20,
+              "CO2_polyol_parts_by_mass": 60,
+              "IPDI_parts_by_mass": 25,
+              "DMPA_parts_by_mass": 5,
+              "bismuth_catalyst_parts_by_mass": 0.2,
+              "TEA_parts_by_mass": 3,
+              "IPDA_parts_by_mass": 2,
+              "water_parts_by_mass": 170
+            },
+            "blocks": [
+              "BLK-41909DFD210D29199671",
+              "BLK-1E75B0301DFED09AD3C9",
+              "BLK-DDED527F3717BCFC7B98",
+              "BLK-27B91DD57512E74B194E"
+            ]
+          },
+          {
+            "values": {
+              "co2_polyol_theoretical_molar_mass_g_mol": 3000,
+              "co2_polyol_hydroxyl_value_mg_KOH_per_g": 37.81,
+              "co2_polyol_carbonate_mol_pct": 29.88
+            },
+            "blocks": [
+              "BLK-41909DFD210D29199671",
+              "BLK-1E75B0301DFED09AD3C9",
+              "BLK-DDED527F3717BCFC7B98",
+              "BLK-27B91DD57512E74B194E",
+              "BLK-0FFE932A1A4CC2C5FDD3",
+              "BLK-A323A7075DA400C0F22E",
+              "BLK-5D29D4F0BDBE0882B25E",
+              "BLK-559C6A035F8F167C1CA6"
+            ],
+            "visual_locator": {
+              "pdf_page": 7,
+              "locator": "表2及续表，二氧化碳基多元醇2列，[0057]–[0058]",
+              "bbox_fraction": [
+                0.18,
+                0.07,
+                0.89,
+                0.47
+              ]
+            }
+          }
+        ],
+        "对比例1": [
+          {
+            "values": {
+              "PTMG_parts_by_mass": 20,
+              "CO2_polyol_parts_by_mass": 80,
+              "IPDI_parts_by_mass": 45,
+              "DMPA_parts_by_mass": 5,
+              "bismuth_catalyst_parts_by_mass": 0.2,
+              "TEA_parts_by_mass": 3,
+              "IPDA_parts_by_mass": 3,
+              "water_parts_by_mass": 230
+            },
+            "blocks": [
+              "BLK-BA2E0303D9BB2D2E809C",
+              "BLK-DD53B192990BDA0BC86A"
+            ]
+          },
+          {
+            "values": {
+              "co2_polyol_theoretical_molar_mass_g_mol": 1000,
+              "co2_polyol_hydroxyl_value_mg_KOH_per_g": 112.35,
+              "co2_polyol_carbonate_mol_pct": 26.41
+            },
+            "blocks": [
+              "BLK-BA2E0303D9BB2D2E809C",
+              "BLK-DD53B192990BDA0BC86A",
+              "BLK-0FFE932A1A4CC2C5FDD3",
+              "BLK-A323A7075DA400C0F22E",
+              "BLK-5D29D4F0BDBE0882B25E",
+              "BLK-559C6A035F8F167C1CA6"
+            ],
+            "visual_locator": {
+              "pdf_page": 7,
+              "locator": "表2及续表，二氧化碳基多元醇5列，[0057]–[0058]",
+              "bbox_fraction": [
+                0.18,
+                0.07,
+                0.89,
+                0.47
+              ]
+            }
+          }
+        ],
+        "对比例2": [
+          {
+            "values": {
+              "PTMG_parts_by_mass": 20,
+              "CO2_polyol_parts_by_mass": 80,
+              "IPDI_parts_by_mass": 25,
+              "DMPA_parts_by_mass": 5,
+              "bismuth_catalyst_parts_by_mass": 0.2,
+              "TEA_parts_by_mass": 3,
+              "IPDA_parts_by_mass": 2,
+              "water_parts_by_mass": 200
+            },
+            "blocks": [
+              "BLK-A4960A341108ABDB4172",
+              "BLK-5A0826D2D555FE9E2A7E"
+            ]
+          },
+          {
+            "values": {
+              "co2_polyol_theoretical_molar_mass_g_mol": 5000,
+              "co2_polyol_hydroxyl_value_mg_KOH_per_g": 17.64,
+              "co2_polyol_carbonate_mol_pct": 33.69
+            },
+            "blocks": [
+              "BLK-A4960A341108ABDB4172",
+              "BLK-5A0826D2D555FE9E2A7E",
+              "BLK-0FFE932A1A4CC2C5FDD3",
+              "BLK-A323A7075DA400C0F22E",
+              "BLK-5D29D4F0BDBE0882B25E",
+              "BLK-559C6A035F8F167C1CA6"
+            ],
+            "visual_locator": {
+              "pdf_page": 7,
+              "locator": "表2及续表，二氧化碳基多元醇6列，[0057]–[0058]",
+              "bbox_fraction": [
+                0.18,
+                0.07,
+                0.89,
+                0.47
+              ]
+            }
+          }
+        ],
+        "对比例3": [
+          {
+            "values": {
+              "CO2_polyol_parts_by_mass": 100,
+              "IPDI_parts_by_mass": 25,
+              "DMPA_parts_by_mass": 5,
+              "bismuth_catalyst_parts_by_mass": 0.2,
+              "TEA_parts_by_mass": 3,
+              "IPDA_parts_by_mass": 2,
+              "water_parts_by_mass": 200
+            },
+            "blocks": [
+              "BLK-D99F931FA2767201A7CF",
+              "BLK-2D28014D9F2A50FC5336"
+            ]
+          },
+          {
+            "values": {
+              "co2_polyol_theoretical_molar_mass_g_mol": 3000,
+              "co2_polyol_hydroxyl_value_mg_KOH_per_g": 37.81,
+              "co2_polyol_carbonate_mol_pct": 29.88
+            },
+            "blocks": [
+              "BLK-D99F931FA2767201A7CF",
+              "BLK-2D28014D9F2A50FC5336",
+              "BLK-0FFE932A1A4CC2C5FDD3",
+              "BLK-A323A7075DA400C0F22E",
+              "BLK-5D29D4F0BDBE0882B25E",
+              "BLK-559C6A035F8F167C1CA6"
+            ],
+            "visual_locator": {
+              "pdf_page": 7,
+              "locator": "表2及续表，二氧化碳基多元醇2列，[0057]–[0058]",
+              "bbox_fraction": [
+                0.18,
+                0.07,
+                0.89,
+                0.47
+              ]
+            }
+          }
+        ],
+        "对比例5": [
+          {
+            "values": {
+              "PPG3000_parts_by_mass": 100,
+              "IPDI_parts_by_mass": 25,
+              "DMPA_parts_by_mass": 5,
+              "bismuth_catalyst_parts_by_mass": 0.2,
+              "TEA_parts_by_mass": 3,
+              "IPDA_parts_by_mass": 2,
+              "water_parts_by_mass": 200
+            },
+            "blocks": [
+              "BLK-44CAB6AAADC142246C21",
+              "BLK-D8E8E8E750044CD9EDD3"
+            ]
+          }
+        ],
+        "对比例6": [
+          {
+            "values": {
+              "PBA3000_parts_by_mass": 100,
+              "IPDI_parts_by_mass": 25,
+              "DMPA_parts_by_mass": 5,
+              "bismuth_catalyst_parts_by_mass": 0.2,
+              "TEA_parts_by_mass": 3,
+              "IPDA_parts_by_mass": 2,
+              "water_parts_by_mass": 200
+            },
+            "blocks": [
+              "BLK-FFD97AE74364BC28AABC",
+              "BLK-8A599F6E491629F9B525"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

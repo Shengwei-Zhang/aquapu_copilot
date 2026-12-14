@@ -92,8 +92,18 @@ class LiteratureJobBudgetEstimate(BaseModel):
     stage_estimates: list[LiteratureBudgetStageEstimate]
     minimum_cumulative_budget: LiteratureJobBudget
     recommended_cumulative_budget: LiteratureJobBudget
+    estimation_source: Literal["task_graph", "deepseek"] = "task_graph"
+    deepseek_estimated_remaining_budget: LiteratureJobBudget | None = None
+    estimation_usage: dict[str, int] = Field(default_factory=dict)
+    sampled_page_numbers: list[int] = Field(default_factory=list)
+    information_assessment: str | None = None
     estimation_policy: str = "task-derived-full-graph-literature-budget-v2"
     notes: list[str] = Field(default_factory=list)
+
+
+class LiteratureBudgetAssessmentRequest(BaseModel):
+    target_stage: LiteratureTargetStage
+    confirm_real_api: bool = False
 
 
 class LiteratureJobStartRequest(BaseModel):
@@ -114,9 +124,7 @@ class LiteratureJobStartRequest(BaseModel):
             if self.budget is None:
                 raise ValueError("DeepSeek execution requires a cumulative budget")
         elif not self.enforce_cumulative_budget:
-            raise ValueError(
-                "Disabling cumulative budget enforcement requires DeepSeek execution"
-            )
+            raise ValueError("Disabling cumulative budget enforcement requires DeepSeek execution")
         if self.target_stage == LiteratureTargetStage.STAGE4B_AI:
             if self.mode != LiteratureExecutionMode.DEEPSEEK:
                 raise ValueError("stage4b_ai requires DeepSeek execution")
@@ -266,9 +274,7 @@ class LiteratureBatchCreateRequest(BaseModel):
         ):
             raise ValueError("Mock-local batches do not accept provider budgets")
         elif not self.enforce_cumulative_budget:
-            raise ValueError(
-                "Disabling cumulative budget enforcement requires DeepSeek execution"
-            )
+            raise ValueError("Disabling cumulative budget enforcement requires DeepSeek execution")
         if self.target_stage == LiteratureTargetStage.STAGE4B_AI:
             if self.mode != LiteratureExecutionMode.DEEPSEEK:
                 raise ValueError("stage4b_ai requires DeepSeek execution")

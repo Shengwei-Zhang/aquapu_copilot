@@ -46,7 +46,7 @@ dev = [
 include = ["backend*", "frontend*"]
 
 [tool.setuptools.package-data]
-backend = ["templates/*.html"]
+backend = ["templates/*.html", "registry/*.json"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"

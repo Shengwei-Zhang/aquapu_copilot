@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import re
+from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
+from statistics import median
 from typing import Any
 
 import pymupdf
@@ -48,7 +50,7 @@ from backend.services.literature.text_normalization import normalize_text
 
 class PDFLiteratureParser(ParserBase):
     parser_name = "pymupdf-layout"
-    parser_version = "literature-pdf-parser-v2"
+    parser_version = "literature-pdf-parser-v2.1"
     supported_suffixes = frozenset({".pdf"})
 
     def __init__(
@@ -290,16 +292,14 @@ def _extract_tables(
         rows = [["" if value is None else str(value) for value in row] for row in extracted]
         table_id = stable_id("TBL", source.document_id, page_index, table_index)
         raw_table = json.dumps(rows, ensure_ascii=False)
-        flattened_bboxes = list(getattr(table, "cells", ()) or ())
+        table_rows = getattr(table, "rows", ())
         cells: list[SourceTableCell] = []
         width = max((len(row) for row in rows), default=0)
         for row_index, row in enumerate(rows):
             for column_index in range(width):
                 value = row[column_index] if column_index < len(row) else ""
-                flat_index = row_index * width + column_index
-                bbox_value = (
-                    flattened_bboxes[flat_index] if flat_index < len(flattened_bboxes) else None
-                )
+                row_boxes = table_rows[row_index].cells if row_index < len(table_rows) else ()
+                bbox_value = row_boxes[column_index] if column_index < len(row_boxes) else None
                 bbox = [float(item) for item in bbox_value] if bbox_value is not None else None
                 cell_id = stable_id(
                     "CELL",
@@ -369,9 +369,21 @@ _SECTION_HEADING = re.compile(
 )
 
 
+_TABLE_REFERENCE = re.compile(
+    r"^\s*(?:是|为|中(?:的|可见|列出)|列出|给出|显示|表明|说明|可知|所示|shows?\b|lists?\b|"
+    r"presents?\b|summari[sz]es?\b|demonstrates?\b)",
+    re.IGNORECASE,
+)
+
+
+def _is_table_caption(text: str) -> bool:
+    match = _TABLE_CAPTION.match(text)
+    return bool(match and not _TABLE_REFERENCE.match(text[match.end() :]))
+
+
 def _infer_block_type(text: str) -> BlockType:
     compact = " ".join(text.split())
-    if _TABLE_CAPTION.match(compact):
+    if _is_table_caption(compact):
         return BlockType.TABLE_CAPTION
     if _FIGURE_CAPTION.match(compact):
         return BlockType.FIGURE_CAPTION
@@ -391,9 +403,10 @@ def _recover_caption_tables(
 ) -> tuple[list[SourceTable], list[str]]:
     recovered: list[SourceTable] = []
     warnings: list[str] = []
+    rules: list[tuple[float, float, float]] | None = None
     for block_index, item in enumerate(text_blocks):
         caption = str(item[4]).strip()
-        if not _TABLE_CAPTION.match(" ".join(caption.split())):
+        if not _is_table_caption(" ".join(caption.split())):
             continue
         caption_bbox = [
             float(item[0]),
@@ -413,24 +426,59 @@ def _recover_caption_tables(
             float(page.rect.width),
             end_y - 1.0,
         ]
-        if clip[3] <= clip[1] or any(
-            _bbox_overlap_ratio(clip, table.bbox) > 0.8
-            for table in existing
-            if table.bbox is not None
-        ):
-            continue
-        words = [
-            word for word in page.get_text("words", clip=clip, sort=True) if str(word[4]).strip()
-        ]
+        caption_block_id = stable_id(
+            "BLK",
+            source.document_id,
+            page_index,
+            block_index,
+        )
+        table_label = _TABLE_CAPTION.match(" ".join(caption.split()))
+        continuation_group_id = (
+            stable_id(
+                "TBLGRP",
+                source.document_id,
+                table_label.group(0).casefold(),
+            )
+            if table_label
+            else None
+        )
         table_index = table_index_offset + len(recovered)
         table_id = stable_id("TBL", source.document_id, page_index, table_index)
-        cells, row_count, column_count, header_rows, table_bbox = _caption_table_cells(
-            words=words,
-            source=source,
-            page_index=page_index,
-            table_index=table_index,
-            table_id=table_id,
-        )
+        if rules is None:
+            rules = _horizontal_rules(page)
+        ruled = _ruled_table_cells(page, rules, caption_bbox, source, page_index, table_index)
+        table_bbox: list[float] | None
+        if ruled is not None:
+            cells, row_count, column_count, header_rows, table_bbox = ruled
+            matching_tables = [
+                table
+                for table in existing
+                if table.bbox
+                and _bbox_overlap_ratio(table_bbox, table.bbox) > 0.8
+                and _bbox_overlap_ratio(table.bbox, table_bbox) > 0.8
+            ]
+            if len(matching_tables) == 1:
+                native = matching_tables[0]
+                if not native.caption:
+                    native.caption = caption
+                    native.caption_bbox = caption_bbox
+                    native.caption_evidence_id = _evidence_id(caption_block_id)
+                    native.block_id = caption_block_id
+                    native.continuation_group_id = continuation_group_id
+                continue
+        else:
+            if clip[3] <= clip[1] or any(
+                _bbox_overlap_ratio(clip, table.bbox) > 0.8 for table in existing
+            ):
+                continue
+            words = page.get_text("words", clip=clip, sort=True)
+            cells, row_count, column_count, header_rows, table_bbox = _caption_table_cells(
+                words=words,
+                source=source,
+                page_index=page_index,
+                table_index=table_index,
+                table_id=table_id,
+            )
         review_issues: list[str] = []
         if not cells:
             review_issues.append(
@@ -447,22 +495,6 @@ def _recover_caption_tables(
                 for cell in cells
             ],
             ensure_ascii=False,
-        )
-        caption_block_id = stable_id(
-            "BLK",
-            source.document_id,
-            page_index,
-            block_index,
-        )
-        table_label = _TABLE_CAPTION.match(" ".join(caption.split()))
-        continuation_group_id = (
-            stable_id(
-                "TBLGRP",
-                source.document_id,
-                table_label.group(0).casefold(),
-            )
-            if table_label
-            else None
         )
         recovered.append(
             SourceTable(
@@ -481,17 +513,148 @@ def _recover_caption_tables(
                 bbox=table_bbox or clip,
                 header_row_count=header_rows,
                 continuation_group_id=continuation_group_id,
-                is_cross_page_continuation=(
-                    "continued" in caption.casefold()
-                    or "续表" in caption
-                ),
+                is_cross_page_continuation=("continued" in caption.casefold() or "续表" in caption),
                 candidate_origin="caption_bounded_text_geometry",
                 review_issues=review_issues,
-                extraction_method="pymupdf_words_caption_bounded",
+                extraction_method=(
+                    "pymupdf_ruled_text_geometry" if ruled else "pymupdf_words_caption_bounded"
+                ),
                 source_checksum=checksum_text(raw_table or caption),
             )
         )
     return recovered, warnings
+
+
+def _horizontal_rules(page: Any) -> list[tuple[float, float, float]]:
+    """Merge touching segments on one baseline while keeping adjacent columns separate."""
+    by_y: dict[float, list[tuple[float, float]]] = defaultdict(list)
+    for drawing in page.get_drawings():
+        for item in drawing["items"]:
+            if item[0] != "l":
+                continue
+            start, end = item[1:3]
+            if abs(start.y - end.y) <= 0.25:
+                by_y[round(start.y, 1)].append((min(start.x, end.x), max(start.x, end.x)))
+    rules: list[tuple[float, float, float]] = []
+    for y, segments in sorted(by_y.items()):
+        left, right = sorted(segments)[0]
+        for x0, x1 in sorted(segments)[1:]:
+            if x0 > right + 1:
+                rules.append((y, left, right))
+                left, right = x0, x1
+            else:
+                right = max(right, x1)
+        rules.append((y, left, right))
+    return rules
+
+
+def _ruled_table_cells(
+    page: Any,
+    rules: list[tuple[float, float, float]],
+    caption: list[float],
+    source: SourceDocument,
+    page_index: int,
+    table_index: int,
+) -> tuple[list[SourceTableCell], int, int, int, list[float]] | None:
+    """Recover a three-rule table from its own column and native glyph positions."""
+    center = (caption[0] + caption[2]) / 2
+    for top, left, right in rules:
+        if not (caption[3] <= top <= caption[3] + 45 and left < center < right):
+            continue
+        matching = [
+            y for y, x0, x1 in rules if y > top and abs(x0 - left) < 2 and abs(x1 - right) < 2
+        ]
+        if len(matching) < 2 or matching[0] - top > 50:
+            continue
+        header_end, bottom = matching[:2]
+        bounds = [left, top, right, bottom]
+        body_words = page.get_text("words", clip=(left, header_end, right, bottom), sort=True)
+        body = [_word_phrases(row) for row in _word_rows(body_words)]
+        if len(body) < 2:
+            # Repeated full-width borders may be ordinary row dividers in a grid.
+            # Leave those tables to the native table finder.
+            continue
+        if len(body[0]) < 3 or any(len(row) != len(body[0]) for row in body):
+            return [], 0, 0, 0, bounds
+        anchors = [
+            median((cell[0] + cell[2]) / 2 for cell in column) for column in zip(*body, strict=True)
+        ]
+        # Every observed body cell must fit in its own column's band.
+        borders = [left, *((a + b) / 2 for a, b in zip(anchors, anchors[1:], strict=False)), right]
+        if any(
+            cell[0] < borders[col] - 1 or cell[2] > borders[col + 1] + 1
+            for row in body
+            for col, cell in enumerate(row)
+        ):
+            return [], 0, 0, 0, bounds
+        # A partial rule underneath a grouped header marks which columns share its unit.
+        partials = [
+            (y, first, last)
+            for y, first, last in rules
+            if top < y < header_end and left <= first < last <= right
+        ]
+        header_words = page.get_text("words", clip=(left, top, right, header_end), sort=True)
+        buckets: dict[tuple[int, int, int, int], list[Any]] = defaultdict(list)
+        height = 2 if partials else 1
+        for word in header_words:
+            x = (word[0] + word[2]) / 2
+            col = min(range(len(anchors)), key=lambda j: abs(x - anchors[j]))
+            key = (0, col, height, 1)
+            for y, first, last in partials:
+                covered = [j for j, anchor in enumerate(anchors) if first <= anchor <= last]
+                if col in covered:
+                    key = (
+                        (0, covered[0], 1, len(covered))
+                        if (word[1] + word[3]) / 2 < y
+                        else (1, col, 1, 1)
+                    )
+                    break
+            buckets[key].append(word)
+        if not header_words:
+            continue
+        for row_index, row in enumerate(body, start=height):
+            for col, cell in enumerate(row):
+                buckets[row_index, col, 1, 1].append(cell)
+        cells: list[SourceTableCell] = []
+        table_id = stable_id("TBL", source.document_id, page_index, table_index)
+        for (ri, col, row_span, col_span), words in sorted(buckets.items()):
+            raw = " ".join(str(word[4]) for word in words)
+            clean, _ = normalize_text(raw, document_id=source.document_id, page_index=page_index)
+            if re.fullmatch(r"[+-]?\d+\.\s+\d+", clean):
+                clean = re.sub(r"\.\s+", ".", clean)
+            cells.append(
+                SourceTableCell(
+                    cell_id=stable_id("CELL", source.document_id, page_index, table_index, ri, col),
+                    table_id=table_id,
+                    document_id=source.document_id,
+                    page_index=page_index,
+                    row_index=ri,
+                    column_index=col,
+                    row_span=row_span,
+                    column_span=col_span,
+                    raw_text=raw,
+                    cleaned_text=clean,
+                    source_checksum=checksum_text(raw),
+                    bbox=[
+                        min(w[0] for w in words),
+                        min(w[1] for w in words),
+                        max(w[2] for w in words),
+                        max(w[3] for w in words),
+                    ],
+                )
+            )
+        return cells, len(body) + height, len(anchors), height, [left, top, right, bottom]
+    return None
+
+
+def _word_rows(words: list[Any]) -> list[list[Any]]:
+    rows: list[list[Any]] = []
+    for word in words:
+        if not rows or abs(float(word[1]) - float(rows[-1][0][1])) > 2.5:
+            rows.append([word])
+        else:
+            rows[-1].append(word)
+    return rows
 
 
 def _caption_table_cells(
@@ -502,12 +665,7 @@ def _caption_table_cells(
     table_index: int,
     table_id: str,
 ) -> tuple[list[SourceTableCell], int, int, int, list[float] | None]:
-    rows: list[list[Any]] = []
-    for word in words:
-        if not rows or abs(float(word[1]) - float(rows[-1][0][1])) > 2.5:
-            rows.append([word])
-        else:
-            rows[-1].append(word)
+    rows = _word_rows(words)
     phrases = [_word_phrases(row) for row in rows]
     if not phrases:
         return [], 0, 0, 0, None

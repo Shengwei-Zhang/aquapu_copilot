@@ -369,7 +369,7 @@ def _header_path(
     headers = [
         str(cell.raw_text).strip()
         for cell in cells
-        if int(cell.column_index) == column_index
+        if cell.column_index <= column_index < cell.column_index + cell.column_span
         and int(cell.row_index) < min(row_index, max(1, header_row_count))
         and str(cell.raw_text).strip()
     ]
@@ -459,6 +459,7 @@ def _table_roles(
         TablePurpose.TEST_CONDITION: SectionRole.TEST_METHOD,
         TablePurpose.MEASUREMENT: SectionRole.MEASUREMENT_RESULTS,
         TablePurpose.UNRELATED: SectionRole.IRRELEVANT,
+        TablePurpose.UNRESOLVED: SectionRole.AMBIGUOUS,
     }
     return list(dict.fromkeys(mapping[purpose] for purpose in semantic.purposes)) or [
         SectionRole.AMBIGUOUS

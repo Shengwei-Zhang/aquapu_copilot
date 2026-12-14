@@ -13,6 +13,7 @@ from backend.domain.modeling import (
     FormalPropertyGrouping,
     FormalPropertyOptionsResponse,
     ModelCard,
+    ModelDataSource,
     ModelListResponse,
     PropertyAnalyticsResponse,
     PropertyTarget,
@@ -85,11 +86,12 @@ def get_property_analytics(
     target: PropertyTarget,
     session: SessionDependency,
     group_by: Annotated[GroupingField, Query()] = "formulation_family",
+    data_source: Annotated[ModelDataSource, Query()] = "synthetic",
 ) -> PropertyAnalyticsResponse:
     """Return auditable descriptive and correlation analysis."""
 
-    details = ExperimentRepository(session).all_details(source_type="synthetic")
-    return analyze_property(details, target, group_by)
+    details = ExperimentRepository(session).all_details(source_type=data_source)
+    return analyze_property(details, target, group_by, data_source=data_source)
 
 
 @router.post("/models/train", response_model=ModelCard)
@@ -101,7 +103,7 @@ def train_model(
     """Train and persist an exploratory model after baseline comparison."""
 
     try:
-        details = ExperimentRepository(session).all_details(source_type="synthetic")
+        details = ExperimentRepository(session).all_details(source_type=request.data_source)
         card, _ = train_property_model(
             details,
             request,

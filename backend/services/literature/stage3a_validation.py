@@ -291,6 +291,7 @@ def validate_formulation_fact(
     ctx: ValidationContext,
     context_pack_id: str,
     sample_status: CandidateValidationStatus | None,
+    exact_fields_only: bool = False,
 ) -> tuple[CandidateValidationStatus, list[IssueCode], list[str], str | None]:
     """Validate formulation fact.
 
@@ -418,6 +419,14 @@ def validate_formulation_fact(
                 "hallucinated_or_evidence_invalid",
             )
 
+    if exact_fields_only and fact.canonical_field_code is None:
+        codes.append(IssueCode.FIELD_DICTIONARY_MAPPING_UNRESOLVED)
+        return (
+            CandidateValidationStatus.UNMAPPED,
+            codes,
+            [fact.unmapped_reason or "No exact field for the printed formulation quantity."],
+            "evidence_valid_but_unresolved",
+        )
     field_code, basis, unmapped_concept, disposition = resolve_formulation_field_selection(
         model_field_code=model_code_raw,
         material_name_raw=fact.material_name_raw,

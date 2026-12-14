@@ -1,0 +1,345 @@
+[
+  {
+    "document_id": "Pan2007",
+    "geometry": "T",
+    "features": {
+      "coat_weight_min_g_m2": 6,
+      "coat_weight_max_g_m2": 7,
+      "coat_weight_basis": "as reported; dry/wet basis unspecified",
+      "specimen_length_mm": 200,
+      "test_standard": "GB/T 2791-1995"
+    },
+    "locator": "PDF pp.2–3, §§1.2–1.4.3, Tables 1 and 3 (printed pp.11–12)",
+    "source": "https://clsy.njtech.edu.cn/__local/A/86/8F/CECDEB80A4D5C847D1B5E84F2A5_D2FC0598_627A1.pdf",
+    "evidence": "样膜以 PET/PE 双层复合，滚涂至电晕处理薄膜表面，原刊给出乳液涂布量区间 6～7 g/m²。宽度25 mm、长200 mm，参照 GB/T 2791-1995。未注明涂布量的干湿基准。"
+  },
+  {
+    "document_id": "Pan2007",
+    "geometry": "T",
+    "features": {
+      "base_recipe_nco_oh_molar_ratio": 1.3,
+      "base_recipe_carboxyl_wt_pct": 1.2
+    },
+    "locator": "PDF pp.2–3, §1.2 and Tables 1, 3 (printed pp.11–12)",
+    "source": "https://clsy.njtech.edu.cn/__local/A/86/8F/CECDEB80A4D5C847D1B5E84F2A5_D2FC0598_627A1.pdf",
+    "evidence": "§1.2 明列基础乳液 n(NCO)/n(OH)=1.3、羧基质量分数1.2%。表1改变内交联剂，表3改变多元醇配比。两表均未列逐样品另行测定的比值。"
+  },
+  {
+    "document_id": "Pan2007",
+    "geometry": "T",
+    "features": {
+      "polyol": "polyester diol",
+      "polyol_nominal_mw_da": 2556
+    },
+    "locator": "PDF pp.1,3, §§1.1,2.3 Table 3",
+    "source": "https://clsy.njtech.edu.cn/__local/A/86/8F/CECDEB80A4D5C847D1B5E84F2A5_D2FC0598_627A1.pdf",
+    "evidence": "表3全聚酯列，§1.1给出聚酯二元醇 Mn 为2556。",
+    "samples": [
+      "all polyester"
+    ]
+  },
+  {
+    "document_id": "Pan2007",
+    "geometry": "T",
+    "features": {
+      "polyol": "polyether diol",
+      "polyol_nominal_mw_da": 1187
+    },
+    "locator": "PDF pp.1,3, §§1.1,2.3 Table 3",
+    "source": "https://clsy.njtech.edu.cn/__local/A/86/8F/CECDEB80A4D5C847D1B5E84F2A5_D2FC0598_627A1.pdf",
+    "evidence": "表3全聚醚列，§1.1给出聚醚二元醇 Mn 为1187。",
+    "samples": [
+      "all polyether"
+    ]
+  },
+  {
+    "document_id": "Pan2007",
+    "geometry": "T",
+    "features": {
+      "polyol": "polyester diol + polyether diol",
+      "polyester_diol_nominal_mw_da": 2556,
+      "polyether_diol_nominal_mw_da": 1187
+    },
+    "locator": "PDF pp.1,3, §§1.1,2.3 Table 3",
+    "source": "https://clsy.njtech.edu.cn/__local/A/86/8F/CECDEB80A4D5C847D1B5E84F2A5_D2FC0598_627A1.pdf",
+    "evidence": "表3中间列按聚酯/聚醚2:1摩尔比配合，§1.1分别列两个牌号的数均分子量。",
+    "samples": [
+      "polyester/polyether 2:1"
+    ]
+  },
+  {
+    "document_id": "LIT-32A2EE2FA5FB",
+    "geometry": "T",
+    "features": {
+      "coat_weight_basis": "as reported; dry/wet basis unspecified",
+      "test_peel_travel_mm": 100,
+      "substrate_surface_treatment": "corona",
+      "substrate_corona_voltage_v": 110,
+      "substrate_corona_passes_min": 1,
+      "substrate_corona_passes_max": 2,
+      "coat_sides": 1
+    },
+    "locator": "PDF p.45, §3.1(3), sample preparation steps a–g",
+    "source": "data/real_data/literature/用于软包装的水性聚氨酯—丙烯酸酯胶黏剂的制备和应用_马超.pdf",
+    "evidence": "上胶量报告2.5 g/m²，正文未标湿基或干基。110 V电晕1–2次，复合时记录压合和温度，T剥离测量长度100 mm，每种接头只有BOPP或PET一侧上胶。"
+  },
+  {
+    "document_id": "LIT-75B95F7E59B0",
+    "geometry": "T",
+    "features": {
+      "polyol_nominal_mw_da": 1000,
+      "polyol_hydroxyl_number_mg_koh_g": 112
+    },
+    "locator": "PDF pp.27–29, 53–55, 69–73, Tables 2-1, 3-3 and 4-1; §§2.2.3,3.2.3,4.2.3",
+    "source": "data/real_data/literature/水性聚氨酯鞋用胶黏剂的放大研究及改性探索_罗韦逊.pdf",
+    "evidence": "各系列列明的软段原料是 PCL1000 与 PTMG1000，或 PTMG1000。两个聚合二醇的名义分子量均为1000，羟值均记录为112 mg KOH/g。"
+  },
+  {
+    "document_id": "LIT-75B95F7E59B0",
+    "geometry": "T",
+    "features": {
+      "test_standard": "GB/T 2791-1995"
+    },
+    "locator": "PDF p.31 §2.2.5.5, p.55 §3.2.5, p.74 §4.2.4.6",
+    "source": "data/real_data/literature/水性聚氨酯鞋用胶黏剂的放大研究及改性探索_罗韦逊.pdf",
+    "evidence": "论文规定T剥离参照 GB/T 2791-1995。章节3和4回指同一测试方法。"
+  },
+  {
+    "document_id": "LIT-D2F731304021",
+    "geometry": "T",
+    "features": {
+      "polyol_nominal_mw_da": 1000
+    },
+    "locator": "PDF pp.49–50,75–76, Tables 3-1,4-1 and preparation of the PUA and glucose-modified series",
+    "source": "data/real_data/literature/高含固量阴离子水性聚氨酯鞋用胶黏剂的制备及其黏结和成膜作用机理研究_王磊.pdf",
+    "evidence": "表3-1列出PCL的数均分子量1000；第4章明确采用PCL1000。"
+  },
+  {
+    "document_id": "Tounici2020_GO_stage",
+    "geometry": "T",
+    "features": {
+      "coat_wet_mass_per_strip_g": 0.9,
+      "coat_sides": 2,
+      "substrate_surface_treatment": "solvent wipe",
+      "coat_application_method": "brush"
+    },
+    "locator": "Methods §2.3.3, T-peel tests of plasticized PVC joints, paragraph before Figure 2",
+    "source": "https://www.mdpi.com/1996-1944/13/13/2899",
+    "evidence": "两条增塑PVC均经丁酮擦拭并以刷子各施加0.90 g水分散体，再让水分挥发。"
+  },
+  {
+    "document_id": "Tounici2021_GO_surface",
+    "geometry": "T",
+    "features": {
+      "coat_wet_mass_per_strip_g": 0.9,
+      "coat_sides": 2,
+      "substrate_surface_treatment": "solvent wipe",
+      "coat_application_method": "brush",
+      "specimen_length_mm": 150,
+      "specimen_thickness_mm": 5
+    },
+    "locator": "Methods, T-peel tests of plasticized PVC/PUD adhesive/plasticized PVC joints, Fig.3",
+    "source": "https://www.mdpi.com/1996-1944/14/16/4377",
+    "evidence": "每条增塑PVC试样150×30×5 mm，擦洗后两面各自刷涂0.9 g分散体。原文未给实际涂胶面积。"
+  },
+  {
+    "document_id": "LIT-32A2EE2FA5FB",
+    "geometry": "T",
+    "features": {
+      "pud_seed_dispersion_feed_g": 1471.2,
+      "ba_feed_g": 421,
+      "aa_feed_g": 11.6,
+      "mma_feed_g": 144.2,
+      "target_solids_wt_pct": 40.7
+    },
+    "locator": "PDF p.31, Table 2.6, rows PUD, BA, AA, MMA and whole batch",
+    "source": "data/real_data/literature/用于软包装的水性聚氨酯—丙烯酸酯胶黏剂的制备和应用_马超.pdf",
+    "evidence": "依次按原表“质量/g”读取种子分散体、丙烯酸丁酯、丙烯酸及甲基丙烯酸甲酯的投料。全反应体系的浓度依原表配方合计。",
+    "samples": [
+      "PUA-2"
+    ]
+  },
+  {
+    "document_id": "LIT-32A2EE2FA5FB",
+    "geometry": "T",
+    "features": {
+      "pud_seed_dispersion_feed_g": 720.9,
+      "ba_feed_g": 631.5,
+      "aa_feed_g": 17.3,
+      "mma_feed_g": 216.3,
+      "target_solids_wt_pct": 40.9
+    },
+    "locator": "PDF p.35, Table 2.8, rows PUD, BA, AA, MMA and whole batch",
+    "source": "data/real_data/literature/用于软包装的水性聚氨酯—丙烯酸酯胶黏剂的制备和应用_马超.pdf",
+    "evidence": "依次按原表“质量/g”读取种子分散体、丙烯酸丁酯、丙烯酸及甲基丙烯酸甲酯的投料。全反应体系的浓度依原表配方合计。",
+    "samples": [
+      "PUA-3"
+    ]
+  },
+  {
+    "document_id": "LIT-32A2EE2FA5FB",
+    "geometry": "T",
+    "features": {
+      "pud_seed_dispersion_feed_g": 2152,
+      "ba_feed_g": 210.5,
+      "aa_feed_g": 5.8,
+      "mma_feed_g": 72.1,
+      "target_solids_wt_pct": 40.9
+    },
+    "locator": "PDF p.38, Table 2.9, rows PUD, BA, AA, MMA and whole batch",
+    "source": "data/real_data/literature/用于软包装的水性聚氨酯—丙烯酸酯胶黏剂的制备和应用_马超.pdf",
+    "evidence": "依次按原表“质量/g”读取种子分散体、丙烯酸丁酯、丙烯酸及甲基丙烯酸甲酯的投料。全反应体系的浓度依原表配方合计。",
+    "samples": [
+      "PUA-4"
+    ]
+  },
+  {
+    "document_id": "epoly2016",
+    "geometry": "T",
+    "features": {
+      "uh420_wt_pct_on_cwpua": 1.5,
+      "arf40_wt_pct_on_cwpua": 5,
+      "substrate_upper": "synthetic leather",
+      "substrate_sole": "EVA",
+      "coat_sides": 1,
+      "coat_application_method": "brush",
+      "prebond_dry_temp_c": 60,
+      "prebond_dry_time_h": 0.08333333333333333,
+      "press_roller_passes": 2
+    },
+    "locator": "§§2.4–2.6, application and T-peel of the synthetic leather/EVA joint; Table 3",
+    "source": "https://doi.org/10.1515/epoly-2016-0005",
+    "evidence": "UH420和ARF40的加入量均以C-WPUA为基准。合成革与EVA鞋底均施底涂，胶黏剂刷在鞋底；60 °C烘5 min后辊压两次。"
+  },
+  {
+    "document_id": "LIT-1FD06F3292B3",
+    "geometry": "T",
+    "features": {
+      "polyol_nominal_mw_da": 3000,
+      "hdi_mmol": 120,
+      "pba_mmol": 60,
+      "ipdi_mmol": 120,
+      "bdo_mmol": 60,
+      "tmp_mmol": 27,
+      "dmpa_mmol": 35,
+      "prepolymer_initial_nco_oh_molar_ratio": 2,
+      "prepolymer_temp_c": 80,
+      "prepolymer_time_h": 2,
+      "emulsification_rpm": 2500,
+      "prebond_dry_temp_c": 25,
+      "prebond_dry_time_h": 0.08333333333333333,
+      "specimen_length_mm": 100,
+      "coat_application_method": "brush"
+    },
+    "locator": "PDF p.3, §§2.1–2.2 (Table 1 and waterborne PU synthesis); p.4, T-peeling strength tests",
+    "source": "data/real_data/literature/bao2016.pdf",
+    "evidence": "§2.2披露同一基础分散体的全部主要摩尔数。首步投料HDI 120 mmol与PBA二元醇60 mmol，两者均双官能，首步NCO/OH为2.0。随后另投IPDI、羟基扩链剂与DMPA；此首步值仅用于同口径比较。"
+  },
+  {
+    "document_id": "LIT-D2F731304021",
+    "geometry": "T",
+    "features": {
+      "test_standard": "GB/T 3903.39-2008",
+      "activation_temp_min_c": 60,
+      "activation_temp_max_c": 70,
+      "activation_time_min_min": 20,
+      "activation_time_max_min": 30,
+      "press_time_min": 0.3333333333333333
+    },
+    "locator": "PDF p.37 §2.3.7; p.54 §3.3.9 and p.80 §4.3.3.1 direct readers to the peel method",
+    "source": "data/real_data/literature/高含固量阴离子水性聚氨酯鞋用胶黏剂的制备及其黏结和成膜作用机理研究_王磊.pdf",
+    "evidence": "统一制样流程是在60–70 °C鼓风箱烘20–30 min后热压20 s。文中提到多种基材组合，具体配方行未逐一注明，基材组合继续留空。"
+  },
+  {
+    "document_id": "LIT-D2F731304021",
+    "geometry": "T",
+    "features": {
+      "condition_time_h": 24,
+      "conditioning_environment": "room temperature"
+    },
+    "locator": "PDF p.37 §2.3.7, final adhesion measurement and §4.3.3.1",
+    "source": "data/real_data/literature/高含固量阴离子水性聚氨酯鞋用胶黏剂的制备及其黏结和成膜作用机理研究_王磊.pdf",
+    "evidence": "葡萄糖系列关联到终粘读数。热压后室温放置24 h测试，报出的1440 min换算为24 h。",
+    "samples": [
+      "WPU，w(glucose)=0%",
+      "WPU，w(glucose)=2.01%",
+      "WPU，w(glucose)=4.68%"
+    ]
+  },
+  {
+    "document_id": "LIT-360CC39B8DE3",
+    "geometry": "T",
+    "features": {
+      "mwpu_initial_nco_oh_molar_ratio": 1.8,
+      "mwpu_prepolymer_temp_c": 80,
+      "mwpu_prepolymer_time_h": 2
+    },
+    "locator": "PDF pp.25–26,39,60,64–65, §§2.1–2.2,3.2 and 4.1.2",
+    "source": "data/real_data/literature/水性聚氨酯改性明胶胶黏剂的制备及其性能研究_赵文莹.pdf",
+    "evidence": "自制MWPU先以IPDI和PTMG预聚，R为该投料步骤的NCO/OH。§3.2给出所用MWPU为1.8，章节4以最优自制胶复配。这个比值仅描述其中的MWPU组分。",
+    "samples": [
+      "MWPU-FGE/GE",
+      "万能胶与MWPU-FGE/GE 2:1；35°C",
+      "氯丁-酚醛型胶与MWPU-FGE/GE 2:1；45°C"
+    ]
+  },
+  {
+    "document_id": "Kim2005",
+    "geometry": "T",
+    "features": {
+      "trifunctional_nco_hardener_wt_pct_as_reported": 0.45,
+      "coat_application_method": "brush",
+      "coat_sides": 2
+    },
+    "locator": "PDF pp.3–4 (printed pp.1963–64), §Characterizations, T-peel procedure",
+    "source": "https://his.pusan.ac.kr/sites/kimslab/download/2005-4.pdf",
+    "evidence": "两种母体分散体及其复配样均使用0.45 wt%三官能异氰酸酯固化剂，并将胶黏剂刷在经处理的两条橡胶上。"
+  },
+  {
+    "document_id": "Kim2005",
+    "geometry": "T",
+    "features": {
+      "polyol": "poly(tetramethylene adipate) glycol",
+      "polyol_nominal_mw_da": 4000
+    },
+    "locator": "PDF pp.1–3 (printed pp.1961–63), Materials and Tables I–II",
+    "source": "https://his.pusan.ac.kr/sites/kimslab/download/2005-4.pdf",
+    "evidence": "两种纯母体配方只使用各自的聚酯二元醇，Mn来自材料声明或表I，摩尔数取表II对应单元格。",
+    "samples": [
+      "PAD"
+    ]
+  },
+  {
+    "document_id": "Kim2005",
+    "geometry": "T",
+    "features": {
+      "polyol": "poly(2,4-diethyl-1,5-pentamethylene adipate) glycol",
+      "polyol_nominal_mw_da": 1078.8
+    },
+    "locator": "PDF pp.1–3 (printed pp.1961–63), Materials and Tables I–II",
+    "source": "https://his.pusan.ac.kr/sites/kimslab/download/2005-4.pdf",
+    "evidence": "两种纯母体配方只使用各自的聚酯二元醇，Mn来自材料声明或表I，摩尔数取表II对应单元格。",
+    "samples": [
+      "DAD"
+    ]
+  },
+  {
+    "document_id": "Kim2005",
+    "geometry": "T",
+    "features": {
+      "polyol": "PTAd-based PU + PDPAd-based PU (emulsion blend)",
+      "ptad_nominal_mw_da": 4000,
+      "pdpad_mn_da": 1078.8
+    },
+    "locator": "PDF pp.1–3, Materials and Tables I–II; emulsion blending paragraph",
+    "source": "https://his.pusan.ac.kr/sites/kimslab/download/2005-4.pdf",
+    "evidence": "五种中间配方来自两种先独立合成的分散体，保留各组分多元醇信息。两种输入树脂各自的聚酯多元醇分子量不同。",
+    "samples": [
+      "PD91",
+      "PD73",
+      "PD55",
+      "PD37",
+      "PD19"
+    ]
+  }
+]

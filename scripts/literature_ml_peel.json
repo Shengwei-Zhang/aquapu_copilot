@@ -1,0 +1,4046 @@
+{
+  "studies": {
+    "32a2ee2fa5fb828ff85029b431df99105b5797355bb484be62b0335e0d0b04dd": {
+      "rules": [
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PA"
+            ],
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.3 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 0:100。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 0,
+            "pa_emulsion_feed_wt_pct": 100
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-1/PA=25/75"
+            ],
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.3 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 25:75。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 25,
+            "pa_emulsion_feed_wt_pct": 75
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-1/PA=50/50"
+            ],
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.3 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 50:50。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 50,
+            "pa_emulsion_feed_wt_pct": 50
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-1/PA=75/25"
+            ],
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.3 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 75:25。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 75,
+            "pa_emulsion_feed_wt_pct": 25
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-1/PA=100/0"
+            ],
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.3 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 100:0。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 100,
+            "pa_emulsion_feed_wt_pct": 0
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-2/PA=25/75"
+            ],
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.5 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 25:75。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 25,
+            "pa_emulsion_feed_wt_pct": 75
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-2/PA=50/50"
+            ],
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.5 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 50:50。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 50,
+            "pa_emulsion_feed_wt_pct": 50
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-2/PA=75/25"
+            ],
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.5 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 75:25。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 75,
+            "pa_emulsion_feed_wt_pct": 25
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-2/PA=100/0"
+            ],
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.5 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 100:0。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 100,
+            "pa_emulsion_feed_wt_pct": 0
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-3/PA=25/75"
+            ],
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 49,
+          "locator": "表3.7 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 25:75。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 25,
+            "pa_emulsion_feed_wt_pct": 75
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-3/PA=50/50"
+            ],
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 49,
+          "locator": "表3.7 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 50:50。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 50,
+            "pa_emulsion_feed_wt_pct": 50
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-3/PA=75/25"
+            ],
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 49,
+          "locator": "表3.7 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 75:25。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 75,
+            "pa_emulsion_feed_wt_pct": 25
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-3/PA=100/0"
+            ],
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 49,
+          "locator": "表3.7 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 100:0。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 100,
+            "pa_emulsion_feed_wt_pct": 0
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 45,
+          "locator": "§3.3 乳液的 T 型剥离强度，步骤 a–g",
+          "basis": "分别将 BOPP/VMCPP 或 PET/PE40 复合，每种结构在剥离表标题再次标明。",
+          "features": {
+            "substrate_pair": "BOPP/VMCPP"
+          }
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "PA"
+            ],
+            "substrate": [
+              "BOPP/VMCPP"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.5 + 3.7",
+          "basis": "各 PUD/PA 系列的 0/100 同为纯 PA 对照，多个表复列同一结构上的剥离值。",
+          "features": {},
+          "repeat": true
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PA"
+            ],
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.4 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 0:100。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 0,
+            "pa_emulsion_feed_wt_pct": 100
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-1/PA=25/75"
+            ],
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.4 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 25:75。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 25,
+            "pa_emulsion_feed_wt_pct": 75
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-1/PA=50/50"
+            ],
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.4 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 50:50。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 50,
+            "pa_emulsion_feed_wt_pct": 50
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-1/PA=75/25"
+            ],
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.4 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 75:25。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 75,
+            "pa_emulsion_feed_wt_pct": 25
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-1/PA=100/0"
+            ],
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 48,
+          "locator": "表3.4 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 100:0。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 100,
+            "pa_emulsion_feed_wt_pct": 0
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-2/PA=25/75"
+            ],
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 49,
+          "locator": "表3.6 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 25:75。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 25,
+            "pa_emulsion_feed_wt_pct": 75
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-2/PA=50/50"
+            ],
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 49,
+          "locator": "表3.6 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 50:50。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 50,
+            "pa_emulsion_feed_wt_pct": 50
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-2/PA=75/25"
+            ],
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 49,
+          "locator": "表3.6 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 75:25。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 75,
+            "pa_emulsion_feed_wt_pct": 25
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-2/PA=100/0"
+            ],
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 49,
+          "locator": "表3.6 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 100:0。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 100,
+            "pa_emulsion_feed_wt_pct": 0
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-3/PA=25/75"
+            ],
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 50,
+          "locator": "表3.8 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 25:75。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 25,
+            "pa_emulsion_feed_wt_pct": 75
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-3/PA=50/50"
+            ],
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 50,
+          "locator": "表3.8 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 50:50。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 50,
+            "pa_emulsion_feed_wt_pct": 50
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-3/PA=75/25"
+            ],
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 50,
+          "locator": "表3.8 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 75:25。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 75,
+            "pa_emulsion_feed_wt_pct": 25
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-3/PA=100/0"
+            ],
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 50,
+          "locator": "表3.8 的 PUD:PA (w/w) 列",
+          "basis": "PUD 与 PA 乳液的投料质量比为 100:0。作为投料比例保留，未换算树脂干重。",
+          "features": {
+            "pud_emulsion_feed_wt_pct": 100,
+            "pa_emulsion_feed_wt_pct": 0
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 45,
+          "locator": "§3.3 乳液的 T 型剥离强度，步骤 a–g",
+          "basis": "分别将 BOPP/VMCPP 或 PET/PE40 复合，每种结构在剥离表标题再次标明。",
+          "features": {
+            "substrate_pair": "PET/PE40"
+          }
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "PA"
+            ],
+            "substrate": [
+              "PET/PE40"
+            ]
+          },
+          "pdf_page": 49,
+          "locator": "表3.6 + 3.8",
+          "basis": "各 PUD/PA 系列的 0/100 同为纯 PA 对照，多个表复列同一结构上的剥离值。",
+          "features": {},
+          "repeat": true
+        },
+        {
+          "role": "method",
+          "match": {},
+          "pdf_page": 45,
+          "locator": "§3.3 T 型剥离方法 a–g",
+          "basis": "140 华氏度相当于 60°C。复合压力 2.0 MPa，涂布 2.5 g/m²，50°C 固化 2–5 天，条宽 15 mm，速度 250 mm/min。",
+          "features": {
+            "peel_geometry": "T",
+            "test_rate_mm_min": 250,
+            "specimen_width_mm": 15,
+            "coat_weight_g_m2": 2.5,
+            "lamination_temp_c": 60,
+            "press_pressure_mpa": 2,
+            "cure_temp_c": 50,
+            "cure_time_h_min": 48,
+            "cure_time_h_max": 120
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-1/PA=25/75",
+              "PUD-1/PA=50/50",
+              "PUD-1/PA=75/25",
+              "PUD-1/PA=100/0"
+            ]
+          },
+          "pdf_page": 50,
+          "locator": "表3.8 下段、p23 表2.1、p34 §2.6.2",
+          "basis": "PUD-1、PUD-2 采用 IPDI，PUD-3 以 MDI 为硬段。",
+          "features": {
+            "diisocyanate": "IPDI"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-1/PA=25/75",
+              "PUD-1/PA=50/50",
+              "PUD-1/PA=75/25",
+              "PUD-1/PA=100/0"
+            ]
+          },
+          "pdf_page": 23,
+          "locator": "表2.1 原料与试剂",
+          "basis": "PUD-1 的商用聚氨酯分散体为 BAYDERM 51UD。此处保留实际投料品种。",
+          "features": {
+            "input_pud_grade": "BAYDERM 51UD"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-1/PA=25/75",
+              "PUD-1/PA=50/50",
+              "PUD-1/PA=75/25"
+            ]
+          },
+          "pdf_page": 47,
+          "locator": "§3.4 及 pp48–50 各共混系列表题",
+          "basis": "以 PUD 和 PA 胶黏剂物理共混。",
+          "features": {
+            "adhesive_preparation": "physical blend"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-2/PA=25/75",
+              "PUD-2/PA=50/50",
+              "PUD-2/PA=75/25",
+              "PUD-2/PA=100/0",
+              "PUA-2"
+            ]
+          },
+          "pdf_page": 50,
+          "locator": "表3.8 下段、p23 表2.1、p34 §2.6.2",
+          "basis": "PUD-1、PUD-2 采用 IPDI，PUD-3 以 MDI 为硬段。",
+          "features": {
+            "diisocyanate": "IPDI"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-2/PA=25/75",
+              "PUD-2/PA=50/50",
+              "PUD-2/PA=75/25",
+              "PUD-2/PA=100/0",
+              "PUA-2"
+            ]
+          },
+          "pdf_page": 23,
+          "locator": "表2.1 原料与试剂",
+          "basis": "PUD-2 的商用聚氨酯分散体为 BAYDERM 91UD。此处保留实际投料品种。",
+          "features": {
+            "input_pud_grade": "BAYDERM 91UD"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-2/PA=25/75",
+              "PUD-2/PA=50/50",
+              "PUD-2/PA=75/25"
+            ]
+          },
+          "pdf_page": 47,
+          "locator": "§3.4 及 pp48–50 各共混系列表题",
+          "basis": "以 PUD 和 PA 胶黏剂物理共混。",
+          "features": {
+            "adhesive_preparation": "physical blend"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-3/PA=25/75",
+              "PUD-3/PA=50/50",
+              "PUD-3/PA=75/25",
+              "PUD-3/PA=100/0",
+              "PUA-3",
+              "PUA-4"
+            ]
+          },
+          "pdf_page": 50,
+          "locator": "表3.8 下段、p23 表2.1、p34 §2.6.2",
+          "basis": "PUD-1、PUD-2 采用 IPDI，PUD-3 以 MDI 为硬段。",
+          "features": {
+            "diisocyanate": "MDI"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-3/PA=25/75",
+              "PUD-3/PA=50/50",
+              "PUD-3/PA=75/25",
+              "PUD-3/PA=100/0",
+              "PUA-3",
+              "PUA-4"
+            ]
+          },
+          "pdf_page": 34,
+          "locator": "§2.6.2 PUD-3 种子原料",
+          "basis": "PUD-3 的羟基原料为混合型聚醚多元醇。",
+          "features": {
+            "polyol": "mixed polyether polyols"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUD-3/PA=25/75",
+              "PUD-3/PA=50/50",
+              "PUD-3/PA=75/25"
+            ]
+          },
+          "pdf_page": 47,
+          "locator": "§3.4 及 pp48–50 各共混系列表题",
+          "basis": "以 PUD 和 PA 胶黏剂物理共混。",
+          "features": {
+            "adhesive_preparation": "physical blend"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA-2"
+            ]
+          },
+          "pdf_page": 40,
+          "locator": "表2.10 最右列，p44 本章小结",
+          "basis": "合成投料 PUD:丙烯酸酯单体=50:50（w:w）。PUA-2 采用种子溶胀，PUA-3/4 采用核壳乳液聚合。",
+          "features": {
+            "pud_to_acrylate_feed_wt_pct_of_pair": 50,
+            "adhesive_preparation": "seed swelling polymerization"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA-3"
+            ]
+          },
+          "pdf_page": 40,
+          "locator": "表2.10 最右列，p44 本章小结",
+          "basis": "合成投料 PUD:丙烯酸酯单体=25:75（w:w）。PUA-2 采用种子溶胀，PUA-3/4 采用核壳乳液聚合。",
+          "features": {
+            "pud_to_acrylate_feed_wt_pct_of_pair": 25,
+            "adhesive_preparation": "core-shell emulsion polymerization"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA-4"
+            ]
+          },
+          "pdf_page": 40,
+          "locator": "表2.10 最右列，p44 本章小结",
+          "basis": "合成投料 PUD:丙烯酸酯单体=75:25（w:w）。PUA-2 采用种子溶胀，PUA-3/4 采用核壳乳液聚合。",
+          "features": {
+            "pud_to_acrylate_feed_wt_pct_of_pair": 75,
+            "adhesive_preparation": "core-shell emulsion polymerization"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PA"
+            ]
+          },
+          "pdf_page": 23,
+          "locator": "表2.1 与 p26 §2.4.1",
+          "basis": "PA 对照为陶氏水性聚丙烯酸酯乳液。",
+          "features": {
+            "binder_class": "polyacrylate dispersion"
+          }
+        }
+      ],
+      "measurements": [
+        {
+          "pdf_page": 48,
+          "locator": "表3.3，T 型剥离强度列",
+          "source_unit": "N/15mm",
+          "columns": [
+            {
+              "substrate": "BOPP/VMCPP"
+            }
+          ],
+          "samples": {
+            "PA": [
+              1.21
+            ],
+            "PUD-1/PA=25/75": [
+              1.13
+            ],
+            "PUD-1/PA=50/50": [
+              1.01
+            ],
+            "PUD-1/PA=75/25": [
+              0.85
+            ],
+            "PUD-1/PA=100/0": [
+              0.49
+            ]
+          }
+        },
+        {
+          "pdf_page": 48,
+          "locator": "表3.5，T 型剥离强度列",
+          "source_unit": "N/15mm",
+          "columns": [
+            {
+              "substrate": "BOPP/VMCPP"
+            }
+          ],
+          "samples": {
+            "PUD-2/PA=25/75": [
+              0.91
+            ],
+            "PUD-2/PA=50/50": [
+              0.52
+            ],
+            "PUD-2/PA=75/25": [
+              0.45
+            ],
+            "PUD-2/PA=100/0": [
+              0.1
+            ]
+          }
+        },
+        {
+          "pdf_page": 49,
+          "locator": "表3.7，T 型剥离强度列",
+          "source_unit": "N/15mm",
+          "columns": [
+            {
+              "substrate": "BOPP/VMCPP"
+            }
+          ],
+          "samples": {
+            "PUD-3/PA=25/75": [
+              1.35
+            ],
+            "PUD-3/PA=50/50": [
+              1.1
+            ],
+            "PUD-3/PA=75/25": [
+              0.96
+            ],
+            "PUD-3/PA=100/0": [
+              0.18
+            ]
+          }
+        },
+        {
+          "pdf_page": 50,
+          "locator": "表3.9，T 型剥离强度列",
+          "source_unit": "N/15mm",
+          "columns": [
+            {
+              "substrate": "BOPP/VMCPP"
+            }
+          ],
+          "samples": {
+            "PUA-2": [
+              0.61
+            ],
+            "PUA-3": [
+              1.5
+            ],
+            "PUA-4": [
+              1.2
+            ]
+          }
+        },
+        {
+          "pdf_page": 48,
+          "locator": "表3.4，T 型剥离强度列",
+          "source_unit": "N/15mm",
+          "columns": [
+            {
+              "substrate": "PET/PE40"
+            }
+          ],
+          "samples": {
+            "PA": [
+              1.47
+            ],
+            "PUD-1/PA=25/75": [
+              1.93
+            ],
+            "PUD-1/PA=50/50": [
+              2.26
+            ],
+            "PUD-1/PA=75/25": [
+              2.37
+            ],
+            "PUD-1/PA=100/0": [
+              2.5
+            ]
+          }
+        },
+        {
+          "pdf_page": 49,
+          "locator": "表3.6，T 型剥离强度列",
+          "source_unit": "N/15mm",
+          "columns": [
+            {
+              "substrate": "PET/PE40"
+            }
+          ],
+          "samples": {
+            "PUD-2/PA=25/75": [
+              2.05
+            ],
+            "PUD-2/PA=50/50": [
+              2.09
+            ],
+            "PUD-2/PA=75/25": [
+              2.12
+            ],
+            "PUD-2/PA=100/0": [
+              2.48
+            ]
+          }
+        },
+        {
+          "pdf_page": 50,
+          "locator": "表3.8，T 型剥离强度列",
+          "source_unit": "N/15mm",
+          "columns": [
+            {
+              "substrate": "PET/PE40"
+            }
+          ],
+          "samples": {
+            "PUD-3/PA=25/75": [
+              1.55
+            ],
+            "PUD-3/PA=50/50": [
+              1.59
+            ],
+            "PUD-3/PA=75/25": [
+              1.84
+            ],
+            "PUD-3/PA=100/0": [
+              2.74
+            ]
+          }
+        },
+        {
+          "pdf_page": 51,
+          "locator": "表3.10，T 型剥离强度列",
+          "source_unit": "N/15mm",
+          "columns": [
+            {
+              "substrate": "PET/PE40"
+            }
+          ],
+          "samples": {
+            "PUA-2": [
+              2.3
+            ],
+            "PUA-3": [
+              2.87
+            ],
+            "PUA-4": [
+              2.61
+            ]
+          }
+        }
+      ]
+    },
+    "75b95f7e59b0a2fa480f104b66a888d63f0a69484089dd58c3b1cdd86ce8b342": {
+      "rules": [
+        {
+          "role": "method",
+          "match": {
+            "substrate": [
+              "真皮/真皮"
+            ]
+          },
+          "pdf_page": 31,
+          "locator": "§2.2.5.5，pp47、58、85 表头",
+          "basis": "各结果表均指定 真皮/真皮。",
+          "features": {
+            "substrate_pair": "真皮/真皮"
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "substrate": [
+              "PU革/PU革"
+            ]
+          },
+          "pdf_page": 31,
+          "locator": "§2.2.5.5，pp47、58、85 表头",
+          "basis": "各结果表均指定 PU革/PU革。",
+          "features": {
+            "substrate_pair": "PU革/PU革"
+          }
+        },
+        {
+          "role": "method",
+          "match": {},
+          "pdf_page": 31,
+          "locator": "§2.2.5.5；p55 §3.2.5、p74 §4.2.4.6 交叉引用",
+          "basis": "GB/T 2791-1995；80°C 活化至胶膜刚好透明，贴合并加压。",
+          "features": {
+            "peel_geometry": "T",
+            "activation_temp_c": 80
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "test_stage": [
+              "初粘力"
+            ]
+          },
+          "pdf_page": 31,
+          "locator": "§2.2.5.5 初粘试样",
+          "basis": "粘接后在 80°C 再烘15分钟，测试初粘力。",
+          "features": {
+            "test_stage": "initial",
+            "postbond_oven_temp_c": 80,
+            "postbond_oven_time_min": 15
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "test_stage": [
+              "终粘力"
+            ]
+          },
+          "pdf_page": 31,
+          "locator": "§2.2.5.5 终粘试样",
+          "basis": "粘接后在80°C再烘1小时，低温冷冻15分钟，室温干燥环境放3天。",
+          "features": {
+            "test_stage": "final",
+            "postbond_oven_temp_c": 80,
+            "postbond_oven_time_min": 60,
+            "freeze_time_min": 15,
+            "condition_time_h": 72,
+            "conditioning_environment": "ambient dry"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPUNS 200mL",
+              "WPUNS 1L",
+              "WPUNS 2L",
+              "WPUNS 10L",
+              "WPUNS 20L",
+              "WPUNS/BWP-3",
+              "WPUNS/BWP-6",
+              "WPUNS/BWP-9",
+              "WPUNS/BWP-12"
+            ]
+          },
+          "pdf_page": 28,
+          "locator": "§2.2.3（p29 续）、p50 本章小结、p55 §3.2.4",
+          "basis": "WPUNS 由 PCL1000、PTMG1000、IPDI 原位制备。WPUNS 组分的固体中纳米 SiO₂ 质量分数 2%。",
+          "features": {
+            "polyol": "PCL1000 + PTMG1000",
+            "diisocyanate": "IPDI",
+            "wpuns_silica_on_base_solids_wt_pct": 2
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPUNS 200mL"
+            ]
+          },
+          "pdf_page": 47,
+          "locator": "表2-8 量级列",
+          "basis": "表中以相同 WPUNS 基础配方比较反应量级。",
+          "features": {
+            "preparation_scale_l": 0.2
+          },
+          "recipe_group": "WPUNS scale series shared base recipe"
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPUNS 1L"
+            ]
+          },
+          "pdf_page": 47,
+          "locator": "表2-8 量级列",
+          "basis": "表中以相同 WPUNS 基础配方比较反应量级。",
+          "features": {
+            "preparation_scale_l": 1
+          },
+          "recipe_group": "WPUNS scale series shared base recipe"
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPUNS 2L"
+            ]
+          },
+          "pdf_page": 47,
+          "locator": "表2-8 量级列",
+          "basis": "表中以相同 WPUNS 基础配方比较反应量级。",
+          "features": {
+            "preparation_scale_l": 2
+          },
+          "recipe_group": "WPUNS scale series shared base recipe"
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPUNS 10L"
+            ]
+          },
+          "pdf_page": 47,
+          "locator": "表2-8 量级列",
+          "basis": "表中以相同 WPUNS 基础配方比较反应量级。",
+          "features": {
+            "preparation_scale_l": 10
+          },
+          "recipe_group": "WPUNS scale series shared base recipe"
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPUNS 20L"
+            ]
+          },
+          "pdf_page": 47,
+          "locator": "表2-8 量级列",
+          "basis": "表中以相同 WPUNS 基础配方比较反应量级。",
+          "features": {
+            "preparation_scale_l": 20
+          },
+          "recipe_group": "WPUNS scale series shared base recipe"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "WPUNS 200mL"
+            ]
+          },
+          "pdf_page": 58,
+          "locator": "表3-5 WPUNS 基准行",
+          "basis": "四组结果与 p47 表2-8 的200 mL对照完全相同，已在候选清单中合并。",
+          "features": {},
+          "repeat": true
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPUNS/BWP-3",
+              "WPUNS/BWP-6",
+              "WPUNS/BWP-9",
+              "WPUNS/BWP-12"
+            ]
+          },
+          "pdf_page": 55,
+          "locator": "§3.2.4 配制胶黏剂",
+          "basis": "BWP 乳液与 WPUNS 乳液按质量比 1:1 共混，30°C 振荡半小时。",
+          "features": {
+            "bwp_emulsion_wt_pct_of_blend": 50,
+            "blend_temp_c": 30,
+            "blend_time_min": 30,
+            "adhesive_preparation": "physical blend"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPUNS/BWP-3"
+            ]
+          },
+          "pdf_page": 55,
+          "locator": "表3-3 BWP 组分/mol；p58 表3-5下",
+          "basis": "固化剂 BWP 的 IPDI:PTMG1000:DMPA:TEA 配比固定为 50:18:12:10，4-羟基吡啶和 EDA 随行变化。均以固化剂配料表的 50 mol IPDI 为基准。",
+          "features": {
+            "bwp_4_hydroxypyridine_mol_per_50mol_ipdi": 3,
+            "bwp_eda_mol_per_50mol_ipdi": 8.5,
+            "blocking_agent": "4-hydroxypyridine"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPUNS/BWP-6"
+            ]
+          },
+          "pdf_page": 55,
+          "locator": "表3-3 BWP 组分/mol；p58 表3-5下",
+          "basis": "固化剂 BWP 的 IPDI:PTMG1000:DMPA:TEA 配比固定为 50:18:12:10，4-羟基吡啶和 EDA 随行变化。均以固化剂配料表的 50 mol IPDI 为基准。",
+          "features": {
+            "bwp_4_hydroxypyridine_mol_per_50mol_ipdi": 6,
+            "bwp_eda_mol_per_50mol_ipdi": 7,
+            "blocking_agent": "4-hydroxypyridine"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPUNS/BWP-9"
+            ]
+          },
+          "pdf_page": 55,
+          "locator": "表3-3 BWP 组分/mol；p58 表3-5下",
+          "basis": "固化剂 BWP 的 IPDI:PTMG1000:DMPA:TEA 配比固定为 50:18:12:10，4-羟基吡啶和 EDA 随行变化。均以固化剂配料表的 50 mol IPDI 为基准。",
+          "features": {
+            "bwp_4_hydroxypyridine_mol_per_50mol_ipdi": 9,
+            "bwp_eda_mol_per_50mol_ipdi": 5.5,
+            "blocking_agent": "4-hydroxypyridine"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPUNS/BWP-12"
+            ]
+          },
+          "pdf_page": 55,
+          "locator": "表3-3 BWP 组分/mol；p58 表3-5下",
+          "basis": "固化剂 BWP 的 IPDI:PTMG1000:DMPA:TEA 配比固定为 50:18:12:10，4-羟基吡啶和 EDA 随行变化。均以固化剂配料表的 50 mol IPDI 为基准。",
+          "features": {
+            "bwp_4_hydroxypyridine_mol_per_50mol_ipdi": 12,
+            "bwp_eda_mol_per_50mol_ipdi": 4,
+            "blocking_agent": "4-hydroxypyridine"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PU/APMA，MEMT=0%"
+            ]
+          },
+          "pdf_page": 73,
+          "locator": "§4.2.3.2 合成过程、p85 表4-6 行头",
+          "basis": "IPDI、PTMG1000 形成 WPU，所列 MEMT 用量分母为最终胶黏剂的溶质质量。",
+          "features": {
+            "polyol": "PTMG1000",
+            "diisocyanate": "IPDI",
+            "memt_on_solids_wt_pct": 0
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PU/APMA，MEMT=5%"
+            ]
+          },
+          "pdf_page": 73,
+          "locator": "§4.2.3.2 合成过程、p85 表4-6 行头",
+          "basis": "IPDI、PTMG1000 形成 WPU，所列 MEMT 用量分母为最终胶黏剂的溶质质量。",
+          "features": {
+            "polyol": "PTMG1000",
+            "diisocyanate": "IPDI",
+            "memt_on_solids_wt_pct": 5
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PU/APMA，MEMT=10%"
+            ]
+          },
+          "pdf_page": 73,
+          "locator": "§4.2.3.2 合成过程、p85 表4-6 行头",
+          "basis": "IPDI、PTMG1000 形成 WPU，所列 MEMT 用量分母为最终胶黏剂的溶质质量。",
+          "features": {
+            "polyol": "PTMG1000",
+            "diisocyanate": "IPDI",
+            "memt_on_solids_wt_pct": 10
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PU/APMA，MEMT=15%"
+            ]
+          },
+          "pdf_page": 73,
+          "locator": "§4.2.3.2 合成过程、p85 表4-6 行头",
+          "basis": "IPDI、PTMG1000 形成 WPU，所列 MEMT 用量分母为最终胶黏剂的溶质质量。",
+          "features": {
+            "polyol": "PTMG1000",
+            "diisocyanate": "IPDI",
+            "memt_on_solids_wt_pct": 15
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PU/APMA，MEMT=20%"
+            ]
+          },
+          "pdf_page": 73,
+          "locator": "§4.2.3.2 合成过程、p85 表4-6 行头",
+          "basis": "IPDI、PTMG1000 形成 WPU，所列 MEMT 用量分母为最终胶黏剂的溶质质量。",
+          "features": {
+            "polyol": "PTMG1000",
+            "diisocyanate": "IPDI",
+            "memt_on_solids_wt_pct": 20
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "溶剂PU"
+            ]
+          },
+          "pdf_page": 58,
+          "locator": "表3-5 溶剂PU 对照",
+          "basis": "正文称为市售溶剂型聚氨酯胶黏剂，未列原料配比。",
+          "features": {
+            "binder_class": "polyurethane",
+            "binder_delivery": "solventborne"
+          },
+          "exclude": "commercial_reference_undisclosed_recipe",
+          "warning": "以商业胶作为对照，配方未知。"
+        }
+      ],
+      "measurements": [
+        {
+          "pdf_page": 47,
+          "locator": "表2-8，WPUNS 各量级，分基材的初粘/终粘列",
+          "source_unit": "kN/m",
+          "columns": [
+            {
+              "substrate": "真皮/真皮",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "真皮/真皮",
+              "test_stage": "终粘力"
+            },
+            {
+              "substrate": "PU革/PU革",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "PU革/PU革",
+              "test_stage": "终粘力"
+            }
+          ],
+          "samples": {
+            "WPUNS 200mL": [
+              4.33,
+              6.07,
+              2.07,
+              ">4"
+            ],
+            "WPUNS 1L": [
+              4.54,
+              5.5,
+              2.12,
+              ">4"
+            ],
+            "WPUNS 2L": [
+              4.75,
+              5.86,
+              2.88,
+              ">4"
+            ],
+            "WPUNS 10L": [
+              4.44,
+              5.29,
+              2.36,
+              ">4"
+            ],
+            "WPUNS 20L": [
+              3.92,
+              5.01,
+              2.01,
+              ">4"
+            ]
+          }
+        },
+        {
+          "pdf_page": 58,
+          "locator": "表3-5，溶剂 PU 和 WPUNS/BWP 各行，分基材的初粘/终粘列",
+          "source_unit": "kN/m",
+          "columns": [
+            {
+              "substrate": "真皮/真皮",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "真皮/真皮",
+              "test_stage": "终粘力"
+            },
+            {
+              "substrate": "PU革/PU革",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "PU革/PU革",
+              "test_stage": "终粘力"
+            }
+          ],
+          "samples": {
+            "溶剂PU": [
+              5.98,
+              7.65,
+              ">4",
+              ">4"
+            ],
+            "WPUNS/BWP-3": [
+              2.05,
+              3.94,
+              1.81,
+              ">4"
+            ],
+            "WPUNS/BWP-6": [
+              4.54,
+              5.09,
+              2.21,
+              ">4"
+            ],
+            "WPUNS/BWP-9": [
+              4.6,
+              5.07,
+              2.04,
+              ">4"
+            ],
+            "WPUNS/BWP-12": [
+              5.51,
+              7.4,
+              ">4",
+              ">4"
+            ]
+          }
+        },
+        {
+          "pdf_page": 85,
+          "locator": "表4-6，MEMT 用量行，分基材的初粘/终粘列",
+          "source_unit": "kN/m",
+          "columns": [
+            {
+              "substrate": "真皮/真皮",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "真皮/真皮",
+              "test_stage": "终粘力"
+            },
+            {
+              "substrate": "PU革/PU革",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "PU革/PU革",
+              "test_stage": "终粘力"
+            }
+          ],
+          "samples": {
+            "PU/APMA，MEMT=0%": [
+              2.6,
+              3.25,
+              1.01,
+              2.68
+            ],
+            "PU/APMA，MEMT=5%": [
+              1.22,
+              1.81,
+              0.77,
+              1.88
+            ],
+            "PU/APMA，MEMT=10%": [
+              3.44,
+              3.85,
+              2.12,
+              3.33
+            ],
+            "PU/APMA，MEMT=15%": [
+              3.07,
+              5.7,
+              2.11,
+              ">4"
+            ],
+            "PU/APMA，MEMT=20%": [
+              1.89,
+              2.49,
+              0.89,
+              2.65
+            ]
+          }
+        }
+      ]
+    },
+    "ef260825e03eb4eee22d31e713dde985f418a725a5366490cf5e044490669841": {
+      "rules": [
+        {
+          "role": "method",
+          "match": {
+            "substrate": [
+              "木板/PVC"
+            ]
+          },
+          "pdf_page": 35,
+          "locator": "§2.3.4；p43、66、68 表头",
+          "basis": "180° 剥离测试的 木板/PVC 组合。",
+          "features": {
+            "substrate_pair": "木板/PVC",
+            "peel_geometry": "180°"
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "substrate": [
+              "木板/PE"
+            ]
+          },
+          "pdf_page": 35,
+          "locator": "§2.3.4；p43、66、68 表头",
+          "basis": "180° 剥离测试的 木板/PE 组合。",
+          "features": {
+            "substrate_pair": "木板/PE",
+            "peel_geometry": "180°"
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "substrate": [
+              "木板/PU"
+            ]
+          },
+          "pdf_page": 35,
+          "locator": "§2.3.4；p43、66、68 表头",
+          "basis": "180° 剥离测试的 木板/PU 组合。",
+          "features": {
+            "substrate_pair": "木板/PU",
+            "peel_geometry": "180°"
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "sample": [
+              "EWPU，E-51 0 wt%",
+              "EWPU，E-51 2 wt%",
+              "EWPU，E-51 4 wt%",
+              "EWPU，E-51 6 wt%",
+              "EWPU，E-51 8 wt%",
+              "EWPU 1000mL",
+              "EWPU 20L 调整前",
+              "EWPU 20L 调整后"
+            ]
+          },
+          "pdf_page": 35,
+          "locator": "§2.3.4；p63 §4.3 明确沿用第二章",
+          "basis": "60°C 烘10 min后用10 kg砝码加压，试样为2.5 cm宽、0.5 cm厚木板。",
+          "features": {
+            "specimen_width_mm": 25,
+            "activation_temp_c": 60,
+            "activation_time_min": 10,
+            "press_load_kg": 10
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "test_stage": [
+              "初粘力"
+            ]
+          },
+          "pdf_page": 43,
+          "locator": "表2-8、p66 表4-2、p68 表4-4 的列标题",
+          "basis": "初粘力",
+          "features": {
+            "test_stage": "initial"
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "test_stage": [
+              "初粘力"
+            ],
+            "sample": [
+              "EWPU，E-51 0 wt%",
+              "EWPU，E-51 2 wt%",
+              "EWPU，E-51 4 wt%",
+              "EWPU，E-51 6 wt%",
+              "EWPU，E-51 8 wt%",
+              "EWPU 1000mL",
+              "EWPU 20L 调整前",
+              "EWPU 20L 调整后"
+            ]
+          },
+          "pdf_page": 35,
+          "locator": "§2.3.4 测定",
+          "basis": "卸压后10 min测初粘，24 h测终粘。",
+          "features": {
+            "postpress_wait_min": 10
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "test_stage": [
+              "终粘力"
+            ]
+          },
+          "pdf_page": 43,
+          "locator": "表2-8、p66 表4-2、p68 表4-4 的列标题",
+          "basis": "终粘力",
+          "features": {
+            "test_stage": "final"
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "test_stage": [
+              "终粘力"
+            ],
+            "sample": [
+              "EWPU，E-51 0 wt%",
+              "EWPU，E-51 2 wt%",
+              "EWPU，E-51 4 wt%",
+              "EWPU，E-51 6 wt%",
+              "EWPU，E-51 8 wt%",
+              "EWPU 1000mL",
+              "EWPU 20L 调整前",
+              "EWPU 20L 调整后"
+            ]
+          },
+          "pdf_page": 35,
+          "locator": "§2.3.4 测定",
+          "basis": "卸压后10 min测初粘，24 h测终粘。",
+          "features": {
+            "postpress_wait_min": 1440
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "EWPU，E-51 0 wt%",
+              "EWPU，E-51 2 wt%",
+              "EWPU，E-51 4 wt%",
+              "EWPU，E-51 6 wt%",
+              "EWPU，E-51 8 wt%",
+              "EWPU 1000mL",
+              "EWPU 20L 调整前",
+              "EWPU 20L 调整后"
+            ]
+          },
+          "pdf_page": 30,
+          "locator": "§2.2.3 及 p62–63 §4.2.4",
+          "basis": "原料为 PPG1000、IPDI、BDO、DMPA 等，使用 E-51 进行改性。",
+          "features": {
+            "polyol": "PPG1000",
+            "diisocyanate": "IPDI"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "EWPU，E-51 0 wt%"
+            ]
+          },
+          "pdf_page": 31,
+          "locator": "表2-3 E-51(wt%)列与 p43 表2-8 同含量行",
+          "basis": "配方表中 E-51 为 0 wt%，IPDI/PPG/DMPA/BDO/TEA/EDA 分别列 35.30/52.94/4.02/2.75/3.04/1.96。各列按原配方所列预聚体基准保留。",
+          "features": {
+            "epoxy_e51_reported_wt_pct": 0,
+            "ipdi_pct_prepolymer_basis": 35.3,
+            "ppg_pct_prepolymer_basis": 52.94,
+            "dmpa_pct_prepolymer_basis": 4.02,
+            "bdo_pct_prepolymer_basis": 2.75,
+            "tea_pct_prepolymer_basis": 3.04,
+            "eda_pct_prepolymer_basis": 1.96
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "EWPU，E-51 2 wt%"
+            ]
+          },
+          "pdf_page": 31,
+          "locator": "表2-3 E-51(wt%)列与 p43 表2-8 同含量行",
+          "basis": "配方表中 E-51 为 2 wt%，IPDI/PPG/DMPA/BDO/TEA/EDA 分别列 35.30/52.94/4.02/2.75/3.04/1.96。各列按原配方所列预聚体基准保留。",
+          "features": {
+            "epoxy_e51_reported_wt_pct": 2,
+            "ipdi_pct_prepolymer_basis": 35.3,
+            "ppg_pct_prepolymer_basis": 52.94,
+            "dmpa_pct_prepolymer_basis": 4.02,
+            "bdo_pct_prepolymer_basis": 2.75,
+            "tea_pct_prepolymer_basis": 3.04,
+            "eda_pct_prepolymer_basis": 1.96
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "EWPU，E-51 4 wt%"
+            ]
+          },
+          "pdf_page": 31,
+          "locator": "表2-3 E-51(wt%)列与 p43 表2-8 同含量行",
+          "basis": "配方表中 E-51 为 4 wt%，IPDI/PPG/DMPA/BDO/TEA/EDA 分别列 35.30/52.94/4.02/2.75/3.04/1.96。各列按原配方所列预聚体基准保留。",
+          "features": {
+            "epoxy_e51_reported_wt_pct": 4,
+            "ipdi_pct_prepolymer_basis": 35.3,
+            "ppg_pct_prepolymer_basis": 52.94,
+            "dmpa_pct_prepolymer_basis": 4.02,
+            "bdo_pct_prepolymer_basis": 2.75,
+            "tea_pct_prepolymer_basis": 3.04,
+            "eda_pct_prepolymer_basis": 1.96
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "EWPU，E-51 6 wt%"
+            ]
+          },
+          "pdf_page": 31,
+          "locator": "表2-3 E-51(wt%)列与 p43 表2-8 同含量行",
+          "basis": "配方表中 E-51 为 6 wt%，IPDI/PPG/DMPA/BDO/TEA/EDA 分别列 35.30/52.94/4.02/2.75/3.04/1.96。各列按原配方所列预聚体基准保留。",
+          "features": {
+            "epoxy_e51_reported_wt_pct": 6,
+            "ipdi_pct_prepolymer_basis": 35.3,
+            "ppg_pct_prepolymer_basis": 52.94,
+            "dmpa_pct_prepolymer_basis": 4.02,
+            "bdo_pct_prepolymer_basis": 2.75,
+            "tea_pct_prepolymer_basis": 3.04,
+            "eda_pct_prepolymer_basis": 1.96
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "EWPU，E-51 8 wt%"
+            ]
+          },
+          "pdf_page": 31,
+          "locator": "表2-3 E-51(wt%)列与 p43 表2-8 同含量行",
+          "basis": "配方表中 E-51 为 8 wt%，IPDI/PPG/DMPA/BDO/TEA/EDA 分别列 35.30/52.94/4.02/2.75/3.04/1.96。各列按原配方所列预聚体基准保留。",
+          "features": {
+            "epoxy_e51_reported_wt_pct": 8,
+            "ipdi_pct_prepolymer_basis": 35.3,
+            "ppg_pct_prepolymer_basis": 52.94,
+            "dmpa_pct_prepolymer_basis": 4.02,
+            "bdo_pct_prepolymer_basis": 2.75,
+            "tea_pct_prepolymer_basis": 3.04,
+            "eda_pct_prepolymer_basis": 1.96
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "EWPU，E-51 0 wt%",
+              "EWPU，E-51 2 wt%",
+              "EWPU，E-51 4 wt%",
+              "EWPU，E-51 6 wt%",
+              "EWPU，E-51 8 wt%"
+            ]
+          },
+          "pdf_page": 30,
+          "locator": "§2.2.3（2）预聚及分散步骤",
+          "basis": "使用250 mL三口瓶，预聚80°C，30°C中和30 min，800转/min乳化。",
+          "features": {
+            "preparation_scale_l": 0.25,
+            "prepolymer_temp_c": 80,
+            "neutralization_temp_c": 30,
+            "emulsification_rpm": 800
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "EWPU 1000mL",
+              "EWPU 20L 调整前",
+              "EWPU 20L 调整后"
+            ]
+          },
+          "pdf_page": 46,
+          "locator": "§2.5 最佳配方；p59 §3.5 小试；p69 §4.5 中试",
+          "basis": "最佳配方及两次放大的目标为 E-51 6 wt%，R=1.4，DMPA 约4%。",
+          "features": {
+            "epoxy_e51_reported_wt_pct": 6,
+            "nco_oh_molar_ratio": 1.4
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "EWPU 1000mL"
+            ]
+          },
+          "pdf_page": 68,
+          "locator": "表4-2 或表4-4 量级",
+          "basis": "1 L 小试，20 L 中试均使用所述最佳配方，温度校正为同一配方的工艺变量。",
+          "features": {
+            "preparation_scale_l": 1
+          },
+          "recipe_group": "EWPU E-51 6% shared scale-up recipe"
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "EWPU 20L 调整前"
+            ]
+          },
+          "pdf_page": 66,
+          "locator": "表4-2 或表4-4 量级",
+          "basis": "1 L 小试，20 L 中试均使用所述最佳配方，温度校正为同一配方的工艺变量。",
+          "features": {
+            "preparation_scale_l": 20
+          },
+          "recipe_group": "EWPU E-51 6% shared scale-up recipe"
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "EWPU 20L 调整后"
+            ]
+          },
+          "pdf_page": 66,
+          "locator": "表4-2 或表4-4 量级",
+          "basis": "1 L 小试，20 L 中试均使用所述最佳配方，温度校正为同一配方的工艺变量。",
+          "features": {
+            "preparation_scale_l": 20
+          },
+          "recipe_group": "EWPU E-51 6% shared scale-up recipe"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "EWPU，E-51 6 wt%"
+            ]
+          },
+          "pdf_page": 68,
+          "locator": "表4-4 的 250 mL 行",
+          "basis": "表2-8 的6 wt%同时在放大对比表作250 mL 对照，6个结果均复列。",
+          "features": {},
+          "repeat": true,
+          "recipe_group": "EWPU E-51 6% shared scale-up recipe"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "EWPU 20L 调整后"
+            ]
+          },
+          "pdf_page": 68,
+          "locator": "表4-4 的20 L行",
+          "basis": "表4-2 校正后20 L行在表4-4复列，6个结果一致。",
+          "features": {},
+          "repeat": true
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "EWPU 20L 调整前"
+            ]
+          },
+          "pdf_page": 64,
+          "locator": "§4.4.1.1 中和反应阶段、p65 温度控制、p66 表4-2",
+          "basis": "夹套原定中和温度30°C，矫正后将目标改为15°C。",
+          "features": {
+            "neutralization_setpoint_c": 30
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "EWPU 20L 调整后"
+            ]
+          },
+          "pdf_page": 64,
+          "locator": "§4.4.1.1 中和反应阶段、p65 温度控制、p66 表4-2",
+          "basis": "夹套原定中和温度30°C，矫正后将目标改为15°C。",
+          "features": {
+            "neutralization_setpoint_c": 15
+          }
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "市售胶黏剂"
+            ]
+          },
+          "pdf_page": 69,
+          "locator": "表4-4 后讨论；p70 本章小结",
+          "basis": "作者称“市售胶黏剂的强度标准”，且各基材取值相同。没有商品配方或其试样记录。",
+          "features": {},
+          "exclude": "market_benchmark_not_sample_recipe",
+          "warning": "表中市售强度标准可能为基准指标，不能作为本研究配方测量。"
+        }
+      ],
+      "measurements": [
+        {
+          "pdf_page": 43,
+          "locator": "表2-8 E-51 含量行，三个基材组合的初粘/终粘列",
+          "source_unit": "N/mm",
+          "columns": [
+            {
+              "substrate": "木板/PVC",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "木板/PVC",
+              "test_stage": "终粘力"
+            },
+            {
+              "substrate": "木板/PE",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "木板/PE",
+              "test_stage": "终粘力"
+            },
+            {
+              "substrate": "木板/PU",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "木板/PU",
+              "test_stage": "终粘力"
+            }
+          ],
+          "samples": {
+            "EWPU，E-51 0 wt%": [
+              0.48,
+              1.17,
+              0.41,
+              1.03,
+              0.79,
+              1.64
+            ],
+            "EWPU，E-51 2 wt%": [
+              1.25,
+              3.42,
+              0.94,
+              1.72,
+              1.56,
+              3.34
+            ],
+            "EWPU，E-51 4 wt%": [
+              1.62,
+              3.92,
+              1.36,
+              2.43,
+              1.97,
+              4.44
+            ],
+            "EWPU，E-51 6 wt%": [
+              2.56,
+              5.89,
+              2.01,
+              3.65,
+              2.96,
+              5.67
+            ],
+            "EWPU，E-51 8 wt%": [
+              0.8,
+              1.8,
+              0.59,
+              1.28,
+              1.46,
+              2.7
+            ]
+          }
+        },
+        {
+          "pdf_page": 66,
+          "locator": "表4-2 中试温度校正前后，三个基材组合的初粘/终粘列",
+          "source_unit": "N/mm",
+          "columns": [
+            {
+              "substrate": "木板/PVC",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "木板/PVC",
+              "test_stage": "终粘力"
+            },
+            {
+              "substrate": "木板/PE",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "木板/PE",
+              "test_stage": "终粘力"
+            },
+            {
+              "substrate": "木板/PU",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "木板/PU",
+              "test_stage": "终粘力"
+            }
+          ],
+          "samples": {
+            "EWPU 20L 调整前": [
+              2.14,
+              3.87,
+              1.71,
+              2.45,
+              2.35,
+              3.62
+            ],
+            "EWPU 20L 调整后": [
+              2.41,
+              5.14,
+              2.07,
+              3.27,
+              2.82,
+              5.3
+            ]
+          }
+        },
+        {
+          "pdf_page": 68,
+          "locator": "表4-4，三个基材组合的初粘/终粘列",
+          "source_unit": "N/mm",
+          "columns": [
+            {
+              "substrate": "木板/PVC",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "木板/PVC",
+              "test_stage": "终粘力"
+            },
+            {
+              "substrate": "木板/PE",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "木板/PE",
+              "test_stage": "终粘力"
+            },
+            {
+              "substrate": "木板/PU",
+              "test_stage": "初粘力"
+            },
+            {
+              "substrate": "木板/PU",
+              "test_stage": "终粘力"
+            }
+          ],
+          "samples": {
+            "EWPU 1000mL": [
+              2.6,
+              5.47,
+              1.92,
+              3.15,
+              2.93,
+              5.53
+            ],
+            "市售胶黏剂": [
+              2.5,
+              ">4",
+              2.5,
+              ">4",
+              2.5,
+              ">4"
+            ]
+          }
+        }
+      ]
+    },
+    "d2f731304021bd32379e0dc701db3cd6d6ca04e77ed1234adb24d41370b053d2": {
+      "rules": [
+        {
+          "role": "method",
+          "match": {},
+          "pdf_page": 37,
+          "locator": "§2.3.7；p54 §3.3.9 与 p80 §4.3.3 引用基础方法",
+          "basis": "方法使用100 mm/min、复测5次。明列 PVC革/PVC革 或皮革/羊皮革，表3-7、3-8、图4-18未指定其中哪一组。结果段称 T-剥离。",
+          "features": {
+            "peel_geometry": "T",
+            "test_rate_mm_min": 100,
+            "replicate_count": 5
+          }
+        },
+        {
+          "role": "review",
+          "match": {},
+          "pdf_page": 37,
+          "locator": "§2.3.7；p63、64、95 结果",
+          "basis": "多组可能基材，缺少逐样品的绑定证据。",
+          "features": {},
+          "warning": "具体基材留空。"
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA，w(PA)=5%",
+              "PUA，w(PA)=10%",
+              "PUA，w(PA)=15%",
+              "PUA，w(PA)=20%",
+              "PUA，w(PA)=25%",
+              "PUA，w(PA)=30%",
+              "PUA，m(MMA):m(BA)=0:6",
+              "PUA，m(MMA):m(BA)=1:5",
+              "PUA，m(MMA):m(BA)=2:4",
+              "PUA，m(MMA):m(BA)=3:3",
+              "PUA，m(MMA):m(BA)=4:2",
+              "PUA，m(MMA):m(BA)=5:1",
+              "PUA，m(MMA):m(BA)=6:0"
+            ]
+          },
+          "pdf_page": 51,
+          "locator": "§3.2.3 本组实验控制条件；p49–50 原料和工艺",
+          "basis": "丙烯酸酯改性系列以 IPDI、PCL1000 为预聚原料，控制 -COOH 1.6%、TMP 1.0%、NCO/OH 摩尔比1.4。",
+          "features": {
+            "polyol": "PCL1000",
+            "diisocyanate": "IPDI",
+            "carboxyl_wt_pct": 1.6,
+            "tmp_wt_pct": 1,
+            "nco_oh_molar_ratio": 1.4
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA，w(PA)=5%"
+            ]
+          },
+          "pdf_page": 63,
+          "locator": "表3-7 w(PA)/% 列",
+          "basis": "PA 质量分数为 5%。",
+          "features": {
+            "polyacrylate_wt_pct": 5
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA，w(PA)=10%"
+            ]
+          },
+          "pdf_page": 63,
+          "locator": "表3-7 w(PA)/% 列",
+          "basis": "PA 质量分数为 10%。",
+          "features": {
+            "polyacrylate_wt_pct": 10
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA，w(PA)=15%"
+            ]
+          },
+          "pdf_page": 63,
+          "locator": "表3-7 w(PA)/% 列",
+          "basis": "PA 质量分数为 15%。",
+          "features": {
+            "polyacrylate_wt_pct": 15
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA，w(PA)=20%"
+            ]
+          },
+          "pdf_page": 63,
+          "locator": "表3-7 w(PA)/% 列",
+          "basis": "PA 质量分数为 20%。",
+          "features": {
+            "polyacrylate_wt_pct": 20
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA，w(PA)=25%"
+            ]
+          },
+          "pdf_page": 63,
+          "locator": "表3-7 w(PA)/% 列",
+          "basis": "PA 质量分数为 25%。",
+          "features": {
+            "polyacrylate_wt_pct": 25
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA，w(PA)=30%"
+            ]
+          },
+          "pdf_page": 63,
+          "locator": "表3-7 w(PA)/% 列",
+          "basis": "PA 质量分数为 30%。",
+          "features": {
+            "polyacrylate_wt_pct": 30
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA，m(MMA):m(BA)=0:6"
+            ]
+          },
+          "pdf_page": 64,
+          "locator": "表3-8 与 p63 §3.4.9",
+          "basis": "以 MMA 和 BA 两种单体质量之和为分母换算 MMA 百分比。该组保持 PA 30%、HEA 4%。",
+          "features": {
+            "mma_wt_pct_of_mma_ba": 0.0,
+            "polyacrylate_wt_pct": 30,
+            "hea_wt_pct": 4
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA，m(MMA):m(BA)=1:5"
+            ]
+          },
+          "pdf_page": 64,
+          "locator": "表3-8 与 p63 §3.4.9",
+          "basis": "以 MMA 和 BA 两种单体质量之和为分母换算 MMA 百分比。该组保持 PA 30%、HEA 4%。",
+          "features": {
+            "mma_wt_pct_of_mma_ba": 16.66666667,
+            "polyacrylate_wt_pct": 30,
+            "hea_wt_pct": 4
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA，m(MMA):m(BA)=2:4"
+            ]
+          },
+          "pdf_page": 64,
+          "locator": "表3-8 与 p63 §3.4.9",
+          "basis": "以 MMA 和 BA 两种单体质量之和为分母换算 MMA 百分比。该组保持 PA 30%、HEA 4%。",
+          "features": {
+            "mma_wt_pct_of_mma_ba": 33.33333333,
+            "polyacrylate_wt_pct": 30,
+            "hea_wt_pct": 4
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA，m(MMA):m(BA)=3:3"
+            ]
+          },
+          "pdf_page": 64,
+          "locator": "表3-8 与 p63 §3.4.9",
+          "basis": "以 MMA 和 BA 两种单体质量之和为分母换算 MMA 百分比。该组保持 PA 30%、HEA 4%。",
+          "features": {
+            "mma_wt_pct_of_mma_ba": 50.0,
+            "polyacrylate_wt_pct": 30,
+            "hea_wt_pct": 4
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA，m(MMA):m(BA)=4:2"
+            ]
+          },
+          "pdf_page": 64,
+          "locator": "表3-8 与 p63 §3.4.9",
+          "basis": "以 MMA 和 BA 两种单体质量之和为分母换算 MMA 百分比。该组保持 PA 30%、HEA 4%。",
+          "features": {
+            "mma_wt_pct_of_mma_ba": 66.66666667,
+            "polyacrylate_wt_pct": 30,
+            "hea_wt_pct": 4
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA，m(MMA):m(BA)=5:1"
+            ]
+          },
+          "pdf_page": 64,
+          "locator": "表3-8 与 p63 §3.4.9",
+          "basis": "以 MMA 和 BA 两种单体质量之和为分母换算 MMA 百分比。该组保持 PA 30%、HEA 4%。",
+          "features": {
+            "mma_wt_pct_of_mma_ba": 83.33333333,
+            "polyacrylate_wt_pct": 30,
+            "hea_wt_pct": 4
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PUA，m(MMA):m(BA)=6:0"
+            ]
+          },
+          "pdf_page": 64,
+          "locator": "表3-8 与 p63 §3.4.9",
+          "basis": "以 MMA 和 BA 两种单体质量之和为分母换算 MMA 百分比。该组保持 PA 30%、HEA 4%。",
+          "features": {
+            "mma_wt_pct_of_mma_ba": 100.0,
+            "polyacrylate_wt_pct": 30,
+            "hea_wt_pct": 4
+          }
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "PUA，w(PA)=30%"
+            ]
+          },
+          "pdf_page": 63,
+          "locator": "表3-7 PA=30% 对照；p64 表3-8 MMA:BA=3:3",
+          "basis": "两个配方点同为 30% PA，剥离值48.6、拉伸值17.8相同，但伸长率各写503.1与603.1，不能证明独立性。采用表3-8配方更明确的一项。",
+          "features": {},
+          "possible_shared_control": "PUA，m(MMA):m(BA)=3:3",
+          "exclude": "possible_shared_control",
+          "warning": "疑似跨表共用对照；保留两条原始出处与更完整配方链接。",
+          "recipe_group": "PUA 30% PA shared control"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "PUA，m(MMA):m(BA)=3:3"
+            ]
+          },
+          "pdf_page": 64,
+          "locator": "表3-8 3:3 行；p63表3-7 30%行",
+          "basis": "与相邻表有重复对照的可能。",
+          "features": {},
+          "recipe_group": "PUA 30% PA shared control"
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPU，w(glucose)=0%"
+            ]
+          },
+          "pdf_page": 77,
+          "locator": "表4-2 PU0、PU1、PU4 参数；p76 §4.2.2",
+          "basis": "葡萄糖梯度采用 PCL1000/IPDI，R=1.25、COOH 1.5%、设计固含量50%。",
+          "features": {
+            "polyol": "PCL1000",
+            "diisocyanate": "IPDI",
+            "nco_oh_molar_ratio": 1.25,
+            "carboxyl_wt_pct": 1.5,
+            "glucose_wt_pct": 0,
+            "target_solids_wt_pct": 50
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPU，w(glucose)=2.01%"
+            ]
+          },
+          "pdf_page": 77,
+          "locator": "表4-2 PU0、PU1、PU4 参数；p76 §4.2.2",
+          "basis": "葡萄糖梯度采用 PCL1000/IPDI，R=1.25、COOH 1.5%、设计固含量50%。",
+          "features": {
+            "polyol": "PCL1000",
+            "diisocyanate": "IPDI",
+            "nco_oh_molar_ratio": 1.25,
+            "carboxyl_wt_pct": 1.5,
+            "glucose_wt_pct": 2.01,
+            "target_solids_wt_pct": 50
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPU，w(glucose)=4.68%"
+            ]
+          },
+          "pdf_page": 77,
+          "locator": "表4-2 PU0、PU1、PU4 参数；p76 §4.2.2",
+          "basis": "葡萄糖梯度采用 PCL1000/IPDI，R=1.25、COOH 1.5%、设计固含量50%。",
+          "features": {
+            "polyol": "PCL1000",
+            "diisocyanate": "IPDI",
+            "nco_oh_molar_ratio": 1.25,
+            "carboxyl_wt_pct": 1.5,
+            "glucose_wt_pct": 4.68,
+            "target_solids_wt_pct": 50
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "sample": [
+              "WPU，w(glucose)=0%",
+              "WPU，w(glucose)=2.01%",
+              "WPU，w(glucose)=4.68%"
+            ]
+          },
+          "pdf_page": 95,
+          "locator": "图4-18、p37 §2.3.7、p80 §4.3.3",
+          "basis": "图及正文明确最终剥离强度，基础方法为压合后室温放置24 h。",
+          "features": {
+            "test_stage": "final",
+            "postpress_wait_min": 1440
+          }
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "WPU，w(glucose)=0%",
+              "WPU，w(glucose)=2.01%",
+              "WPU，w(glucose)=4.68%"
+            ]
+          },
+          "pdf_page": 98,
+          "locator": "第4章结论(9) 与 p95 图4-18、结果段",
+          "basis": "结论报告的0%与4.68%端点为57.3/116.1，结果段明确写67.3/105.5。此处优先结果段，保留冲突以便复核。",
+          "features": {},
+          "warning": "摘要及章小结对端点的数值与图4-18结果段不同。"
+        }
+      ],
+      "measurements": [
+        {
+          "pdf_page": 63,
+          "locator": "表3-7，PA 质量分数行与剥离强度列",
+          "source_unit": "N/(2.5cm)",
+          "columns": [
+            {}
+          ],
+          "samples": {
+            "PUA，w(PA)=5%": [
+              16.2
+            ],
+            "PUA，w(PA)=10%": [
+              26.1
+            ],
+            "PUA，w(PA)=15%": [
+              31.5
+            ],
+            "PUA，w(PA)=20%": [
+              42.3
+            ],
+            "PUA，w(PA)=25%": [
+              45.9
+            ],
+            "PUA，w(PA)=30%": [
+              48.6
+            ]
+          }
+        },
+        {
+          "pdf_page": 64,
+          "locator": "表3-8，MMA:BA 质量比行与剥离强度列",
+          "source_unit": "N/(2.5cm)",
+          "columns": [
+            {}
+          ],
+          "samples": {
+            "PUA，m(MMA):m(BA)=0:6": [
+              22.5
+            ],
+            "PUA，m(MMA):m(BA)=1:5": [
+              33.3
+            ],
+            "PUA，m(MMA):m(BA)=2:4": [
+              42.7
+            ],
+            "PUA，m(MMA):m(BA)=3:3": [
+              48.6
+            ],
+            "PUA，m(MMA):m(BA)=4:2": [
+              52.9
+            ],
+            "PUA，m(MMA):m(BA)=5:1": [
+              56.3
+            ],
+            "PUA，m(MMA):m(BA)=6:0": [
+              58.6
+            ]
+          }
+        },
+        {
+          "pdf_page": 95,
+          "locator": "图4-18 下的实验结果段，未改性、2.01% 和4.68%的最终黏结强度",
+          "source_unit": "N/(2.5cm)",
+          "columns": [
+            {
+              "test_stage": "最终"
+            }
+          ],
+          "samples": {
+            "WPU，w(glucose)=0%": [
+              67.3
+            ],
+            "WPU，w(glucose)=2.01%": [
+              86.7
+            ],
+            "WPU，w(glucose)=4.68%": [
+              105.5
+            ]
+          }
+        }
+      ]
+    },
+    "360cc39b8de3c884d8db9d2f00dd48e2940cccf148a5890c1ff604bc1f1476bd": {
+      "rules": [
+        {
+          "role": "method",
+          "match": {},
+          "pdf_page": 64,
+          "locator": "表4-1 皮革材料；p46 §3.1.4、p65 §4.1.3",
+          "basis": "同种 F-90 鞣制的绵羊皮革，约180°展开进行 T 型剥离。宽25±0.25 mm，速度50±5 mm/min，平行3次。",
+          "features": {
+            "substrate_pair": "绵羊皮/绵羊皮",
+            "peel_geometry": "T",
+            "specimen_width_mm": 25,
+            "test_rate_mm_min": 50,
+            "replicate_count": 3
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "water_condition": [
+              "干态"
+            ]
+          },
+          "pdf_page": 69,
+          "locator": "§4.3 小结与 p65 §4.1.3",
+          "basis": "皮革试样在室温粘接表面干燥后测试；与另外浸水的湿态组分列。",
+          "features": {
+            "water_condition": "dry"
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "water_condition": [
+              "湿态"
+            ]
+          },
+          "pdf_page": 65,
+          "locator": "§4.1.3（1）湿态剥离强度",
+          "basis": "EN15062:2006，试样完全浸没在水中 2–4 h 后测试。",
+          "features": {
+            "water_condition": "wet",
+            "immersion_time_h_min": 2,
+            "immersion_time_h_max": 4
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "MWPU-FGE/GE",
+              "万能胶与MWPU-FGE/GE 2:1；35°C",
+              "氯丁-酚醛型胶与MWPU-FGE/GE 2:1；45°C"
+            ]
+          },
+          "pdf_page": 70,
+          "locator": "主要结论(2)、p64 §4.1.2a 选取最优自制胶",
+          "basis": "自制改性明胶基组分制备为明胶15%、FGE 25%、FGE/GE 与 MWPU 质量比10:1、反应70°C。比例限于自制组分。",
+          "features": {
+            "gelatin_pct_in_home_recipe": 15,
+            "fge_pct_in_home_recipe": 25,
+            "fge_gelatin_to_mwpu_mass_ratio": 10,
+            "home_adhesive_reaction_temp_c": 70
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "MWPU-FGE/GE"
+            ]
+          },
+          "pdf_page": 65,
+          "locator": "§4.1.2b，p64 表4-1、p67 万能胶成分与复配方向",
+          "basis": "两种商品中分别使用氯丁-酚醛型单组分胶或以 C5 石油树脂为主的万能胶。制备方法明确市售胶:自制胶=2:1，单独组分作对照。",
+          "features": {
+            "commercial_adhesive_wt_fraction_in_blend": 0
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "万能胶"
+            ]
+          },
+          "pdf_page": 65,
+          "locator": "§4.1.2b，p64 表4-1、p67 万能胶成分与复配方向",
+          "basis": "两种商品中分别使用氯丁-酚醛型单组分胶或以 C5 石油树脂为主的万能胶。制备方法明确市售胶:自制胶=2:1，单独组分作对照。",
+          "features": {
+            "commercial_adhesive_wt_fraction_in_blend": 1,
+            "commercial_binder_type": "C5 petroleum resin"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "氯丁-酚醛型胶黏剂"
+            ]
+          },
+          "pdf_page": 65,
+          "locator": "§4.1.2b，p64 表4-1、p67 万能胶成分与复配方向",
+          "basis": "两种商品中分别使用氯丁-酚醛型单组分胶或以 C5 石油树脂为主的万能胶。制备方法明确市售胶:自制胶=2:1，单独组分作对照。",
+          "features": {
+            "commercial_adhesive_wt_fraction_in_blend": 1,
+            "commercial_binder_type": "chloroprene/phenolic"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "氯丁-酚醛型胶与MWPU-FGE/GE 2:1；45°C"
+            ]
+          },
+          "pdf_page": 65,
+          "locator": "§4.1.2b，p64 表4-1、p67 万能胶成分与复配方向",
+          "basis": "两种商品中分别使用氯丁-酚醛型单组分胶或以 C5 石油树脂为主的万能胶。制备方法明确市售胶:自制胶=2:1，单独组分作对照。",
+          "features": {
+            "commercial_adhesive_wt_fraction_in_blend": 0.6666666666666666,
+            "commercial_binder_type": "chloroprene/phenolic"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "万能胶与MWPU-FGE/GE 2:1；35°C"
+            ]
+          },
+          "pdf_page": 65,
+          "locator": "§4.1.2b，p64 表4-1、p67 万能胶成分与复配方向",
+          "basis": "两种商品中分别使用氯丁-酚醛型单组分胶或以 C5 石油树脂为主的万能胶。制备方法明确市售胶:自制胶=2:1，单独组分作对照。",
+          "features": {
+            "commercial_adhesive_wt_fraction_in_blend": 0.6666666666666666,
+            "commercial_binder_type": "C5 petroleum resin"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "氯丁-酚醛型胶与MWPU-FGE/GE 2:1；45°C"
+            ]
+          },
+          "pdf_page": 67,
+          "locator": "图4-3 或图4-5前后结果段；p65 §4.1.2b",
+          "basis": "复配温度按逐条件结果段，市售胶和自制胶持续搅拌20 min。",
+          "features": {
+            "blend_temp_c": 45,
+            "blend_time_min": 20
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "万能胶与MWPU-FGE/GE 2:1；35°C"
+            ]
+          },
+          "pdf_page": 68,
+          "locator": "图4-3 或图4-5前后结果段；p65 §4.1.2b",
+          "basis": "复配温度按逐条件结果段，市售胶和自制胶持续搅拌20 min。",
+          "features": {
+            "blend_temp_c": 35,
+            "blend_time_min": 20
+          }
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "万能胶与MWPU-FGE/GE 2:1；35°C"
+            ]
+          },
+          "pdf_page": 71,
+          "locator": "第5章总结；p68 图4-5及 p69 小结",
+          "basis": "总结页写45°C，同一组数据在正文和本章小结中均指35°C。",
+          "features": {},
+          "warning": "复配温度跨页有冲突，采用实验结果段35°C。"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "万能胶与MWPU-FGE/GE 2:1；35°C"
+            ],
+            "water_condition": [
+              "湿态"
+            ]
+          },
+          "pdf_page": 68,
+          "locator": "图4-5(c) 与图前35°C文字",
+          "basis": "正文打印0.412 N/mm，图中35°C柱显著高于0.6 N/mm；正文20°C与35°C湿态值还重复。未从图上猜测精确值。",
+          "features": {},
+          "warning": "原文图文冲突影响目标值。",
+          "exclude": "target_figure_text_conflict"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "万能胶"
+            ]
+          },
+          "pdf_page": 67,
+          "locator": "图4-4 前纯万能胶及2:1混合结果，与p65 §4.2.1 对照",
+          "basis": "纯万能胶另一处写0.554/0.292 N/mm，且0.735/0.412同时作为2:1混合胶的值。无法确定基准试样的对应。",
+          "features": {},
+          "warning": "不同试验段对纯万能胶的归属冲突。",
+          "exclude": "commercial_control_identity_conflict"
+        }
+      ],
+      "measurements": [
+        {
+          "pdf_page": 65,
+          "locator": "§4.2.1 对照结果，三种胶按次序给出 T 型和湿态剥离；p66 图4-1",
+          "source_unit": "N/mm",
+          "columns": [
+            {
+              "substrate": "皮革/皮革",
+              "water_condition": "干态"
+            },
+            {
+              "substrate": "皮革/皮革",
+              "test_stage": "浸水2–4 h",
+              "water_condition": "湿态"
+            }
+          ],
+          "samples": {
+            "MWPU-FGE/GE": [
+              1.114,
+              0.874
+            ],
+            "氯丁-酚醛型胶黏剂": [
+              0.662,
+              0.541
+            ],
+            "万能胶": [
+              0.735,
+              0.412
+            ]
+          }
+        },
+        {
+          "pdf_page": 67,
+          "locator": "图4-3 对照正文，45°C 下的 T 型和湿态剥离以及 p69 章节小结",
+          "source_unit": "N/mm",
+          "columns": [
+            {
+              "substrate": "皮革/皮革",
+              "water_condition": "干态"
+            },
+            {
+              "substrate": "皮革/皮革",
+              "test_stage": "浸水2–4 h",
+              "water_condition": "湿态"
+            }
+          ],
+          "samples": {
+            "氯丁-酚醛型胶与MWPU-FGE/GE 2:1；45°C": [
+              1.629,
+              1.274
+            ]
+          }
+        },
+        {
+          "pdf_page": 68,
+          "locator": "图4-5 前温度试验结果正文，35°C；p69 小结",
+          "source_unit": "N/mm",
+          "columns": [
+            {
+              "substrate": "皮革/皮革",
+              "water_condition": "干态"
+            },
+            {
+              "substrate": "皮革/皮革",
+              "test_stage": "浸水2–4 h",
+              "water_condition": "湿态"
+            }
+          ],
+          "samples": {
+            "万能胶与MWPU-FGE/GE 2:1；35°C": [
+              0.95,
+              0.412
+            ]
+          }
+        }
+      ]
+    },
+    "666252d849709c5f8c05f6b28c6aa8bec63774354b9fb5930493b0f6c5dd9cd9": {
+      "rules": [
+        {
+          "role": "method",
+          "match": {
+            "substrate": [
+              "PVC板/木板"
+            ]
+          },
+          "pdf_page": 9,
+          "locator": "[0026] 各组材料定义、p10表1组1–3",
+          "basis": "按编号映射到两种厚度各为0.5 cm的板材。",
+          "features": {
+            "substrate_pair": "PVC板/木板"
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "substrate": [
+              "木板/钢板"
+            ]
+          },
+          "pdf_page": 9,
+          "locator": "[0026] 各组材料定义、p10表1组1–3",
+          "basis": "按编号映射到两种厚度各为0.5 cm的板材。",
+          "features": {
+            "substrate_pair": "木板/钢板"
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "substrate": [
+              "钢板/PVC板"
+            ]
+          },
+          "pdf_page": 9,
+          "locator": "[0026] 各组材料定义、p10表1组1–3",
+          "basis": "按编号映射到两种厚度各为0.5 cm的板材。",
+          "features": {
+            "substrate_pair": "钢板/PVC板"
+          }
+        },
+        {
+          "role": "method",
+          "match": {},
+          "pdf_page": 9,
+          "locator": "[0026] 粘结强度与耐水性独立测定",
+          "basis": "GB/T 15254-2014，60°C 10 min，10 kg加压1 h，卸压后24 h实验。表1前三列是此条件下的原始强度，另列耐水保持率。",
+          "features": {
+            "peel_geometry": "180°",
+            "test_stage": "24h after pressing",
+            "water_condition": "before immersion",
+            "activation_temp_c": 60,
+            "activation_time_min": 10,
+            "press_load_kg": 10,
+            "press_time_min": 60,
+            "postpress_wait_min": 1440
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "实施例1"
+            ]
+          },
+          "pdf_page": 7,
+          "locator": "实施例1 S7",
+          "basis": "按 S7 实际投料保留；HDI/IPDI 仅表示此反应阶段，不代表整条合成路线中的累计投料。",
+          "features": {
+            "polyol": "CO2-based polycarbonate polyol",
+            "s7_pcdl_g": 70,
+            "s7_hdi_g": 8,
+            "s7_ipdi_g": 3,
+            "s7_modified_pu_dispersion_g": 21,
+            "s7_crosslinker_g": 2,
+            "s7_tea_g": 2.8,
+            "s7_water_g": 200
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "实施例1"
+            ]
+          },
+          "pdf_page": 7,
+          "locator": "[0021]–[0025] S2和S7、两对比例替换说明",
+          "basis": "对比例1省略S2的氨基化氧化石墨烯分散液，对比例2仅用1,4-丁二醇代替S7的硅烷封端动态交联剂。其余按对应实施例。",
+          "features": {
+            "aminated_go_dispersion_present": 1,
+            "s7_crosslinker": "silane-terminated dynamic crosslinker"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "实施例2"
+            ]
+          },
+          "pdf_page": 8,
+          "locator": "实施例2 S7",
+          "basis": "按 S7 实际投料保留；HDI/IPDI 仅表示此反应阶段，不代表整条合成路线中的累计投料。",
+          "features": {
+            "polyol": "CO2-based polycarbonate polyol",
+            "s7_pcdl_g": 77,
+            "s7_hdi_g": 8.8,
+            "s7_ipdi_g": 3.3,
+            "s7_modified_pu_dispersion_g": 23.1,
+            "s7_crosslinker_g": 2.3,
+            "s7_tea_g": 3.1,
+            "s7_water_g": 210
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "实施例2"
+            ]
+          },
+          "pdf_page": 8,
+          "locator": "[0021]–[0025] S2和S7、两对比例替换说明",
+          "basis": "对比例1省略S2的氨基化氧化石墨烯分散液，对比例2仅用1,4-丁二醇代替S7的硅烷封端动态交联剂。其余按对应实施例。",
+          "features": {
+            "aminated_go_dispersion_present": 1,
+            "s7_crosslinker": "silane-terminated dynamic crosslinker"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "实施例3"
+            ]
+          },
+          "pdf_page": 9,
+          "locator": "实施例3 S7",
+          "basis": "按 S7 实际投料保留；HDI/IPDI 仅表示此反应阶段，不代表整条合成路线中的累计投料。",
+          "features": {
+            "polyol": "CO2-based polycarbonate polyol",
+            "s7_pcdl_g": 84,
+            "s7_hdi_g": 9.6,
+            "s7_ipdi_g": 3.6,
+            "s7_modified_pu_dispersion_g": 25.2,
+            "s7_crosslinker_g": 2.5,
+            "s7_tea_g": 3.4,
+            "s7_water_g": 220
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "实施例3"
+            ]
+          },
+          "pdf_page": 9,
+          "locator": "[0021]–[0025] S2和S7、两对比例替换说明",
+          "basis": "对比例1省略S2的氨基化氧化石墨烯分散液，对比例2仅用1,4-丁二醇代替S7的硅烷封端动态交联剂。其余按对应实施例。",
+          "features": {
+            "aminated_go_dispersion_present": 1,
+            "s7_crosslinker": "silane-terminated dynamic crosslinker"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "对比例1"
+            ]
+          },
+          "pdf_page": 7,
+          "locator": "实施例1 S7；p9 [0024] 或 [0025] 明示沿用其余参数",
+          "basis": "按 S7 实际投料保留；HDI/IPDI 仅表示此反应阶段，不代表整条合成路线中的累计投料。",
+          "features": {
+            "polyol": "CO2-based polycarbonate polyol",
+            "s7_pcdl_g": 70,
+            "s7_hdi_g": 8,
+            "s7_ipdi_g": 3,
+            "s7_modified_pu_dispersion_g": 21,
+            "s7_crosslinker_g": 2,
+            "s7_tea_g": 2.8,
+            "s7_water_g": 200
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "对比例1"
+            ]
+          },
+          "pdf_page": 9,
+          "locator": "[0021]–[0025] S2和S7、两对比例替换说明",
+          "basis": "对比例1省略S2的氨基化氧化石墨烯分散液，对比例2仅用1,4-丁二醇代替S7的硅烷封端动态交联剂。其余按对应实施例。",
+          "features": {
+            "aminated_go_dispersion_present": 0,
+            "s7_crosslinker": "silane-terminated dynamic crosslinker"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "对比例2"
+            ]
+          },
+          "pdf_page": 7,
+          "locator": "实施例1 S7；p9 [0024] 或 [0025] 明示沿用其余参数",
+          "basis": "按 S7 实际投料保留；HDI/IPDI 仅表示此反应阶段，不代表整条合成路线中的累计投料。",
+          "features": {
+            "polyol": "CO2-based polycarbonate polyol",
+            "s7_pcdl_g": 70,
+            "s7_hdi_g": 8,
+            "s7_ipdi_g": 3,
+            "s7_modified_pu_dispersion_g": 21,
+            "s7_crosslinker_g": 2,
+            "s7_tea_g": 2.8,
+            "s7_water_g": 200
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "对比例2"
+            ]
+          },
+          "pdf_page": 9,
+          "locator": "[0021]–[0025] S2和S7、两对比例替换说明",
+          "basis": "对比例1省略S2的氨基化氧化石墨烯分散液，对比例2仅用1,4-丁二醇代替S7的硅烷封端动态交联剂。其余按对应实施例。",
+          "features": {
+            "aminated_go_dispersion_present": 1,
+            "s7_crosslinker": "BDO"
+          }
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "对比例2"
+            ],
+            "substrate": [
+              "钢板/PVC板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，对比例2，组3",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-00727B55C6A10FC8C7FA",
+          "released_source_cell_id": "CELL-D547D012C568BEC9FFA9"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "实施例1"
+            ],
+            "substrate": [
+              "PVC板/木板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，实施例1，组1",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-18340F9A6A34B304DF85",
+          "released_source_cell_id": "CELL-75C9332D95F43217F364"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "实施例1"
+            ],
+            "substrate": [
+              "木板/钢板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，实施例1，组2",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-202969477B6ACA219FC4",
+          "released_source_cell_id": "CELL-F8A16FA2364B63F230A9"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "对比例1"
+            ],
+            "substrate": [
+              "PVC板/木板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，对比例1，组1",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-2EDE460EBBEDA414615D",
+          "released_source_cell_id": "CELL-48EF95DB7802D8531C56"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "实施例3"
+            ],
+            "substrate": [
+              "PVC板/木板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，实施例3，组1",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-492AC8BB614F49383150",
+          "released_source_cell_id": "CELL-8DD9095E978CE77F6D7A"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "对比例1"
+            ],
+            "substrate": [
+              "钢板/PVC板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，对比例1，组3",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-72C140D9F4453F64249C",
+          "released_source_cell_id": "CELL-060D00D27FEA227433B4"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "实施例1"
+            ],
+            "substrate": [
+              "钢板/PVC板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，实施例1，组3",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-7EC2A5388144E2404754",
+          "released_source_cell_id": "CELL-B3318D7023F8E7AF5DE7"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "实施例2"
+            ],
+            "substrate": [
+              "PVC板/木板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，实施例2，组1",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-8A7B82D3168F893ABC7A",
+          "released_source_cell_id": "CELL-79417CF76C5A044EB3F2"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "实施例3"
+            ],
+            "substrate": [
+              "钢板/PVC板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，实施例3，组3",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-945394E382CCEF7A69D3",
+          "released_source_cell_id": "CELL-3185A1FC5B47075907F0"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "对比例2"
+            ],
+            "substrate": [
+              "木板/钢板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，对比例2，组2",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-97480E591EB15CD07B8F",
+          "released_source_cell_id": "CELL-FFA0DF958F7B40F1243D"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "实施例3"
+            ],
+            "substrate": [
+              "木板/钢板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，实施例3，组2",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-98E6F5BF33F71686A8E9",
+          "released_source_cell_id": "CELL-F2CCB0BE99B598D62EA3"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "实施例2"
+            ],
+            "substrate": [
+              "钢板/PVC板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，实施例2，组3",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-A9621FF51196205393EB",
+          "released_source_cell_id": "CELL-7B0FEE072EF5670602DA"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "对比例1"
+            ],
+            "substrate": [
+              "木板/钢板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，对比例1，组2",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-C9FF53204D978CA840DE",
+          "released_source_cell_id": "CELL-42F70E2B077763EA2D39"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "实施例2"
+            ],
+            "substrate": [
+              "木板/钢板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，实施例2，组2",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-DA8DF793DFEA2510D14A",
+          "released_source_cell_id": "CELL-30A9CCB799714910D051"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "对比例2"
+            ],
+            "substrate": [
+              "PVC板/木板"
+            ]
+          },
+          "pdf_page": 10,
+          "locator": "表1，对比例2，组1",
+          "basis": "历史发布中的相同表格单元，合入发布台账时按 entity_id 排重。",
+          "features": {},
+          "released_measurement_id": "MEAS-E0EFFACD21425A857AB6",
+          "released_source_cell_id": "CELL-1E3FDA175562DDB84959"
+        }
+      ],
+      "measurements": [
+        {
+          "pdf_page": 10,
+          "locator": "表1 各行，粘结强度组1至3（其余列为保持率）",
+          "source_unit": "N/mm",
+          "columns": [
+            {
+              "substrate": "PVC板/木板",
+              "test_stage": "卸压24h",
+              "water_condition": "浸水前"
+            },
+            {
+              "substrate": "木板/钢板",
+              "test_stage": "卸压24h",
+              "water_condition": "浸水前"
+            },
+            {
+              "substrate": "钢板/PVC板",
+              "test_stage": "卸压24h",
+              "water_condition": "浸水前"
+            }
+          ],
+          "samples": {
+            "实施例1": [
+              4.5,
+              4.2,
+              3.8
+            ],
+            "实施例2": [
+              4.6,
+              4.2,
+              3.9
+            ],
+            "实施例3": [
+              4.5,
+              4.1,
+              3.7
+            ],
+            "对比例1": [
+              3.2,
+              3.0,
+              2.7
+            ],
+            "对比例2": [
+              3.3,
+              3.0,
+              2.8
+            ]
+          }
+        }
+      ]
+    },
+    "10744598f872b6e7d8944642ab5da34a25b799eb2a36a354d36387e2d86731c1": {
+      "rules": [
+        {
+          "role": "method",
+          "match": {},
+          "pdf_page": 7,
+          "locator": "表1 180°剥离强度行",
+          "basis": "表头给出180°剥离。",
+          "features": {
+            "peel_geometry": "180°"
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "sample": [
+              "实施例1"
+            ]
+          },
+          "pdf_page": 6,
+          "locator": "[0021] 实施例1性能测试",
+          "basis": "180°剥离强度（胶合板-人造革）：700 N·m⁻¹。",
+          "features": {
+            "substrate_pair": "胶合板/人造革"
+          }
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "实施例2",
+              "实施例3",
+              "对比例1"
+            ]
+          },
+          "pdf_page": 7,
+          "locator": "[0024]、[0027]、[0029]、表1",
+          "basis": "仅实施例1在测试结果中明确写出胶合板与人造革，其余记录的基材未逐一指明。",
+          "features": {},
+          "warning": "基材未按样品报告。"
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "实施例1"
+            ]
+          },
+          "pdf_page": 6,
+          "locator": "[0019]",
+          "basis": "实施例组成表逐项给出重量份。数量保留原重量份基准。",
+          "features": {
+            "ipdi_mass_parts": 40,
+            "ptmg_mass_parts": 50,
+            "pcl_mass_parts": 20,
+            "phosphate_modified_e20_mass_parts": 6,
+            "active_methylene_oil_mass_parts": 8,
+            "dmpa_mass_parts": 0.8,
+            "hydroxysilicone_mass_parts": 25,
+            "mdea_mass_parts": 3,
+            "dbtdl_mass_parts": 0.002,
+            "tea_mass_parts": 5,
+            "water_mass_parts": 200
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "实施例2"
+            ]
+          },
+          "pdf_page": 6,
+          "locator": "[0022]",
+          "basis": "实施例组成表逐项给出重量份。数量保留原重量份基准。",
+          "features": {
+            "ipdi_mass_parts": 45,
+            "ptmg_mass_parts": 55,
+            "pcl_mass_parts": 25,
+            "phosphate_modified_e20_mass_parts": 5,
+            "active_methylene_oil_mass_parts": 9,
+            "dmpa_mass_parts": 0.9,
+            "hydroxysilicone_mass_parts": 35,
+            "mdea_mass_parts": 6,
+            "dbtdl_mass_parts": 0.0025,
+            "tea_mass_parts": 8,
+            "water_mass_parts": 250
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "实施例3"
+            ]
+          },
+          "pdf_page": 7,
+          "locator": "[0025]",
+          "basis": "实施例组成表逐项给出重量份。数量保留原重量份基准。",
+          "features": {
+            "ipdi_mass_parts": 50,
+            "ptmg_mass_parts": 60,
+            "pcl_mass_parts": 30,
+            "phosphate_modified_e20_mass_parts": 7.5,
+            "active_methylene_oil_mass_parts": 10,
+            "dmpa_mass_parts": 1,
+            "hydroxysilicone_mass_parts": 50,
+            "mdea_mass_parts": 10,
+            "dbtdl_mass_parts": 0.003,
+            "tea_mass_parts": 10,
+            "water_mass_parts": 300
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "对比例1"
+            ]
+          },
+          "pdf_page": 7,
+          "locator": "[0028] 对比例1 的明确投料组成",
+          "basis": "本专利按 CN 116836364 A 的实施例1配方制备了对照并在 [0029] 报告性能。仅录入身份清楚的重量份。",
+          "features": {
+            "dmpa_mass_parts": 16,
+            "hydroxypdms_mass_parts": 8,
+            "ppg_mass_parts": 13,
+            "castor_oil_mass_parts": 10,
+            "tdi_24_mass_parts": 6,
+            "acetone_mass_parts": 8,
+            "tea_mass_parts": 2,
+            "flame_retardant_polyether_mass_parts": 25,
+            "ipdi_mass_parts": 17
+          },
+          "warning": "对照配方引用另一件专利，本件另行报告性能。"
+        }
+      ],
+      "measurements": [
+        {
+          "pdf_page": 7,
+          "locator": "[0031] 表1 180°剥离强度（N·m⁻¹）行；与[0021]、[0024]、[0027]、[0029]对应",
+          "source_unit": "N/m",
+          "columns": [
+            {}
+          ],
+          "samples": {
+            "实施例1": [
+              700
+            ],
+            "实施例2": [
+              685
+            ],
+            "实施例3": [
+              720
+            ],
+            "对比例1": [
+              550
+            ]
+          }
+        }
+      ]
+    },
+    "1fd06f3292b39887af0c9d0156cca6ff7f65b1796f01a6f7a6e5648d40e6ac0f": {
+      "rules": [
+        {
+          "role": "method",
+          "match": {},
+          "pdf_page": 4,
+          "locator": "§2.4 T-peeling tests",
+          "basis": "样条100×25 mm，25°C预干5 min、75°C干燥5 min，1.0 MPa加压15 s，25°C放48 h，100 mm/min，三次平均。结果按 SBS 底材的处理状态比较，未分别标注两侧。",
+          "features": {
+            "peel_geometry": "T",
+            "substrate_material": "SBS",
+            "specimen_width_mm": 25,
+            "test_rate_mm_min": 100,
+            "activation_temp_c": 75,
+            "activation_time_min": 5,
+            "press_pressure_mpa": 1,
+            "press_time_min": 0.25,
+            "condition_temp_c": 25,
+            "condition_time_h": 48,
+            "replicate_count": 3
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "substrate": [
+              "SBS-h"
+            ]
+          },
+          "pdf_page": 3,
+          "locator": "§2.2 Halogenation treatment",
+          "basis": "经三氯异氰尿酸溶液卤化的 SBS 定名为 SBS-h。",
+          "features": {
+            "substrate_surface_treatment": "halogenation"
+          }
+        },
+        {
+          "role": "method",
+          "match": {
+            "substrate": [
+              "SBS-p"
+            ]
+          },
+          "pdf_page": 3,
+          "locator": "§2.3 Plasma treatment",
+          "basis": "SBS-p 为空气等离子体处理，功率200 W、120 s。",
+          "features": {
+            "substrate_surface_treatment": "air plasma",
+            "plasma_power_w": 200,
+            "plasma_time_s": 120
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPU 无 DN"
+            ]
+          },
+          "pdf_page": 3,
+          "locator": "Table 1，WPU-n/WPU-DN，§2.2 synthesis",
+          "basis": "硬化剂 DN 分别为0或5 wt%，两配方不加润湿剂；乳液由 HDI、IPDI 和 PBA3000 等制备。",
+          "features": {
+            "dn_hardener_wt_pct": 0,
+            "wetting_agent_wt_pct": 0,
+            "diisocyanate": "HDI + IPDI",
+            "polyol": "PBA3000"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "WPU + hardener DN"
+            ]
+          },
+          "pdf_page": 3,
+          "locator": "Table 1，WPU-n/WPU-DN，§2.2 synthesis",
+          "basis": "硬化剂 DN 分别为0或5 wt%，两配方不加润湿剂；乳液由 HDI、IPDI 和 PBA3000 等制备。",
+          "features": {
+            "dn_hardener_wt_pct": 5,
+            "wetting_agent_wt_pct": 0,
+            "diisocyanate": "HDI + IPDI",
+            "polyol": "PBA3000"
+          }
+        }
+      ],
+      "measurements": [
+        {
+          "pdf_page": 7,
+          "locator": "Fig.4、§3.4.3 处理后的 SBS-h/SBS-p 及 WPU-n/WPU-DN",
+          "source_unit": "N/mm",
+          "columns": [
+            {
+              "substrate": "SBS-h"
+            },
+            {
+              "substrate": "SBS-p"
+            }
+          ],
+          "samples": {
+            "WPU 无 DN": [
+              7.21,
+              6.32
+            ],
+            "WPU + hardener DN": [
+              7.73,
+              8.13
+            ]
+          }
+        }
+      ]
+    },
+    "839ab8306af0e369d5dd4f2b65b4b65058c9747b7c898575582efa0143b29119": {
+      "rules": [
+        {
+          "role": "method",
+          "match": {},
+          "pdf_page": 3,
+          "locator": "§2.4 Adhesion of HSiPU to Leather；p7 比较段",
+          "basis": "方法写 sheep leather，结论写 goat leather，因此记录同种皮革粘接。60°C 5 min、0.5 MPa 1 min、室温放置24 h、速度50 mm/min。",
+          "features": {
+            "substrate_pair": "真皮/真皮",
+            "activation_temp_c": 60,
+            "activation_time_min": 5,
+            "press_pressure_mpa": 0.5,
+            "press_time_min": 1,
+            "condition_time_h": 24,
+            "test_rate_mm_min": 50
+          },
+          "warning": "原文方法和结果对绵羊/山羊皮称谓不一致，材料种属仅保留到真皮。"
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "HSiPU-0"
+            ]
+          },
+          "pdf_page": 3,
+          "locator": "Table 1 dosage/wt% 与 p2 §2.3",
+          "basis": "按乳液固体计 HPSi-NH₂ 分别为0及2.0 wt%，投料 n(IPDI)/n(PBA2000)=3.5:1。",
+          "features": {
+            "hpsi_nh2_on_solids_wt_pct": 0,
+            "ipdi_to_pba_molar_ratio": 3.5,
+            "polyol": "PBA2000",
+            "diisocyanate": "IPDI"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "HSiPU-2"
+            ]
+          },
+          "pdf_page": 3,
+          "locator": "Table 1 dosage/wt% 与 p2 §2.3",
+          "basis": "按乳液固体计 HPSi-NH₂ 分别为0及2.0 wt%，投料 n(IPDI)/n(PBA2000)=3.5:1。",
+          "features": {
+            "hpsi_nh2_on_solids_wt_pct": 2,
+            "ipdi_to_pba_molar_ratio": 3.5,
+            "polyol": "PBA2000",
+            "diisocyanate": "IPDI"
+          }
+        }
+      ],
+      "measurements": [
+        {
+          "pdf_page": 7,
+          "locator": "HSiPU-2 与 HSiPU-0 的结果比较，剥离强度 1.38→3.15 N/mm",
+          "source_unit": "N/mm",
+          "columns": [
+            {
+              "substrate": "山羊皮/山羊皮",
+              "test_stage": "室温24 h"
+            }
+          ],
+          "samples": {
+            "HSiPU-0": [
+              1.38
+            ],
+            "HSiPU-2": [
+              3.15
+            ]
+          }
+        }
+      ]
+    },
+    "6ce9f328ee0b02846ff936a692d366d535a172811d06fd22130da3feac35b575": {
+      "rules": [
+        {
+          "role": "method",
+          "match": {},
+          "pdf_page": 29,
+          "locator": "§2.3.12 T剥离测试；第三章 §3.3 引用第二章方法",
+          "basis": "PET/PET，试件宽25 mm，施胶量133 g/m²；60°C 固化3 h、室温调节48 h，400 mm/min，每样测3组。",
+          "features": {
+            "substrate_pair": "PET/PET",
+            "peel_geometry": "T",
+            "specimen_width_mm": 25,
+            "coat_weight_g_m2": 133,
+            "cure_temp_c": 60,
+            "cure_time_h": 3,
+            "condition_time_h": 48,
+            "test_rate_mm_min": 400,
+            "replicate_count": 3
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PHA 软段WPU",
+              "DMPA 含量6.5% WPU",
+              "TMP 含量0.75% WPU",
+              "自制胶"
+            ]
+          },
+          "pdf_page": 25,
+          "locator": "§2.2.2 合成工艺；p31 表2-4与 p46 §3.2.2",
+          "basis": "PHA 软段组采用PHA2000，后续以选定的PHA与IPDI制备，比较DMPA及TMP影响。",
+          "features": {
+            "polyol": "PHA2000",
+            "diisocyanate": "IPDI"
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "PHA 软段WPU"
+            ]
+          },
+          "pdf_page": 30,
+          "locator": "表2-3配方脚注或表2-5 DMPA 系列配方脚注；p40剥离结果",
+          "basis": "R=1.6、扩链比60%、设计固含量40%，DMPA含量按对应系列实验。",
+          "features": {
+            "nco_oh_molar_ratio": 1.6,
+            "dmpa_wt_pct": 6,
+            "chain_extension_pct": 60,
+            "target_solids_wt_pct": 40
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "DMPA 含量6.5% WPU"
+            ]
+          },
+          "pdf_page": 33,
+          "locator": "表2-3配方脚注或表2-5 DMPA 系列配方脚注；p40剥离结果",
+          "basis": "R=1.6、扩链比60%、设计固含量40%，DMPA含量按对应系列实验。",
+          "features": {
+            "nco_oh_molar_ratio": 1.6,
+            "dmpa_wt_pct": 6.5,
+            "chain_extension_pct": 60,
+            "target_solids_wt_pct": 40
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "TMP 含量0.75% WPU"
+            ]
+          },
+          "pdf_page": 57,
+          "locator": "§3.5、§3.6 与 p56 TMP 梯度实验",
+          "basis": "第三章选定PHA、DMPA 6.0%、扩链比60%。企业对照中的自制胶明确为TMP 1.0%，梯度组相应为0.75%。",
+          "features": {
+            "dmpa_wt_pct": 6,
+            "chain_extension_pct": 60,
+            "tmp_wt_pct": 0.75
+          }
+        },
+        {
+          "role": "formulation",
+          "match": {
+            "sample": [
+              "自制胶"
+            ]
+          },
+          "pdf_page": 57,
+          "locator": "§3.5、§3.6 与 p56 TMP 梯度实验",
+          "basis": "第三章选定PHA、DMPA 6.0%、扩链比60%。企业对照中的自制胶明确为TMP 1.0%，梯度组相应为0.75%。",
+          "features": {
+            "dmpa_wt_pct": 6,
+            "chain_extension_pct": 60,
+            "tmp_wt_pct": 1
+          }
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "企业胶330A-M"
+            ]
+          },
+          "pdf_page": 57,
+          "locator": "表3-4 商业对照",
+          "basis": "表3-4给出企业胶对标值及误差，但不载配料组成；保留对照出处。",
+          "features": {},
+          "exclude": "commercial_reference_undisclosed_recipe",
+          "warning": "企业对照的配方未披露。"
+        },
+        {
+          "role": "review",
+          "match": {
+            "sample": [
+              "PHA 软段WPU"
+            ]
+          },
+          "pdf_page": 30,
+          "locator": "表2-3 及 p70 复述",
+          "basis": "同一实验的表格原值为6.34±0.32 kN/m。输入候选来自结论，已关联到原始表格。",
+          "features": {},
+          "repeat": true
+        }
+      ],
+      "measurements": [
+        {
+          "pdf_page": 30,
+          "locator": "表2-3，PHA-2000 T剥离强度列",
+          "source_unit": "kN/m",
+          "columns": [
+            {
+              "substrate": "PET/PET"
+            }
+          ],
+          "samples": {
+            "PHA 软段WPU": [
+              6.34
+            ]
+          }
+        },
+        {
+          "pdf_page": 40,
+          "locator": "图2-15 后正文，6.5% DMPA",
+          "source_unit": "kN/m",
+          "columns": [
+            {
+              "substrate": "PET/PET"
+            }
+          ],
+          "samples": {
+            "DMPA 含量6.5% WPU": [
+              6.79
+            ]
+          }
+        },
+        {
+          "pdf_page": 56,
+          "locator": "图3-13 结果说明，TMP 0.75%",
+          "source_unit": "kN/m",
+          "columns": [
+            {
+              "substrate": "PET/PET"
+            }
+          ],
+          "samples": {
+            "TMP 含量0.75% WPU": [
+              8.5
+            ]
+          }
+        },
+        {
+          "pdf_page": 57,
+          "locator": "表3-4，T剥离强度行，企业胶330A-M和自制胶列",
+          "source_unit": "kN/m",
+          "columns": [
+            {
+              "substrate": "PET/PET"
+            }
+          ],
+          "samples": {
+            "企业胶330A-M": [
+              0.65
+            ],
+            "自制胶": [
+              6.9
+            ]
+          }
+        }
+      ]
+    },
+    "06d61c06bba7dff37f4b25f341ba01adcacf49c5f6df6944e3512a251f902afa": {
+      "rules": [
+        {
+          "role": "formulation",
+          "match": {},
+          "pdf_page": 4,
+          "locator": "§2.1 WPU胶膜，试验选择的合成配方；p2 §1.2.1",
+          "basis": "PCDL2000 和 IPDI 制备的 WPU，R=1.5，DMPA 6%、TMP 1%。后续反光织物复合胶所加的铝浆、固化剂及偶联剂未列入此基胶的配方。",
+          "features": {
+            "polyol": "PCDL2000",
+            "diisocyanate": "IPDI",
+            "nco_oh_molar_ratio": 1.5,
+            "dmpa_wt_pct": 6,
+            "tmp_wt_pct": 1
+          }
+        },
+        {
+          "role": "method",
+          "match": {},
+          "pdf_page": 3,
+          "locator": "测试方法（10）T剥离强度",
+          "basis": "选择两块PET，25 mm宽、上胶133 g/m²，60°C固化3 h，室温放48 h，400 mm/min，三组取均值。",
+          "features": {
+            "substrate_pair": "PET/PET",
+            "peel_geometry": "T",
+            "specimen_width_mm": 25,
+            "coat_weight_g_m2": 133,
+            "cure_temp_c": 60,
+            "cure_time_h": 3,
+            "condition_time_h": 48,
+            "test_rate_mm_min": 400,
+            "replicate_count": 3
+          }
+        }
+      ],
+      "measurements": [
+        {
+          "pdf_page": 5,
+          "locator": "§2.1 WPU 胶膜性能，T 剥离4.65 kN/m 的正文",
+          "source_unit": "kN/m",
+          "columns": [
+            {
+              "substrate": "PET/PET"
+            }
+          ],
+          "samples": {
+            "WPU 胶黏剂": [
+              4.65
+            ]
+          }
+        }
+      ]
+    },
+    "e41a64c91f28c70ce617dc20cb934c9674393ca3c18a62429b3c5dbe1bc2951d": {
+      "rules": [
+        {
+          "role": "formulation",
+          "match": {},
+          "pdf_page": 52,
+          "locator": "§4.2.2（2）与 p57–58 §4.4(2)",
+          "basis": "PCDL与IPDI、双酚A型E-44于70°C预聚2 h，采用TEAH中和；结果段指明中和度100%。",
+          "features": {
+            "polyol": "PCDL",
+            "diisocyanate": "IPDI",
+            "epoxy_feed_type": "E-44",
+            "neutralizer": "tetraethylammonium hydroxide",
+            "neutralization_degree_pct": 100,
+            "prepolymer_temp_c": 70,
+            "prepolymer_time_h": 2
+          }
+        },
+        {
+          "role": "method",
+          "match": {},
+          "pdf_page": 53,
+          "locator": "§4.2（6），p54 续",
+          "basis": "PU板与无纺布，GB/T 2790-1995，胶层70°C干5 min，贴合后室温干燥24 h。宽25 mm，100 mm/min，5组均值。",
+          "features": {
+            "substrate_pair": "PU板/无纺布",
+            "peel_geometry": "180°",
+            "activation_temp_c": 70,
+            "activation_time_min": 5,
+            "condition_time_h": 24,
+            "test_rate_mm_min": 100,
+            "specimen_width_mm": 25,
+            "replicate_count": 5,
+            "conditioning_environment": "ambient dry"
+          }
+        }
+      ],
+      "measurements": [
+        {
+          "pdf_page": 58,
+          "locator": "§4.4(2) 跨页结果，TEAH、中和度100%的剥离强度",
+          "source_unit": "N/cm",
+          "columns": [
+            {
+              "substrate": "PU板/无纺布",
+              "test_stage": "室温干燥24h"
+            }
+          ],
+          "samples": {
+            "TEAH 中和度100%": [
+              2.5
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

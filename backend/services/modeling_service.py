@@ -14,7 +14,13 @@ from sklearn.ensemble import ExtraTreesRegressor, RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import ElasticNet
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import KFold, cross_val_score, train_test_split
+from sklearn.model_selection import (
+    GroupKFold,
+    GroupShuffleSplit,
+    KFold,
+    cross_val_score,
+    train_test_split,
+)
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
@@ -136,6 +142,76 @@ def _feature_importance(pipeline: Pipeline) -> list[FeatureImportance]:
     return results[:25]
 
 
+def _selected_details(
+    details: list[ExperimentDetail], request: TrainModelRequest
+) -> list[ExperimentDetail]:
+    cohort = [detail for detail in details if detail.source_type == request.data_source]
+    if request.experiment_ids is None:
+        return cohort
+    ids = set(request.experiment_ids)
+    if len(ids) != len(request.experiment_ids):
+        raise ValueError("Each selected experiment ID must occur only once.")
+    selected = [detail for detail in cohort if detail.experiment_id in ids]
+    unavailable = sorted(ids.difference(detail.experiment_id for detail in selected))
+    if unavailable:
+        raise ValueError(
+            f"Experiment IDs unavailable in {request.data_source}: {', '.join(unavailable)}."
+        )
+    missing = [
+        detail.experiment_id
+        for detail in selected
+        if not detail.characterization_results
+        or getattr(detail.characterization_results, request.target) is None
+    ]
+    if missing:
+        raise ValueError(
+            f"Missing {request.target} for selected experiments: {', '.join(missing)}."
+        )
+    return selected
+
+
+def _validate_imported_cohort(records: list[dict[str, Any]], request: TrainModelRequest) -> None:
+    # A single property model needs a comparable measurement protocol.
+    protocol_fields = ["test_standard"]
+    if request.target in {"dry_peel_n_15mm", "wet_peel_n_15mm"}:
+        protocol_fields.append("substrate_pair")
+    for field in ["formulation_family", *protocol_fields]:
+        missing = [row["experiment_id"] for row in records if not str(row[field] or "").strip()]
+        if missing:
+            raise ValueError(f"Missing {field} for imported experiments: {', '.join(missing)}.")
+        for row in records:
+            row[field] = row[field].strip()
+    for field in protocol_fields:
+        if len({row[field] for row in records}) != 1:
+            raise ValueError(f"Select imported experiments with the same {field}.")
+
+
+def _evaluation_split(
+    records: list[dict[str, Any]], request: TrainModelRequest
+) -> tuple[list[int], list[int], list[tuple[Any, Any]]]:
+    indices = list(range(len(records)))
+    if request.data_source == "file_import":
+        groups = [row["formulation_family"] for row in records]
+        if len(set(groups)) < 3:
+            raise ValueError(
+                "At least 3 distinct formulation_family groups are required for "
+                "a held-out formulation and grouped cross-validation."
+            )
+        splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=request.random_seed)
+        train, test = next(splitter.split(indices, groups=groups))
+        train_groups = [groups[index] for index in train]
+        folds = GroupKFold(n_splits=min(5, len(set(train_groups))))
+        return train.tolist(), test.tolist(), list(folds.split(train, groups=train_groups))
+
+    train_indices, test_indices = train_test_split(
+        indices, test_size=0.2, random_state=request.random_seed
+    )
+    folds = KFold(
+        n_splits=min(5, len(train_indices)), shuffle=True, random_state=request.random_seed
+    )
+    return train_indices, test_indices, list(folds.split(train_indices))
+
+
 def train_property_model(
     details: list[ExperimentDetail],
     request: TrainModelRequest,
@@ -144,38 +220,35 @@ def train_property_model(
     """Compare baseline models, persist the best advanced model, and build a card."""
 
     records, categorical, numeric = extract_model_records(
-        details,
+        _selected_details(details, request),
         request.target,
         request.model_scope,
     )
     if len(records) < MIN_TRAINING_ROWS:
         msg = (
-            f"At least {MIN_TRAINING_ROWS} complete target rows are required; found {len(records)}."
+            f"At least {MIN_TRAINING_ROWS} complete target rows are required; "
+            f"found {len(records)} in {request.data_source} for {request.target}."
         )
         raise ValueError(msg)
+    imported = request.data_source == "file_import"
+    if imported:
+        _validate_imported_cohort(records, request)
+        # This user-supplied grouping key identifies the family held out during evaluation.
+        categorical.remove("formulation_family")
     features = [*categorical, *numeric]
     if request.target in features:
         msg = f"Target leakage detected for {request.target}."
         raise RuntimeError(msg)
 
     x = pd.DataFrame([{feature: record.get(feature) for feature in features} for record in records])
+    x = x.where(x.notna(), np.nan)
     y = pd.Series([float(record[request.target]) for record in records])
     experiment_ids = [str(record["experiment_id"]) for record in records]
-    indices = list(range(len(records)))
-    train_indices, test_indices = train_test_split(
-        indices,
-        test_size=0.2,
-        random_state=request.random_seed,
-    )
+    train_indices, test_indices, cv = _evaluation_split(records, request)
     x_train = x.iloc[train_indices]
     x_test = x.iloc[test_indices]
     y_train = y.iloc[train_indices]
     y_test = y.iloc[test_indices]
-    cv = KFold(
-        n_splits=min(5, len(train_indices)),
-        shuffle=True,
-        random_state=request.random_seed,
-    )
 
     metrics: list[ModelMetric] = []
     held_out_predictions: dict[str, np.ndarray[Any, Any]] = {}
@@ -195,6 +268,7 @@ def train_property_model(
             cv=cv,
             scoring="neg_mean_absolute_error",
             n_jobs=1,
+            error_score="raise",
         )
         metrics.append(_metric(algorithm, y_test, predicted, cv_mae))
         held_out_predictions[algorithm] = predicted
@@ -248,7 +322,9 @@ def train_property_model(
             )
 
     created_at = datetime.now(UTC)
-    version = data_version(records, request.target)
+    version = data_version(
+        records, request.target, imported_features=features if imported else None
+    )
     model_id = f"{request.target}-{request.model_scope}-{created_at.strftime('%Y%m%dT%H%M%S%fZ')}"
     artifact_dir.mkdir(parents=True, exist_ok=True)
     artifact_path = artifact_dir / f"{model_id}.joblib"
@@ -256,6 +332,27 @@ def train_property_model(
         model_id=model_id,
         target=request.target,
         model_scope=request.model_scope,
+        data_source=request.data_source,
+        random_seed=request.random_seed,
+        test_standard=records[0]["test_standard"] if imported else None,
+        substrate_pair=(
+            records[0]["substrate_pair"]
+            if imported and request.target != "viscosity_mpas"
+            else None
+        ),
+        split_strategy="grouped_formulation" if imported else "random_rows",
+        training_experiment_ids=[experiment_ids[index] for index in train_indices],
+        holdout_experiment_ids=[experiment_ids[index] for index in test_indices],
+        training_groups=(
+            sorted({records[index]["formulation_family"] for index in train_indices})
+            if imported
+            else []
+        ),
+        holdout_groups=(
+            sorted({records[index]["formulation_family"] for index in test_indices})
+            if imported
+            else []
+        ),
         selected_algorithm=selected_metric.algorithm,
         created_at=created_at,
         sample_count=len(records),
@@ -269,12 +366,19 @@ def train_property_model(
         ),
         metrics=metrics,
         baseline_outperformed=baseline_outperformed,
+        holdout_baseline_outperformed=selected_metric.mae < baseline_metric.mae,
+        max_holdout_mae=request.max_holdout_mae,
+        meets_mae_threshold=(
+            selected_metric.mae <= request.max_holdout_mae
+            if request.max_holdout_mae is not None
+            else None
+        ),
         reliability_warning=reliability_warning,
         predictions=prediction_points,
         feature_importance=_feature_importance(selected_pipeline),
         artifact_path=str(artifact_path),
         data_version=version,
-        synthetic_data_warning=SYNTHETIC_WARNING,
+        synthetic_data_warning="" if imported else SYNTHETIC_WARNING,
     )
     joblib.dump(
         {

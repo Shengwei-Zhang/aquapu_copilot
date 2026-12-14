@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field
 
 PropertyTarget = Literal["dry_peel_n_15mm", "wet_peel_n_15mm", "viscosity_mpas"]
 ModelScope = Literal["pre_experiment", "post_characterization"]
+ModelDataSource = Literal["synthetic", "file_import"]
+ModelSplitStrategy = Literal["random_rows", "grouped_formulation"]
 
 
 class DescriptiveStatistics(BaseModel):
@@ -44,6 +46,7 @@ class PropertyAnalyticsResponse(BaseModel):
     """Missingness, statistics, groups, and correlations for one target."""
 
     target: PropertyTarget
+    data_source: ModelDataSource = "synthetic"
     total_experiments: int = Field(ge=0)
     available_count: int = Field(ge=0)
     missing_count: int = Field(ge=0)
@@ -122,6 +125,9 @@ class TrainModelRequest(BaseModel):
     target: PropertyTarget
     model_scope: ModelScope = "pre_experiment"
     random_seed: int = 42
+    data_source: ModelDataSource = "synthetic"
+    experiment_ids: list[str] | None = Field(default=None, min_length=1)
+    max_holdout_mae: float | None = Field(default=None, gt=0, allow_inf_nan=False)
 
 
 class ModelMetric(BaseModel):
@@ -165,7 +171,11 @@ class ModelCard(BaseModel):
     model_id: str
     target: PropertyTarget
     model_scope: ModelScope
+    data_source: ModelDataSource = "synthetic"
     selected_algorithm: str
+    random_seed: int | None = None
+    test_standard: str | None = None
+    substrate_pair: str | None = None
     created_at: datetime
     sample_count: int = Field(ge=0)
     feature_names: list[str]
@@ -175,6 +185,14 @@ class ModelCard(BaseModel):
     missing_value_strategy: str
     metrics: list[ModelMetric]
     baseline_outperformed: bool
+    holdout_baseline_outperformed: bool | None = None
+    split_strategy: ModelSplitStrategy = "random_rows"
+    training_experiment_ids: list[str] = Field(default_factory=list)
+    holdout_experiment_ids: list[str] = Field(default_factory=list)
+    training_groups: list[str] = Field(default_factory=list)
+    holdout_groups: list[str] = Field(default_factory=list)
+    max_holdout_mae: float | None = None
+    meets_mae_threshold: bool | None = None
     reliability_warning: str
     predictions: list[PredictionPoint]
     feature_importance: list[FeatureImportance]
@@ -189,6 +207,7 @@ class ModelSummary(BaseModel):
     model_id: str
     target: str
     model_scope: str
+    data_source: ModelDataSource = "synthetic"
     selected_algorithm: str
     created_at: datetime
     sample_count: int

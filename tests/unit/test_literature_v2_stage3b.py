@@ -52,6 +52,8 @@ from backend.services.literature.stage3b_measurement_audit import (
 from backend.services.literature.stage3b_pipeline import (
     Stage3BBlockedError,
     Stage3BPipelineService,
+    _resolve_sample_id_for_measurement,
+    _resolve_sample_id_for_payload,
     _State,
     _test_method_identity_key,
     validate_stage3b_artifact_set,
@@ -118,6 +120,19 @@ def _sample(code: str, sample_id: str | None = None) -> SampleRegistryEntry:
 def test_exact_alias_merge_normalized_code() -> None:
     assert normalize_sample_code("WPU-A") == normalize_sample_code(" wpu-a ")
     assert normalize_sample_code("WPU−A") == normalize_sample_code("WPU-A")
+
+
+def test_explicit_source_sample_survives_prefix_collisions_and_missing_registry_rows() -> None:
+    state = _State(samples=[_sample("WPU1"), _sample("WPU10")])
+    state.code_to_sample = {s.normalized_sample_code: s.sample_id for s in state.samples}
+    payload = {"local_sample_ref": "WPU10", "table_id": "T1", "header_path": ["WPU10", "IPDI"]}
+    assert _resolve_sample_id_for_payload(payload, state) == state.samples[1].sample_id
+    state.samples.pop()
+    state.code_to_sample.pop("wpu10")
+    assert _resolve_sample_id_for_payload(payload, state) is None
+    assert _resolve_sample_id_for_measurement(
+        {"sample_code_raw": "WPU10", "local_sample_ref": "WPU1"}, state
+    ) is None
 
 
 def test_similar_but_distinct_sample_codes() -> None:

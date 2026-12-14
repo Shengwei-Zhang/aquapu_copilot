@@ -240,6 +240,18 @@ def get_literature_budget_estimate(
     )
 
 
+def assess_literature_budget_with_deepseek(
+    base_url: str, *, job_id: str, target_stage: str
+) -> dict[str, Any]:
+    response = _post(
+        f"{base_url.rstrip('/')}/api/v1/literature/jobs/{job_id}/budget-estimate",
+        json={"target_stage": target_stage, "confirm_real_api": True},
+        timeout=180.0,
+    )
+    response.raise_for_status()
+    return response.json()
+
+
 def create_literature_batch(
     base_url: str,
     *,
@@ -566,13 +578,14 @@ def get_property_analytics(
     *,
     target: str,
     group_by: str,
+    data_source: str = "synthetic",
 ) -> dict[str, Any]:
     """Fetch descriptive property analysis and Spearman correlations."""
 
     return _get_json(
         base_url,
         f"/api/v1/analytics/properties/{target}",
-        parameters={"group_by": group_by},
+        parameters={"group_by": group_by, "data_source": data_source},
     )
 
 
@@ -603,12 +616,24 @@ def train_property_model(
     *,
     target: str,
     model_scope: str,
+    data_source: str = "synthetic",
+    experiment_ids: list[str] | None = None,
+    max_holdout_mae: float | None = None,
 ) -> dict[str, Any]:
     """Train, compare, and persist exploratory baseline models."""
 
+    payload: dict[str, Any] = {
+        "target": target,
+        "model_scope": model_scope,
+        "data_source": data_source,
+    }
+    if experiment_ids is not None:
+        payload["experiment_ids"] = experiment_ids
+    if max_holdout_mae is not None:
+        payload["max_holdout_mae"] = max_holdout_mae
     response = _post(
         f"{base_url.rstrip('/')}/api/v1/models/train",
-        json={"target": target, "model_scope": model_scope},
+        json=payload,
         timeout=120.0,
     )
     response.raise_for_status()

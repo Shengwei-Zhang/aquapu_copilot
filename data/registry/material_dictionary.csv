@@ -3,7 +3,8 @@ poly(tetramethylene ether) glycol,聚四氢呋喃醚二醇,Poly(tetramethylene e
 polycaprolactone diol,聚己内酯二醇,Polycaprolactone diol,PCL,聚己内酯多元醇,polyol,36890-68-3,,,,hydroxyl,needs_review,Polymer distribution has no single trusted SMILES.
 polycarbonate diol,聚碳酸酯二醇,Polycarbonate diol,PCDL,聚碳酸酯多元醇,polyol,,,,,hydroxyl,needs_review,Commercial grades may differ.
 polypropylene glycol,聚丙二醇,Polypropylene glycol,PPG,聚醚多元醇,polyol,25322-69-4,,,,hydroxyl,needs_review,Molecular weight depends on grade.
-isophorone diisocyanate,异佛尔酮二异氰酸酯,Isophorone diisocyanate,IPDI,异佛尔酮二异氰酸酯IPDI,diisocyanate,4098-71-9,CC1(CN=C=O)CCC(C)(C)C1N=C=O,222.29,111.15,isocyanate,needs_review,Structure and equivalent weight require curator approval.
+isophorone diisocyanate,异佛尔酮二异氰酸酯,Isophorone diisocyanate,IPDI,异佛尔酮二异氰酸酯IPDI,diisocyanate,4098-71-9,CC1(CC(CC(C1)(C)CN=C=O)N=C=O)C,222.29,111.15,isocyanate,needs_review,Connectivity verified against PubChem CID 169132. Equivalent weight and experimental grade require review.
+dimer acid diisocyanate,二聚酸二异氰酸酯,Dimer acid diisocyanate,DDI,二聚脂肪酸二异氰酸酯,diisocyanate,,,,,isocyanate,needs_review,Industrial material with grade-dependent composition.
 4 4 methylene diphenyl diisocyanate,二苯基甲烷二异氰酸酯,4 4 Methylene diphenyl diisocyanate,MDI,二苯基甲烷-4 4-二异氰酸酯,diisocyanate,101-68-8,O=C=Nc1ccc(Cc2ccc(N=C=O)cc2)cc1,250.25,125.13,isocyanate,needs_review,Isomer and grade must be confirmed.
 hexamethylene diisocyanate,六亚甲基二异氰酸酯,Hexamethylene diisocyanate,HDI,1 6-六亚甲基二异氰酸酯,diisocyanate,822-06-0,O=C=NCCCCCCN=C=O,168.2,84.1,isocyanate,needs_review,Registry candidate only.
 dimethylolpropionic acid,二羟甲基丙酸,Dimethylolpropionic acid,DMPA,2 2-二羟甲基丙酸,internal_emulsifier,4767-03-7,CC(CO)(CO)C(=O)O,134.13,67.07,hydroxyl,needs_review,Registry candidate only.

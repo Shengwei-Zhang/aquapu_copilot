@@ -162,6 +162,7 @@
           <label class="check"><input id="disable-cumulative-budget" type="checkbox" disabled> 不因项目累计 calls/token 上限暂停</label>
           <p class="muted">启用后仍记录实际用量，且仍受 DeepSeek 单次上下文/输出、限流、账户余额和实际计费约束。</p>
           <p id="budget-summary" class="muted">mock-local 不需要提供商预算。</p>
+          <button id="assess-budget" type="button" class="secondary" disabled>让 DeepSeek 评估本文预算</button>
           <div class="form-grid">
             <label>累计 calls 上限<input id="budget-calls" type="number" min="1" step="1" disabled></label>
             <label>最低置信度<input id="minimum-confidence" type="number" min="0.5" max="1" step="0.01" value="0.80"></label>
@@ -205,6 +206,7 @@
     const confirmAiFinal = byId("confirm-ai-final");
     const disableCumulativeBudget = byId("disable-cumulative-budget");
     const budgetSummary = byId("budget-summary");
+    const assessBudgetButton = byId("assess-budget");
     const budgetFields = [byId("budget-calls"), byId("budget-input"), byId("budget-output")];
     const startButton = byId("start-job");
     const resumeButton = byId("resume-job");
@@ -263,6 +265,7 @@
       confirmReal.disabled = !isDeepSeek;
       confirmAiFinal.disabled = !isDeepSeek || !isAiFinal;
       disableCumulativeBudget.disabled = !isDeepSeek;
+      assessBudgetButton.disabled = !isDeepSeek || !selectedJob || !confirmReal.checked;
       budgetFields.forEach((field) => {
         field.readOnly = isDeepSeek && disableCumulativeBudget.checked;
       });
@@ -351,7 +354,10 @@
           summaryLead,
           `${recommended.max_input_tokens.toLocaleString()} input tokens`,
           `${recommended.max_output_tokens.toLocaleString()} output tokens`,
-          `剩余语义单元 ${estimate.remaining_semantic_units.toLocaleString()}`
+          `剩余语义单元 ${estimate.remaining_semantic_units.toLocaleString()}`,
+          estimate.estimation_source === "deepseek"
+            ? `DeepSeek 估算剩余 ${estimate.deepseek_estimated_remaining_budget.max_billable_calls.toLocaleString()} calls，默认允许两倍余量；${estimate.information_assessment || ""}`
+            : "任务图估算；可点击按钮让 DeepSeek 抽样评估"
         ].join(" · ");
       } catch (error) {
         if (requestSequence !== budgetRequestSequence) return;
@@ -501,6 +507,24 @@
       await refreshBudgetEstimate();
     });
     targetInput.addEventListener("change", refreshBudgetEstimate);
+    assessBudgetButton.addEventListener("click", async () => {
+      if (!selectedJob || !confirmReal.checked) return;
+      budgetRequestSequence += 1;
+      budgetEstimateReady = false;
+      updateExecutionState();
+      assessBudgetButton.disabled = true;
+      budgetSummary.textContent = "DeepSeek 正在评估文章样本…";
+      try {
+        await api(`${jobsPath}/${encodeURIComponent(selectedJob.job_id)}/budget-estimate`, {
+          method: "POST", headers: headers(true),
+          body: JSON.stringify({target_stage: targetInput.value, confirm_real_api: true})
+        });
+        await refreshBudgetEstimate();
+      } catch (error) {
+        setNotice(`DeepSeek 预算评估失败：${error.message}`, "error");
+        await refreshBudgetEstimate();
+      }
+    });
     confirmReal.addEventListener("change", updateExecutionState);
     confirmAiFinal.addEventListener("change", updateExecutionState);
     disableCumulativeBudget.addEventListener("change", refreshBudgetEstimate);

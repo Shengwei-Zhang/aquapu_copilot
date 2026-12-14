@@ -340,10 +340,22 @@ class VerifiedChemicalIdentity(BaseModel):
     verified: bool = False
     verification_source: str | None = None
     verification_evidence_ids: list[str] = Field(default_factory=list)
+    identity_kind: (
+        Literal["small_molecule", "polymer", "industrial_material", "unresolved"] | None
+    ) = None
+    pubchem_cid: int | None = Field(default=None, gt=0)
+    inchikey: str | None = None
+    repeat_unit_smiles: str | None = None
+    end_groups: str | None = None
+    number_average_molar_mass_g_mol: float | None = Field(default=None, gt=0)
+    grade_as_reported: str | None = None
+    needs_review: bool | None = None
 
     @model_validator(mode="after")
     def require_verified_source(self) -> "VerifiedChemicalIdentity":
-        if (self.cas_number or self.smiles) and (not self.verified or not self.verification_source):
+        if (self.cas_number or self.smiles or self.pubchem_cid or self.inchikey) and (
+            not self.verified or not self.verification_source
+        ):
             raise ValueError("CAS/SMILES require a verified dictionary or approved source")
         return self
 

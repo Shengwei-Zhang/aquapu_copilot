@@ -5,7 +5,8 @@ import json
 from typing import Any
 
 from backend.domain.modeling import ModelScope, PropertyTarget
-from backend.domain.schemas import ExperimentDetail
+from backend.domain.schemas import ComponentRead, ExperimentDetail
+from backend.services.material_normalization import resolve_material_identity
 
 CATEGORICAL_FEATURES = [
     "formulation_family",
@@ -66,6 +67,43 @@ def feature_names_for(
     return list(CATEGORICAL_FEATURES), numeric
 
 
+def _imported_composition(components: list[ComponentRead]) -> dict[str, float]:
+    """Use independent quantities for each material, grade, role and measurement basis."""
+    amounts: dict[str, float] = {}
+    mass_by_role: dict[str, float] = {}
+    partial_mass_roles = set()
+    prefixes: dict[str, str] = {}
+    for component in components:
+        identity = component.material_identity or resolve_material_identity(
+            component.component_name, expanded_name=component.expanded_name
+        )
+        name = identity.canonical_name or component.component_name
+        # JSON quoting keeps arbitrary material names and grades distinct and reversible.
+        labels = [component.component_role, name]
+        if component.supplier_grade:
+            labels.append(component.supplier_grade)
+        prefix = "ingredient" + json.dumps(labels, ensure_ascii=False, separators=(",", ":"))
+        role = component.component_role
+        prefixes[prefix] = role
+        for field in ("mass_g", "volume_ml"):
+            value = getattr(component, field)
+            if value is not None:
+                column = f"{prefix}.{field}"
+                amounts[column] = amounts.get(column, 0.0) + value
+        if component.mn_g_mol is not None:
+            amounts[f"{prefix}.mn_g_mol"] = component.mn_g_mol
+        if component.mass_g is None:
+            partial_mass_roles.add(role)
+        else:
+            mass_by_role[role] = mass_by_role.get(role, 0.0) + component.mass_g
+    for prefix, role in prefixes.items():
+        if role not in partial_mass_roles and mass_by_role.get(role, 0.0) > 0:
+            amounts[f"{prefix}.role_mass_pct"] = (
+                100 * amounts[f"{prefix}.mass_g"] / mass_by_role[role]
+            )
+    return amounts
+
+
 def experiment_to_flat_record(detail: ExperimentDetail) -> dict[str, Any]:
     """Flatten one experiment into stable analysis-ready values."""
 
@@ -77,6 +115,8 @@ def experiment_to_flat_record(detail: ExperimentDetail) -> dict[str, Any]:
 
     def component_name(role: str) -> str | None:
         items = components_by_role.get(role, [])
+        if detail.source_type == "file_import":
+            return " + ".join(sorted({item.component_name for item in items})) or None
         return items[0].component_name if items else None
 
     def component_wt_pct(role: str) -> float | None:
@@ -90,6 +130,7 @@ def experiment_to_flat_record(detail: ExperimentDetail) -> dict[str, Any]:
     record: dict[str, Any] = {
         "experiment_id": detail.experiment_id,
         "formulation_family": detail.formulation_family,
+        "test_standard": characterization.test_standard if characterization else None,
         "substrate_pair": (
             f"{detail.substrate_a} / {detail.substrate_b}"
             if detail.substrate_a and detail.substrate_b
@@ -108,6 +149,8 @@ def experiment_to_flat_record(detail: ExperimentDetail) -> dict[str, Any]:
         record[feature] = getattr(characterization, feature, None) if characterization else None
     record["dry_peel_n_15mm"] = characterization.dry_peel_n_15mm if characterization else None
     record["wet_peel_n_15mm"] = characterization.wet_peel_n_15mm if characterization else None
+    if detail.source_type == "file_import":
+        record.update(_imported_composition(detail.components))
     return record
 
 
@@ -125,14 +168,32 @@ def extract_model_records(
         if detail.characterization_results
         and getattr(detail.characterization_results, target) is not None
     ]
+    ingredient_columns = sorted(
+        {key for row in records for key in row if key.startswith("ingredient[")}
+    )
+    numeric.extend(ingredient_columns)
     return records, categorical, numeric
 
 
-def data_version(records: list[dict[str, Any]], target: PropertyTarget) -> str:
-    """Hash experiment IDs and target values for reproducibility metadata."""
+def data_version(
+    records: list[dict[str, Any]],
+    target: PropertyTarget,
+    *,
+    imported_features: list[str] | None = None,
+) -> str:
+    """Hash the measured cohort and retain the version format of existing demo models."""
 
-    payload = [
-        (record["experiment_id"], record[target])
-        for record in sorted(records, key=lambda item: str(item["experiment_id"]))
-    ]
+    ordered = sorted(records, key=lambda row: str(row["experiment_id"]))
+    payload: Any
+    if imported_features is None:
+        payload = [(row["experiment_id"], row[target]) for row in ordered]
+    else:
+        fields = [
+            "experiment_id",
+            "formulation_family",
+            "test_standard",
+            *imported_features,
+            target,
+        ]
+        payload = ["file_import", fields, [[row.get(field) for field in fields] for row in ordered]]
     return hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()[:16]

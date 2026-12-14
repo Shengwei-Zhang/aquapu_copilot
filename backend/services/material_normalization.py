@@ -1,14 +1,81 @@
 """Conservative material-name normalization backed by a reviewed registry."""
 
 import csv
+import json
 import re
+import unicodedata
+from functools import cache
+from importlib.resources import files
 from pathlib import Path
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from backend.domain.enums import ComponentRole
 
 NON_ALPHANUMERIC = re.compile(r"[^0-9a-z\u4e00-\u9fff]+")
+CHEMICAL_IDENTITY_VERSION = "material-identities-v1"
+
+
+class MaterialIdentityRecord(BaseModel):
+    """Reference connectivity and polymer/industrial identity, at the supported resolution."""
+
+    model_config = ConfigDict(frozen=True)
+    raw_name: str
+    canonical_name: str | None = None
+    identity_kind: Literal["small_molecule", "polymer", "industrial_material", "unresolved"] = (
+        "unresolved"
+    )
+    role: ComponentRole | None = None
+    smiles: str | None = None
+    pubchem_cid: int | None = None
+    inchikey: str | None = None
+    verification_source: str | None = None
+    repeat_unit_smiles: str | None = None
+    end_groups: str | None = None
+    needs_review: bool = True
+
+
+def _identity_key(name: str) -> str:
+    # Retain punctuation that distinguishes locants, grades, and mixtures.
+    name = unicodedata.normalize("NFKC", name).replace("′", "'").replace("’", "'")
+    return re.sub(r"\s*([(),-])\s*", r"\1", " ".join(name.casefold().split()))
+
+
+@cache
+def _identity_aliases() -> dict[str, tuple[MaterialIdentityRecord, bool]]:
+    registry = files("backend").joinpath("registry", "material_identities.json")
+    aliases: dict[str, tuple[MaterialIdentityRecord, bool]] = {}
+    for row in json.loads(registry.read_text(encoding="utf-8")):
+        names = [row["canonical_name"], *row.pop("aliases")]
+        ambiguous = row.pop("requires_expansion")
+        identity = MaterialIdentityRecord(raw_name=row["canonical_name"], **row)
+        for name in [*names, *ambiguous]:
+            key = _identity_key(name)
+            if key in aliases:
+                raise ValueError(f"Duplicate registry alias: {name}")
+            aliases[key] = identity, name in ambiguous
+    return aliases
+
+
+def resolve_material_identity(
+    raw_name: str, *, expanded_name: str | None = None
+) -> MaterialIdentityRecord:
+    """Resolve exact names using the offline reference registry and a paper-local expansion."""
+
+    unresolved = MaterialIdentityRecord(raw_name=raw_name)
+    aliases = _identity_aliases()
+    match = aliases.get(_identity_key(raw_name))
+    if match is None:
+        return unresolved
+    identity, requires_expansion = match
+    if expanded_name is not None:
+        expanded = aliases.get(_identity_key(expanded_name))
+        if expanded is None or expanded[0] != identity or expanded[1]:
+            return unresolved
+    elif requires_expansion:
+        return unresolved
+    return identity.model_copy(update={"raw_name": raw_name})
 
 
 class MaterialEntry(BaseModel):

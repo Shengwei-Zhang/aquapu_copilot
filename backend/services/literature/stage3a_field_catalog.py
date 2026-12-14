@@ -29,10 +29,12 @@ VALUE_BASIS_PSEUDO_CODES: dict[str, ValueBasis | None] = {
 # Material/header token → formulation field. Not a global mole_ratio alias.
 _MATERIAL_FIELD_MAP: dict[str, str] = {
     "ptmg": "formulation.polyol",
+    "ptmeg": "formulation.polyol",
     "ppg": "formulation.polyol",
     "polyol": "formulation.polyol",
     "h12mdi": "formulation.diisocyanate_polyisocyanate",
     "ipdi": "formulation.diisocyanate_polyisocyanate",
+    "ddi": "formulation.diisocyanate_polyisocyanate",
     "mdi": "formulation.diisocyanate_polyisocyanate",
     "tdi": "formulation.diisocyanate_polyisocyanate",
     "isocyanate": "formulation.diisocyanate_polyisocyanate",
@@ -185,6 +187,14 @@ def infer_value_basis_from_pseudo(code: str | None) -> ValueBasis | None:
         return None
     key = code.strip().casefold().replace(" ", "_").replace("-", "_")
     return VALUE_BASIS_PSEUDO_CODES.get(key)
+
+
+def printed_material_field(header: str) -> str | None:
+    """Resolve explicit ingredient headers only when every material has the same role."""
+    material = re.sub(
+        r"\s*(?:质\s*量|体\s*积|(?i:mass|volume))?\s*/\s*(?:mg|g|mL)\s*$", "", header
+    )
+    return _MATERIAL_FIELD_MAP.get(material.strip().casefold())
 
 
 def map_material_to_formulation_field(

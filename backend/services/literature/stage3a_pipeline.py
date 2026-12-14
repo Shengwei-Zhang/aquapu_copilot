@@ -73,6 +73,11 @@ from backend.llm.routing.policies import load_routing_policy
 from backend.llm.routing.task_types import TaskType
 from backend.services.artifact_io import atomic_write_json
 from backend.services.literature.corpus_manifest import load_literature_v2_config
+from backend.services.literature.explicit_table_semantics import EXPLICIT_SAMPLE_GRID_REASON
+from backend.services.literature.native_table_candidates import (
+    NATIVE_TABLE_CANDIDATE_VERSION,
+    native_table_candidates,
+)
 from backend.services.literature.stage2_pipeline import validate_stage2_artifact_set
 from backend.services.literature.stage3a_extraction_recovery import (
     STAGE3A_EXTRACTION_RECOVERY_VERSION,
@@ -758,6 +763,9 @@ class Stage3APipelineService:
                 if failures:
                     failures.sort(key=lambda item: item[0])
                     raise failures[0][1]
+            self._ingest_native_tables(
+                artifacts["table_semantics"], primary_packs, ctx=ctx, state=batch_state
+            )
             for extraction_index, (kind, batch) in enumerate(planned_batches):
                 for pack in batch:
                     pack_coverage.append(
@@ -1335,6 +1343,89 @@ class Stage3APipelineService:
         }
         return Stage3ARunResult(report, usage, coverage, output_dir, paths)
 
+    def _ingest_native_tables(
+        self,
+        tables: list[dict[str, Any]],
+        primary_packs: list[CandidateContextPack],
+        *,
+        ctx: ValidationContext,
+        state: _BatchState,
+    ) -> None:
+        """Add uncovered native cells once after all provider batches, including resumes."""
+        # Provider-local references such as S1 may also be printed sample names.
+        # Isolate this registry and seed it only with exact, validated source codes.
+        native_state = _BatchState()
+        printed_codes: dict[str, str] = {}
+        for item in state.candidates:
+            if (
+                item.candidate_type == CandidateType.SAMPLE_MENTION
+                and item.validation_status == CandidateValidationStatus.VALIDATED
+                and (code := item.raw_payload.get("sample_code_raw"))
+            ):
+                printed_codes[item.candidate_id] = code
+                native_state.bind_sample(
+                    local_ref=code,
+                    sample_code_raw=code,
+                    status=item.validation_status,
+                    candidate_id=item.candidate_id,
+                )
+        covered = {
+            (
+                item.table_id,
+                cell,
+                item.canonical_field_code,
+                printed_codes[dep],
+                str(item.raw_payload.get("raw_value")),
+                item.raw_payload.get("raw_unit"),
+            )
+            for item in state.candidates
+            if item.validation_status == CandidateValidationStatus.VALIDATED
+            or item.prompt_version == NATIVE_TABLE_CANDIDATE_VERSION
+            for cell in item.cell_evidence_ids
+            for dep in item.depends_on_candidate_ids
+            if dep in printed_codes
+        }
+        for table in tables:
+            table_id = table["table_id"]
+            pack_ids = [p.context_pack_id for p in primary_packs if table_id in p.table_context_ids]
+            if not pack_ids:
+                continue
+            context: dict[str, Any] = dict(
+                batch_id=f"native-grid-{table_id}",
+                batch_pack_ids=pack_ids,
+                fallback_pack_id=pack_ids[0],
+                prompt_version=NATIVE_TABLE_CANDIDATE_VERSION,
+                provider_run_ids=[],
+                ctx=ctx,
+                state=native_state,
+            )
+            for local in native_table_candidates(table):
+                if isinstance(local, LocalSampleMention):
+                    if local.local_ref not in native_state.local_sample_status:
+                        self._ingest_sample(local, **context)
+                    continue
+                field_code = (
+                    local.canonical_property_code
+                    if isinstance(local, LocalMeasurement)
+                    else local.canonical_field_code
+                )
+                key = (
+                    table_id,
+                    local.cell_evidence_ids[0],
+                    field_code,
+                    local.local_sample_ref,
+                    str(local.raw_value),
+                    local.raw_unit,
+                )
+                if key in covered:
+                    continue
+                if isinstance(local, LocalMeasurement):
+                    self._ingest_measurement(local, **context)
+                else:
+                    self._ingest_formulation(local, **context)
+                covered.add(key)
+        self._merge_batch_state(state, native_state)
+
     def _extract_batch(
         self,
         *,
@@ -1733,6 +1824,7 @@ class Stage3APipelineService:
                 ctx=ctx,
                 context_pack_id=pack_id,
                 sample_status=sample_status,
+                exact_fields_only=prompt_version == NATIVE_TABLE_CANDIDATE_VERSION,
             )
         candidate_id = stable_candidate_id(
             document_id=ctx.document_id,
@@ -2169,6 +2261,7 @@ class Stage3APipelineService:
                 ctx=ctx,
                 context_pack_id=pack_id,
                 sample_status=CandidateValidationStatus.VALIDATED,
+                exact_fields_only=candidate.prompt_version == NATIVE_TABLE_CANDIDATE_VERSION,
             )
             sample_candidate = state.sample_candidate_id(local_sample_ref)
             depends = [sample_candidate] if sample_candidate else candidate.depends_on_candidate_ids
@@ -3753,6 +3846,9 @@ class Stage3APipelineService:
                             ctx=ctx,
                             context_pack_id=candidate.context_pack_id,
                             sample_status=state.sample_status(formulation_item.local_sample_ref),
+                            exact_fields_only=(
+                                candidate.prompt_version == NATIVE_TABLE_CANDIDATE_VERSION
+                            ),
                         )
                     elif candidate_type == CandidateType.PROCEDURE_STEP:
                         procedure_item = LocalProcedureStep.model_validate(candidate.raw_payload)
@@ -5491,16 +5587,25 @@ def _build_coverage(
     for table in data_tables:
         table_id = str(table.get("table_id") or "")
         cells = table.get("physical_cells") or []
+        explicit_grid = table.get("reason") == EXPLICIT_SAMPLE_GRID_REASON
+        table_candidates = [candidate for candidate in candidates if candidate.table_id == table_id]
+        headers = set(table.get("header_cell_ids") or []) if explicit_grid else set()
         row_indexes = sorted(
             {int(cell.get("row_index")) for cell in cells if cell.get("row_index") is not None}
         )
         header_rows = {
             int(cell.get("row_index"))
             for cell in cells
-            if cell.get("is_header") and cell.get("row_index") is not None
+            if (cell.get("is_header") or cell.get("cell_id") in headers)
+            and cell.get("row_index") is not None
         }
         for row_index in row_indexes:
             row_cells = [cell for cell in cells if cell.get("row_index") == row_index]
+            value_evidence = {cell.get("evidence_id") for cell in row_cells}
+            related = [
+                candidate for candidate in table_candidates
+                if not explicit_grid or value_evidence.intersection(candidate.cell_evidence_ids)
+            ]
             texts = [
                 str(cell.get("raw_text") or cell.get("cleaned_text") or "").strip()
                 for cell in row_cells
@@ -5510,23 +5615,17 @@ def _build_coverage(
             elif not any(texts):
                 status = CoverageRowStatus.EMPTY
             else:
-                related = [
-                    candidate.candidate_id
-                    for candidate in candidates
-                    if candidate.table_id == table_id
-                    and candidate.validation_status == CandidateValidationStatus.VALIDATED
-                ]
-                status = CoverageRowStatus.EXTRACTED if related else CoverageRowStatus.UNRESOLVED
+                extracted = any(
+                    candidate.validation_status == CandidateValidationStatus.VALIDATED
+                    for candidate in related
+                )
+                status = CoverageRowStatus.EXTRACTED if extracted else CoverageRowStatus.UNRESOLVED
             table_rows.append(
                 TableRowCoverage(
                     table_id=table_id,
                     row_index=row_index,
                     status=status,
-                    candidate_ids=[
-                        candidate.candidate_id
-                        for candidate in candidates
-                        if candidate.table_id == table_id
-                    ],
+                    candidate_ids=[candidate.candidate_id for candidate in related],
                 )
             )
     processed = {row.context_pack_id for row in pack_coverage if row.processed}

@@ -51,6 +51,20 @@ class FormulationComponent(SQLModel, table=True):
     supplier_grade: str | None = Field(default=None, max_length=100)
 
 
+class ImportedComponentAmount(SQLModel, table=True):
+    """Reported ingredient quantities and grade details for structured file imports."""
+
+    __tablename__ = "imported_component_amounts"
+    experiment_id: str = Field(primary_key=True, foreign_key="experiments.experiment_id")
+    component_name: str = Field(primary_key=True, max_length=150)
+    component_role: str = Field(primary_key=True, max_length=50)
+    reported_amount: float
+    reported_unit: str
+    volume_ml: float | None = None
+    expanded_name: str | None = None
+    mn_g_mol: float | None = None
+
+
 class ProcessConditions(SQLModel, table=True):
     """Planned and observed synthesis and bonding conditions."""
 

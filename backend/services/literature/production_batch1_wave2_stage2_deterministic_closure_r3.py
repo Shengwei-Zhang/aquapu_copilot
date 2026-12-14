@@ -32,6 +32,7 @@ from backend.domain.literature_v2 import (
 from backend.domain.single_document_pipeline import RealAPIBudget
 from backend.llm.routing.executor import RoutedExecutor, canonical_request_payload_hash
 from backend.services.literature.corpus_manifest import read_manifest
+from backend.services.literature.explicit_table_semantics import classify_explicit_sample_table
 from backend.services.literature.production_batch1_wave2_stage2_execution_r1 import (
     DOCUMENTS,
     HARD_LIMIT,
@@ -201,6 +202,10 @@ class DeterministicClosureService(Stage2PipelineService):
         del executor, mode
         results: list[TableSemanticClassification] = []
         for table in artifact.tables:
+            explicit = classify_explicit_sample_table(table)
+            if explicit is not None:
+                results.append(explicit)
+                continue
             evidence_ids = [
                 *([table.caption_evidence_id] if table.caption_evidence_id else []),
                 *[evidence_id_for_source(cell.cell_id) for cell in table.cells],
@@ -216,7 +221,7 @@ class DeterministicClosureService(Stage2PipelineService):
                 TableSemanticClassification(
                     table_id=table.table_id,
                     candidate_type=TableCandidateType.UNCERTAIN,
-                    purposes=[TablePurpose.UNRELATED],
+                    purposes=[TablePurpose.UNRESOLVED],
                     header_cell_ids=header_ids,
                     review_required=True,
                     review_issues=[
@@ -230,7 +235,7 @@ class DeterministicClosureService(Stage2PipelineService):
             )
         self._closure_rows["table_dispositions"] = {
             "tables": len(results),
-            "uncertain_review_required": len(results),
+            "uncertain_review_required": sum(item.review_required for item in results),
         }
         return results
 

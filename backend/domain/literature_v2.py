@@ -177,6 +177,7 @@ class TablePurpose(StrEnum):
     TEST_CONDITION = "test_condition"
     MEASUREMENT = "measurement"
     UNRELATED = "unrelated"
+    UNRESOLVED = "unresolved"
 
 
 class ContextPackScope(StrEnum):

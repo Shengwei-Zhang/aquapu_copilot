@@ -1,5 +1,7 @@
 """Property analytics and model lifecycle API tests."""
 
+import csv
+import io
 import json
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -14,6 +16,7 @@ from backend.core.database import get_session
 from backend.domain.models import LiteratureEntityRecord, LiteratureRelease
 from backend.main import create_app
 from backend.repositories.literature_release_repository import LiteratureReleaseRepository
+from backend.repositories.model_repository import ModelRepository
 from backend.services.demo_data import generate_demo_experiments
 from backend.services.demo_seed import seed_demo_experiments
 
@@ -73,6 +76,117 @@ def test_property_analytics_and_model_lifecycle(
     assert list_response.json()["total"] == 1
     assert card_response.status_code == 200
     assert missing_response.status_code == 404
+
+
+def test_imported_training_uses_selected_batches_and_reports_holdout(
+    db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = Settings(
+        _env_file=None, upload_dir=tmp_path / "uploads", model_artifact_dir=tmp_path / "models"
+    )
+    monkeypatch.setattr("backend.api.routers.experiments.get_settings", lambda: settings)
+    monkeypatch.setattr("backend.api.routers.property_models.get_settings", lambda: settings)
+
+    def override_session() -> Iterator[Session]:
+        yield db_session
+
+    # Test fixtures with repeated formulations and a separate, incompatible protocol.
+    seed_demo_experiments(db_session, generate_demo_experiments(count=5))
+    ids = [f"FIXTURE-{i}" for i in range(24)]
+    content_buffer = io.StringIO()
+    writer = csv.writer(content_buffer)
+    writer.writerow(
+        [
+            "experiment_id",
+            "formulation_family",
+            "substrate_a",
+            "substrate_b",
+            "test_standard",
+            "nco_oh_ratio",
+            "dry_peel_n_15mm",
+            "components_json",
+        ]
+    )
+    for i, batch in enumerate(ids):
+        ingredients = [
+            {"name": "IPDI", "role": "diisocyanate", "amount": 20 - i / 2, "unit": "g"},
+            {"name": "DDI", "role": "diisocyanate", "amount": i / 2, "unit": "g"},
+            {
+                "name": "TEA",
+                "expanded_name": "Triethylamine",
+                "role": "neutralizer",
+                "amount": 2,
+                "unit": "mL",
+            },
+        ]
+        writer.writerow(
+            [
+                batch,
+                f"group-{i // 4}",
+                "PET",
+                "Al",
+                "method-A",
+                1.5,
+                3 + i / 10,
+                json.dumps(ingredients),
+            ]
+        )
+    writer.writerow(["OTHER", "group-0", "PET", "Al", "method-B", 1.2, 3.1, ""])
+    content = content_buffer.getvalue().encode()
+    app = create_app()
+    app.dependency_overrides[get_session] = override_session
+    request = {
+        "target": "dry_peel_n_15mm",
+        "data_source": "file_import",
+        "experiment_ids": ids,
+        "max_holdout_mae": 0.5,
+    }
+    with TestClient(app) as client:
+        upload = {"file": ("fixture.csv", content, "text/csv")}
+        preview = client.post("/api/v1/experiments/import/preview", files=upload)
+        assert preview.json()["ready_to_import"]
+        assert client.post("/api/v1/experiments/import", files=upload).json()["inserted"] == 25
+        detail = client.get(f"/api/v1/experiments/{ids[0]}").json()
+        by_name = {item["component_name"]: item for item in detail["components"]}
+        assert by_name["DDI"]["mass_g"] == 0
+        assert by_name["IPDI"]["material_identity"]["pubchem_cid"] == 169132
+        assert by_name["TEA"]["volume_ml"] == 2 and by_name["TEA"]["mass_g"] is None
+        endpoint = "/api/v1/analytics/properties/dry_peel_n_15mm"
+        assert client.get(endpoint).json()["total_experiments"] == 5
+        assert (
+            client.get(endpoint, params={"data_source": "file_import"}).json()["total_experiments"]
+            == 25
+        )
+        train_path = "/api/v1/models/train"
+        mixed = client.post(train_path, json={**request, "experiment_ids": [*ids, "OTHER"]})
+        assert mixed.status_code == 422 and "test_standard" in mixed.json()["detail"]
+        response = client.post(train_path, json=request)
+        assert response.status_code == 200, response.text
+        card = response.json()
+        assert client.get(f"/api/v1/models/{card['model_id']}/metrics").json() == card
+        assert client.get("/api/v1/models").json()["items"][0]["data_source"] == "file_import"
+
+    assert card["sample_count"] == len(ids)
+    columns = card["numeric_features"]
+    assert (
+        sum(
+            col.startswith('ingredient["diisocyanate",') and col.endswith(".mass_g")
+            for col in columns
+        )
+        == 2
+    )
+    assert sum(col.endswith(".volume_ml") for col in columns) == 1
+    assert card["split_strategy"] == "grouped_formulation"
+    assert card["test_standard"] == "method-A"
+    assert set(card["training_groups"]).isdisjoint(card["holdout_groups"])
+    assert set(card["training_experiment_ids"] + card["holdout_experiment_ids"]) == set(ids)
+    assert {p["experiment_id"] for p in card["predictions"]} == set(card["holdout_experiment_ids"])
+    errors = {item["algorithm"]: item["mae"] for item in card["metrics"]}
+    selected = errors[card["selected_algorithm"]]
+    assert card["meets_mae_threshold"] == (selected <= 0.5)
+    assert card["holdout_baseline_outperformed"] == (selected < errors["median_baseline"])
+    assert Path(card["artifact_path"]).is_file()
+    assert ModelRepository(db_session).latest_for_target("dry_peel_n_15mm") is None
 
 
 def test_formal_property_analytics_uses_active_release_measurements(

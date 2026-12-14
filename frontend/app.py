@@ -21,6 +21,7 @@ from frontend import assistant_citations as _assistant_citations
 from frontend import literature_controls as _literature_controls
 from frontend import literature_progress as _literature_progress
 from frontend.api_client import (
+    assess_literature_budget_with_deepseek,
     confirm_experiment_import,
     confirm_lab_report,
     create_literature_batch,
@@ -530,7 +531,7 @@ def _render_experiment_explorer(base_url: str, backend_available: bool) -> None:
         st.info("Start the backend to search experiments.")
         return
 
-    source_options = ["Real literature data", "Synthetic demo data"]
+    source_options = ["Real literature data", "Imported experiments", "Synthetic demo data"]
     if st.session_state.get("experiment_explorer_source") not in {
         None,
         *source_options,
@@ -550,11 +551,13 @@ def _render_experiment_explorer(base_url: str, backend_available: bool) -> None:
             ),
         )
         if show_legacy:
-            _render_legacy_experiment_search(base_url, legacy=True)
+            _render_experiment_search(base_url, "gpt56_reviewed_literature")
             return
         _render_formal_literature_samples(base_url)
         return
-    _render_legacy_experiment_search(base_url, legacy=False)
+    _render_experiment_search(
+        base_url, "file_import" if source_label == "Imported experiments" else "synthetic"
+    )
 
 
 def _formal_entity_rows(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -564,6 +567,17 @@ def _formal_entity_rows(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for entity in entities:
         payload = entity.get("payload") or {}
+        identity = payload.get("chemical_identity") or {}
+        structure = {}
+        if identity:
+            structure = {
+                "material_identity": payload.get("material_name_canonical"),
+                "identity_kind": identity.get("identity_kind"),
+                "SMILES": identity.get("smiles") if identity.get("verified") else None,
+                "repeat_unit": identity.get("repeat_unit_smiles"),
+                "Mn (g/mol)": identity.get("number_average_molar_mass_g_mol"),
+                "identity_source": identity.get("verification_source"),
+            }
         rows.append(
             {
                 "entity_id": entity["entity_id"],
@@ -573,6 +587,7 @@ def _formal_entity_rows(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "test_method_id": entity.get("test_method_id"),
                 "material": payload.get("material_name_raw")
                 or payload.get("material_name_canonical"),
+                **structure,
                 "operation": payload.get("operation") or payload.get("action"),
                 "property": payload.get("property_name"),
                 # Streamlit/Arrow needs a stable dtype per display column. Formal
@@ -744,19 +759,17 @@ def _render_formal_literature_samples(base_url: str) -> None:
         st.json(detail)
 
 
-def _render_legacy_experiment_search(base_url: str, *, legacy: bool) -> None:
-    if legacy:
+def _render_experiment_search(base_url: str, source_type: str) -> None:
+    if source_type == "gpt56_reviewed_literature":
         st.warning(
             "Legacy data: these 31 sparse rows are an older projection from seven "
             "documents. They are retained for lineage only and are not complete formal "
             "literature experiments."
         )
-        source_type = "gpt56_reviewed_literature"
-    else:
+    elif source_type == "synthetic":
         st.caption("Synthetic demo records; not reviewed literature facts.")
-        source_type = "synthetic"
     try:
-        options = get_experiment_filter_options(base_url)
+        options = get_experiment_filter_options(base_url, source_type=source_type)
     except httpx.HTTPError as exc:
         st.error(_http_error_message(exc))
         return
@@ -785,6 +798,7 @@ def _render_legacy_experiment_search(base_url: str, *, legacy: bool) -> None:
         if (
             options["nco_oh_ratio"]["minimum"] is not None
             and options["nco_oh_ratio"]["maximum"] is not None
+            and options["nco_oh_ratio"]["maximum"] > options["nco_oh_ratio"]["minimum"]
             and st.checkbox("Filter NCO/OH ratio")
         ):
             nco_range = st.slider(
@@ -802,6 +816,7 @@ def _render_legacy_experiment_search(base_url: str, *, legacy: bool) -> None:
         if (
             options["solid_content_pct"]["minimum"] is not None
             and options["solid_content_pct"]["maximum"] is not None
+            and options["solid_content_pct"]["maximum"] > options["solid_content_pct"]["minimum"]
             and st.checkbox("Filter minimum solid content")
         ):
             solid_min = st.slider(
@@ -816,6 +831,7 @@ def _render_legacy_experiment_search(base_url: str, *, legacy: bool) -> None:
         if (
             options["viscosity_mpas"]["minimum"] is not None
             and options["viscosity_mpas"]["maximum"] is not None
+            and options["viscosity_mpas"]["maximum"] > options["viscosity_mpas"]["minimum"]
             and st.checkbox("Filter maximum viscosity")
         ):
             viscosity_max = st.slider(
@@ -1284,19 +1300,38 @@ def _render_rd_assistant(base_url: str, backend_available: bool) -> None:
 
 def _render_model_card(card: dict[str, Any]) -> None:
     st.markdown(f"#### Model card · {card['model_id']}")
-    if card["baseline_outperformed"]:
+    if (
+        card["baseline_outperformed"]
+        and card.get("holdout_baseline_outperformed") is not False
+        and card.get("meets_mae_threshold") is not False
+    ):
         st.success(card["reliability_warning"])
     else:
         st.warning(card["reliability_warning"])
 
     summary_columns = st.columns(4)
     summary_columns[0].metric("Selected algorithm", card["selected_algorithm"])
-    summary_columns[1].metric("Training rows", card["sample_count"])
+    summary_columns[1].metric("Total modeled rows", card["sample_count"])
     summary_columns[2].metric("Scope", card["model_scope"])
     summary_columns[3].metric("Data version", card["data_version"])
 
     st.markdown("##### Held-out and cross-validation metrics")
     st.dataframe(card["metrics"], width="stretch", hide_index=True)
+    if card.get("data_source") == "file_import":
+        unit = "mPa·s" if card["target"] == "viscosity_mpas" else "N/15 mm"
+        heldout = {metric["algorithm"]: metric["mae"] for metric in card["metrics"]}
+        comparison = st.columns(3)
+        comparison[0].metric(
+            f"Model holdout MAE ({unit})", f"{heldout[card['selected_algorithm']]:g}"
+        )
+        comparison[1].metric(f"Median baseline MAE ({unit})", f"{heldout['median_baseline']:g}")
+        threshold = card.get("max_holdout_mae")
+        comparison[2].metric(
+            f"Acceptance limit ({unit})", f"{threshold:g}" if threshold is not None else "Unset"
+        )
+        if threshold is not None:
+            outcome = "met" if card["meets_mae_threshold"] else "exceeded"
+            st.write(f"The selected model {outcome} the holdout MAE limit.")
 
     predictions = card["predictions"]
     if predictions:
@@ -1360,24 +1395,37 @@ def _render_model_card(card: dict[str, Any]) -> None:
         st.plotly_chart(importance_figure, width="stretch")
 
     with st.expander("Reproducibility and limitations"):
-        st.write(card["synthetic_data_warning"])
+        if card.get("synthetic_data_warning"):
+            st.write(card["synthetic_data_warning"])
+        if card.get("data_source") == "file_import":
+            st.write("Imported experiments grouped by formulation family")
+            st.json(
+                {
+                    "test_standard": card.get("test_standard"),
+                    "substrate_pair": card.get("substrate_pair"),
+                    "training_groups": card["training_groups"],
+                    "holdout_groups": card["holdout_groups"],
+                    "training_experiment_ids": card["training_experiment_ids"],
+                    "holdout_experiment_ids": card["holdout_experiment_ids"],
+                }
+            )
         st.write(f"Missing-value handling: {card['missing_value_strategy']}")
         st.write(f"Artifact: `{card['artifact_path']}`")
         st.write(f"Features: {', '.join(card['feature_names'])}")
 
 
-def _render_synthetic_property_analytics(
+def _render_experiment_property_analytics(
     base_url: str,
     backend_available: bool,
+    data_source: str,
 ) -> None:
-    st.info(
-        "Synthetic demonstration mode: descriptive statistics and model training use "
-        "synthetic experiments only. Formal literature Measurements are not mixed in."
-    )
-    st.write(
-        "Inspect target coverage and associations, then compare a median baseline, "
-        "ElasticNet, random forest, and extremely randomized trees."
-    )
+    if data_source == "file_import":
+        st.info(
+            "Upload your measurements in Data Ingestion. These statistics cover all "
+            "file imports. Choose the experimental batches for training below."
+        )
+    else:
+        st.info("Statistics and model training use the synthetic demonstration experiments.")
     if not backend_available:
         st.info("Start the backend to analyze properties.")
         return
@@ -1413,6 +1461,7 @@ def _render_synthetic_property_analytics(
             base_url,
             target=target,
             group_by=group_by,
+            data_source=data_source,
         )
     except httpx.HTTPError as exc:
         st.error(_http_error_message(exc))
@@ -1468,19 +1517,51 @@ def _render_synthetic_property_analytics(
         yaxis_title="Feature",
     )
     analysis_charts[1].plotly_chart(correlation_figure, width="stretch")
-    st.caption(analytics["synthetic_data_warning"])
+    if analytics.get("synthetic_data_warning"):
+        st.caption(analytics["synthetic_data_warning"])
 
     public_demo = _is_enabled(os.getenv("PUBLIC_DEMO"))
+    experiment_ids = None
+    max_holdout_mae = None
+    if data_source == "file_import" and not public_demo:
+        pasted_ids = st.text_area(
+            "Measured experiment IDs for training",
+            help=(
+                "Paste the experiment_id column from your measured batches, one ID per line. "
+                "Select at least 20 measured rows across 3 or more formulation families, with "
+                "one test method and, for peel strength, one substrate pair."
+            ),
+        )
+        experiment_ids = [line.strip() for line in pasted_ids.splitlines() if line.strip()]
+        unit = "mPa·s" if target == "viscosity_mpas" else "N/15 mm"
+        max_holdout_mae = st.number_input(
+            f"Maximum acceptable holdout MAE ({unit}, optional)",
+            min_value=0.0,
+            value=None,
+            key=f"model-mae-limit-{target}",
+        )
+        if max_holdout_mae == 0:
+            st.warning("Enter a positive error limit or clear the field.")
     if public_demo:
         st.info("Public mode uses reproducible pre-trained baseline models.")
-    if st.button("Train and compare models", type="primary", disabled=public_demo):
+    card_key = f"property-model-card-{data_source}-{target}-{model_scope}"
+    picker_key = f"{card_key}-picker"
+    if st.button(
+        "Train and compare models",
+        type="primary",
+        disabled=public_demo or experiment_ids == [] or max_holdout_mae == 0,
+    ):
         try:
-            with st.spinner("Running held-out evaluation and five-fold cross-validation…"):
-                st.session_state["property_model_card"] = train_property_model(
+            with st.spinner("Running cross-validation and holdout evaluation…"):
+                st.session_state[card_key] = train_property_model(
                     base_url,
                     target=target,
                     model_scope=model_scope,
+                    data_source=data_source,
+                    experiment_ids=experiment_ids,
+                    max_holdout_mae=max_holdout_mae,
                 )
+                st.session_state[picker_key] = "Current training result"
         except httpx.HTTPError as exc:
             st.error(_http_error_message(exc))
 
@@ -1489,28 +1570,33 @@ def _render_synthetic_property_analytics(
     except httpx.HTTPError as exc:
         st.error(_http_error_message(exc))
         model_inventory = {"items": []}
-    if model_inventory["items"]:
-        options = {
-            (
-                f"{item['target']} · {item['model_scope']} · "
-                f"{item['selected_algorithm']} · {item['created_at']}"
-            ): item["model_id"]
-            for item in model_inventory["items"]
-        }
+    options = {
+        (
+            f"{item['target']} · {item['model_scope']} · "
+            f"{item['selected_algorithm']} · {item['created_at']}"
+        ): item["model_id"]
+        for item in model_inventory["items"]
+        if item.get("data_source", "synthetic") == data_source
+        and item["target"] == target
+        and item["model_scope"] == model_scope
+    }
+    card = st.session_state.get(card_key)
+    if options:
         selected_label = st.selectbox(
             "Open a persisted model card",
             ["Current training result", *options],
+            key=picker_key,
         )
         if selected_label != "Current training result":
             try:
-                st.session_state["property_model_card"] = get_model_metrics(
+                card = get_model_metrics(
                     base_url,
                     options[selected_label],
                 )
             except httpx.HTTPError as exc:
                 st.error(_http_error_message(exc))
+                card = None
 
-    card = st.session_state.get("property_model_card")
     if card:
         _render_model_card(card)
 
@@ -1665,8 +1751,8 @@ def _render_formal_property_analytics(
     st.caption(analytics["disclaimer"])
     st.info(
         "Predictive model training is intentionally disabled for formal literature "
-        "until coverage and sample sizes are sufficient. Use the explicit synthetic "
-        "demonstration mode for the current model benchmark."
+        "until coverage and sample sizes are sufficient. For model training, select "
+        "imported experiments or synthetic demonstration data."
     )
 
 
@@ -1677,13 +1763,9 @@ def _render_property_analytics(
     st.subheader("Property Analytics")
     source = st.radio(
         "Analytics data source",
-        ["Formal reviewed literature", "Synthetic demonstration data"],
+        ["Formal reviewed literature", "Imported experiments", "Synthetic demonstration data"],
         horizontal=True,
         key="property-analytics-source",
-        help=(
-            "Formal mode reads active release/entity Measurements. Synthetic mode "
-            "uses generated experiments and is never mixed with formal literature."
-        ),
     )
     if source == "Formal reviewed literature":
         st.info(
@@ -1692,7 +1774,8 @@ def _render_property_analytics(
         )
         _render_formal_property_analytics(base_url, backend_available)
         return
-    _render_synthetic_property_analytics(base_url, backend_available)
+    data_source = "file_import" if source == "Imported experiments" else "synthetic"
+    _render_experiment_property_analytics(base_url, backend_available, data_source)
 
 
 def _render_recommendation_candidate(candidate: dict[str, Any]) -> None:
@@ -2447,6 +2530,26 @@ def _render_literature_workspace(
                         key=f"lit_unbounded_budget_{active['job_id']}_{target}",
                     )
                     enforce_cumulative_budget = not continue_without_cumulative_ceiling
+                    if st.button(
+                        "Ask DeepSeek to estimate this document",
+                        disabled=not confirm_real,
+                        key=f"lit_assess_budget_{active['job_id']}_{target}",
+                        help=(
+                            "Sends a limited sample of extracted pages and tables. "
+                            "This request may be billed; its result is cached for current progress."
+                        ),
+                    ):
+                        try:
+                            with st.spinner("Assessing document information density..."):
+                                assess_literature_budget_with_deepseek(
+                                    base_url,
+                                    job_id=active["job_id"],
+                                    target_stage=target,
+                                )
+                        except httpx.HTTPError as exc:
+                            st.error(
+                                f"DeepSeek budget assessment failed: {_http_error_message(exc)}"
+                            )
                     try:
                         estimate = get_literature_budget_estimate(
                             base_url,
@@ -2464,6 +2567,21 @@ def _render_literature_workspace(
                         recommended = dict(estimate["recommended_cumulative_budget"])
                         minimum = dict(estimate["minimum_cumulative_budget"])
                         current_usage = dict(estimate.get("current_usage") or {})
+                        if estimate.get("estimation_source") == "deepseek":
+                            judged = estimate["deepseek_estimated_remaining_budget"]
+                            st.caption(
+                                "DeepSeek estimated remaining: "
+                                f"{judged['max_billable_calls']:,} calls / "
+                                f"{judged['max_input_tokens']:,} input / "
+                                f"{judged['max_output_tokens']:,} output. "
+                                "Default ceiling allows twice this remaining estimate, "
+                                "plus usage already spent."
+                            )
+                            st.caption(estimate.get("information_assessment") or "")
+                        else:
+                            st.caption(
+                                "Task-graph estimate. DeepSeek has not assessed the article sample."
+                            )
                         budget_label = (
                             "Planning estimate (not used as a stop limit)"
                             if continue_without_cumulative_ceiling
@@ -2736,6 +2854,7 @@ def _render_literature_workspace(
         aggregate_budget = None
         document_budgets: dict[str, dict[str, int]] = {}
         enforce_batch_cumulative_budget = True
+        batch_budget_error: str | None = None
         if batch_mode == "deepseek":
             continue_batch_without_cumulative_ceiling = st.checkbox(
                 "Continue the batch without project cumulative calls/token ceilings",
@@ -2747,52 +2866,62 @@ def _render_literature_workspace(
                 key="literature_batch_unbounded_budget",
             )
             enforce_batch_cumulative_budget = not continue_batch_without_cumulative_ceiling
-            budget_columns = st.columns(3)
-            planning_prefix = (
-                "Planning " if continue_batch_without_cumulative_ceiling else ""
-            )
-            per_calls = int(
-                budget_columns[0].number_input(
-                    f"{planning_prefix}calls/document",
-                    1,
-                    10_000,
-                    80,
-                    key="literature_batch_calls_per_document",
-                )
-            )
-            per_input = int(
-                budget_columns[1].number_input(
-                    f"{planning_prefix}input tokens/document",
-                    1,
-                    500_000_000,
-                    2_000_000,
-                    step=10_000,
-                    key="literature_batch_input_per_document",
-                )
-            )
-            per_output = int(
-                budget_columns[2].number_input(
-                    f"{planning_prefix}output tokens/document",
-                    1,
-                    100_000_000,
-                    500_000,
-                    step=10_000,
-                    key="literature_batch_output_per_document",
-                )
-            )
-            document_budgets = {
-                job_id: {
-                    "max_billable_calls": per_calls,
-                    "max_input_tokens": per_input,
-                    "max_output_tokens": per_output,
+            if st.button(
+                "Ask DeepSeek to estimate selected documents",
+                disabled=not selected or not confirm_batch,
+                help=(
+                    "One potentially billed assessment per document; unchanged results are cached."
+                ),
+            ):
+                with st.spinner("Assessing selected documents..."):
+                    for job_id in selected:
+                        try:
+                            assess_literature_budget_with_deepseek(
+                                base_url, job_id=job_id, target_stage=batch_target
+                            )
+                        except httpx.HTTPError as exc:
+                            batch_budget_error = _http_error_message(exc)
+                            break
+            budget_rows = []
+            if batch_budget_error is None:
+                for job_id in selected:
+                    try:
+                        estimate = get_literature_budget_estimate(
+                            base_url, job_id=job_id, target_stage=batch_target
+                        )
+                    except httpx.HTTPError as exc:
+                        batch_budget_error = _http_error_message(exc)
+                        break
+                    budget = {
+                        key: int(value)
+                        for key, value in estimate["recommended_cumulative_budget"].items()
+                    }
+                    document_budgets[job_id] = budget
+                    budget_rows.append(
+                        {
+                            "document": job_id,
+                            "source": estimate.get("estimation_source", "task_graph"),
+                            "calls": budget["max_billable_calls"],
+                            "input tokens": budget["max_input_tokens"],
+                            "output tokens": budget["max_output_tokens"],
+                        }
+                    )
+            if budget_rows:
+                st.dataframe(budget_rows, use_container_width=True, hide_index=True)
+                aggregate_budget = {
+                    key: sum(budget[key] for budget in document_budgets.values())
+                    for key in (
+                        "max_billable_calls",
+                        "max_input_tokens",
+                        "max_output_tokens",
+                    )
                 }
-                for job_id in selected
-            }
-            aggregate_budget = {
-                "max_billable_calls": per_calls * len(selected),
-                "max_input_tokens": per_input * len(selected),
-                "max_output_tokens": per_output * len(selected),
-            }
+                if (
+                    aggregate_budget["max_billable_calls"] > 10_000
+                    or aggregate_budget["max_input_tokens"] > 500_000_000
+                    or aggregate_budget["max_output_tokens"] > 100_000_000
+                ):
+                    batch_budget_error = "Aggregate budget exceeds the supported batch limit."
         batch_blockers = literature_start_blockers(
             mode=batch_mode,
             target_stage=batch_target,
@@ -2801,6 +2930,8 @@ def _render_literature_workspace(
             confirm_real_api=confirm_batch,
             confirm_ai_final_review=confirm_batch_ai,
         )
+        if batch_budget_error:
+            batch_blockers.append(batch_budget_error)
         if batch_blockers:
             st.caption(" ".join(batch_blockers))
         if st.button(
